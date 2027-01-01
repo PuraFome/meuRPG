@@ -212,7 +212,8 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 - A window or an offer (a reaction, an opportunity attack, a readied action, a saving throw, a contest to answer) is not ended by the turn while it asks.
 - Its result closes with the turn that showed it.
 - The answer to a save at a turn's end lets that turn pass, so its result closes with the turn that follows.
-- A spell's description and "Ver pelos olhos" go with the sheet under them; opened from the page they are not ended by the turn.
+- A spell's description goes with the sheet under it; opened from the page it is not ended by the turn.
+- "Ver pelos olhos", in a fight, stands as the other sheets that send one thing: it waits for its request, else it closes with its turn.
 - "Palavras de Interrupção" is not ended by the turn.
 - The attack's and the spell's result keep the words they were first shown with.
 - What befalls the target later does not change them.

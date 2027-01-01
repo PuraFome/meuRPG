@@ -15,7 +15,7 @@ import { RollAnimator } from '../roll-overlay/roll-animator';
  * - `result`: it shows what happened, so it closes with no word, by the turn that showed it;
  * - `settled`: nothing is left in it to do or to read, so it closes with its own turn, with no word;
  * - `apart`: the turn does not end it (a window, an offer, a notice of what the master undid);
- * - `detail`: a description over another sheet, which goes with that one.
+ * - `detail`: a spell's description over another sheet, which goes with that one.
  */
 export type Standing = 'unsent' | 'waits' | 'result' | 'settled' | 'apart' | 'detail';
 
