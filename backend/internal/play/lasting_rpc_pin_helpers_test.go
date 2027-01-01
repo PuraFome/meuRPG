@@ -359,12 +359,14 @@ func rpcAnyTarget(v any, labels map[string]string) {
 	}
 }
 
-// sortKeptRows puts in order the rows an event keeps for its undo: those of one casting are made at one instant, so they are
-// read in the order of random ids.
+// sortKeptRows puts in order the rows and the temporary hit points an event keeps for its undo: those of one casting are
+// made at one instant, so they are read in the order of random ids.
 func sortKeptRows(v any) {
 	m, _ := v.(map[string]any)
-	rows, _ := m["restore"].([]any)
-	slices.SortFunc(rows, func(a, b any) int { return strings.Compare(fmt.Sprint(a), fmt.Sprint(b)) })
+	for _, list := range []string{"restore", "temp_cleared"} {
+		rows, _ := m[list].([]any)
+		slices.SortFunc(rows, func(a, b any) int { return strings.Compare(fmt.Sprint(a), fmt.Sprint(b)) })
+	}
 }
 
 // rpcSortIDs sorts the lists of strings in a payload, which are lists of ids made at one instant.
