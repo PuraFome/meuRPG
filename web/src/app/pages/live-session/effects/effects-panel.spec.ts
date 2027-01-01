@@ -3,12 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 
+import { CombatantKind } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { EffectEndScope } from '../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ListLastingEffectsResponseSchema } from '../../../../gen/meurpg/play/v1/lasting_effects_service_pb';
 import { CombatState } from '../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { EffectsClient } from '../../../core/effects/effects-client';
 import { boardEffects } from '../../../core/effects/effects-testing';
+import { pensantusVitals } from '../../../core/play/live-testing';
 import { EffectsPanel } from './effects-panel';
 
 const flat = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim();
@@ -353,5 +355,88 @@ describe('EffectsPanel (W7-E board 4)', () => {
     const end = el.querySelector('[data-end]')!;
     expect(flat(end)).toContain('Encerrar');
     expect(end.querySelector('mat-icon')?.textContent).toBe('close');
+  });
+
+  const state_ = (name: string, roundsLeft: number) => ({
+    key: `state:${name}`,
+    namePt: name,
+    textPt: '',
+    durationRounds: roundsLeft,
+    roundsLeft,
+  });
+
+  async function renderWithStates() {
+    state.apply(
+      encounter({
+        id: 'enc',
+        revision: 2,
+        currentCombatantId: 'nael',
+        combatants: [
+          ...party(),
+          combatant({
+            id: 'vela',
+            label: 'Vela',
+            characterId: 'vela-c',
+            kind: CombatantKind.PLAYER,
+          }),
+        ],
+      }),
+    );
+    const fixture = TestBed.createComponent(EffectsPanel);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.componentRef.setInput('campaignId', 'camp');
+    fixture.componentRef.setInput('state', state);
+    fixture.componentRef.setInput('party', [
+      pensantusVitals({
+        characterId: 'vela-c',
+        name: 'Vela',
+        states: [state_('Em fúria', 98), state_('Postura', 1), state_('Forma de névoa', 0)],
+      }),
+      // Not in the fight: its states are no effect of it.
+      pensantusVitals({ characterId: 'away', name: 'Bren', states: [state_('Escondido', 0)] }),
+    ]);
+    const counts: number[] = [];
+    fixture.componentInstance.counted.subscribe((n) => counts.push(n));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement, counts };
+  }
+
+  it('lists the states a player turned on after the effects, to read only', async () => {
+    const { el } = await renderWithStates();
+    const rows = Array.from(el.querySelectorAll('li.fx__row'));
+    expect(rows).toHaveLength(8);
+    const states = Array.from(el.querySelectorAll('li[data-testid="state-row"]'));
+    expect(rows.slice(5)).toEqual(states);
+    expect(states.map((r) => flat(r.querySelector('h3')))).toEqual([
+      'Em fúria',
+      'Postura',
+      'Forma de névoa',
+    ]);
+    expect(states.map((r) => flat(r.querySelector('.fx__on')))).toEqual([
+      'Vela ligou',
+      'Vela ligou',
+      'Vela ligou',
+    ]);
+    expect(states.map((r) => flat(r.querySelector('.fx__end span')))).toEqual([
+      'Restam 98 rodadas.',
+      'Resta 1 rodada.',
+      'Até Vela desligar.',
+    ]);
+    expect(states.flatMap((r) => Array.from(r.querySelectorAll('button')))).toEqual([]);
+  });
+
+  it('counts the states with the effects', async () => {
+    const { el, counts } = await renderWithStates();
+    expect(flat(el.querySelector('.fx__count'))).toBe('8 efeitos · rodada 3 · vez de Nael');
+    expect(counts.at(-1)).toBe(8);
+  });
+
+  it('lists the states when the combat has no effect', async () => {
+    list.mockResolvedValue(create(ListLastingEffectsResponseSchema, {}));
+    const { el } = await renderWithStates();
+    expect(el.querySelector('.fx__empty')?.textContent).not.toContain('Nenhum efeito em jogo');
+    expect(el.querySelectorAll('li.fx__row')).toHaveLength(3);
   });
 });
