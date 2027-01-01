@@ -185,6 +185,15 @@
 
       <!-- The "Cena" of a phone: hidden (still mounted) while the player's "Ficha" panel is open. For the master it dissolves. -->
       <div class="scene-wrap" [hidden]="slot.sheetOpen()">
+      @if (view.xpReminderFor(); as over) {
+        <app-combat-xp
+          class="xp-owed"
+          [reminder]="true"
+          [campaignId]="state.campaignId()"
+          [encounter]="over"
+          (openSummary)="openSummary()"
+        />
+      }
       @if (view.combatOnScreen()) {
         <app-combat-view
           class="combat"

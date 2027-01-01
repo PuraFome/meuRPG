@@ -653,6 +653,10 @@ A summoned creature whose casting says so has no initiative and no turn (`acts_o
 
 `combat-summary` is a `success-ink` frame with rounds, combatants and defeated; the master also sees "O grupo agora". In an enemies-XP campaign "Voltar à sessão" is outlined and the filled button is the XP one until XP is given.
 
+A fight already over when the page is first read stays closed, for the players and the master, with no highlights card.
+While the summary is closed and the XP is not given, the master of an enemies-XP campaign has only the quiet line of "Agora não" in its place, above the map and the group.
+Its button opens the summary; the line goes once the XP is given.
+
 ## Proposal (needs a board first): "Ver mapa" during a turn
 
 Not built. "Ver mapa" (the browser's full screen, or the map's own page) has no turn panel, so the master cannot move or aim from it: to act on a turn they close it and go back to the columns.

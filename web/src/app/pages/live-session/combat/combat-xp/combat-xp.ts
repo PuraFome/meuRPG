@@ -61,6 +61,8 @@ const REASON_MAX = 120;
  * that opens "Dar XP" with the reason and the total filled, so the XP is never
  * lost, only postponed. Giving it says what each one got and who can level up.
  *
+ * As a `reminder` (the summary is closed) it is only that quiet line, while the XP is not given, and its button asks for the summary.
+ *
  * The block reads its own `ExperienceStore` and the history (to know the combat's
  * XP was already given, even after a reload or by another tab). It reads again on
  * `xp_changed`. One idempotency key for the give, made once: a retry after a lost
@@ -92,6 +94,10 @@ export class CombatXp {
   readonly campaignId = input.required<string>();
   readonly encounter = input.required<Encounter>();
   readonly info = input<ReadonlyMap<string, CombatantInfo>>(new Map());
+
+  /** The summary is closed: only the line of XP not given is drawn. */
+  readonly reminder = input(false);
+  readonly openSummary = output<void>();
 
   /** Where the combat's XP stands, so "Voltar à sessão" and the layout follow. */
   readonly stateChange = output<CombatXpState>();
@@ -182,8 +188,12 @@ export class CombatXp {
     if (this.award()) {
       return 'given';
     }
-    return this.postponed() ? 'later' : 'open';
+    return this.postponed() || this.reminder() ? 'later' : 'open';
   });
+  /** What is drawn: a reminder has nothing but the quiet line. */
+  protected readonly drawn = computed<CombatXpState>(() =>
+    this.reminder() && this.view() !== 'later' ? 'none' : this.view(),
+  );
 
   /** The party of the combat, with what each one is: who can receive. Who left before it ended fought too (#1662). */
   private readonly people = computed(() => {
@@ -326,6 +336,14 @@ export class CombatXp {
     this.error.set('');
     // The form is gone: the focus goes to the line that replaced it.
     afterNextRender(() => this.laterButton()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected pressLater(): void {
+    if (this.reminder()) {
+      this.openSummary.emit();
+    } else {
+      this.openLater();
+    }
   }
 
   /** The quiet line opens "Dar XP" with the reason and the total filled. */
