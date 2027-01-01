@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { CLOSED_DOOR_HINT, closedDoorBeside } from '../../../../core/combat/closed-door';
+import { heldSquares } from '../../../../core/combat/space';
+import type { MapLayers } from '../../../../core/maps/layers';
 import { isMasterWait } from '../../../../core/combat/reactions';
 import { moveLine } from '../../../../core/combat/move-line';
 
@@ -29,6 +32,9 @@ import { moveLine } from '../../../../core/combat/move-line';
           <span class="row__bar" aria-hidden="true"><span class="row__fill" [style.width.%]="line().percent"></span></span>
         }
       }
+      @if (door()) {
+        <span class="row__why"><mat-icon aria-hidden="true">door_front</mat-icon>{{ hint }}</span>
+      }
       @if (locked() && !masterWait()) {
         <span class="row__why"><mat-icon aria-hidden="true">block</mat-icon>{{ locked() }}</span>
       }
@@ -46,8 +52,18 @@ export class MoveRow {
   readonly drag = input(false);
   /** The turn's options are on the way: what is left is not said yet (a grappled creature has no movement). */
   readonly reading = input(false);
+  /** The map's layers as this player knows them. */
+  readonly layers = input<MapLayers | null>(null);
 
   protected readonly line = computed(() => moveLine(this.own(), this.grappled(), this.surprised()));
+  protected readonly hint = CLOSED_DOOR_HINT;
+  /** A closed door beside the token, with movement to walk to it. */
+  protected readonly door = computed(
+    () =>
+      !this.reading() &&
+      this.line().canMove &&
+      closedDoorBeside(this.layers(), heldSquares(this.own())),
+  );
   /** The wait is the master's: the turn card says it once, so the row does not. */
   protected readonly masterWait = computed(() => isMasterWait(this.locked()));
 }

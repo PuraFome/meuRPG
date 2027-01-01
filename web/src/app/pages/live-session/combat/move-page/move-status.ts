@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
+import { CLOSED_DOOR_HINT, closedDoorAmong } from '../../../../core/combat/closed-door';
 import type { ExtraPart } from '../../../../core/combat/move-plan';
+import type { MapLayers } from '../../../../core/maps/layers';
+import type { GetMoveOptionsResponse } from '../../../../../gen/meurpg/play/v1/combat_pb';
 
 /** What the page says about the square chosen (all of it from the server's options). */
 export interface MoveSummary {
@@ -33,6 +36,9 @@ export interface MoveSummary {
   imports: [MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (door()) {
+      <p class="status__text" role="status">{{ hint }}</p>
+    }
     @switch (summary().kind) {
       @case ('ok') {
         <div class="status" role="status">
@@ -117,6 +123,13 @@ export class MoveStatus {
     crawl: '',
     squeeze: 'compress',
   };
+  protected readonly hint = CLOSED_DOOR_HINT;
+  readonly layers = input<MapLayers | null>(null);
+  readonly options = input<GetMoveOptionsResponse | null>(null);
+  /** A closed door within the walk's reach. */
+  protected readonly door = computed(() =>
+    closedDoorAmong(this.layers(), this.options()?.reachable ?? []),
+  );
   readonly summary = input.required<MoveSummary>();
   readonly canDisengage = input(false);
   readonly busy = input(false);
