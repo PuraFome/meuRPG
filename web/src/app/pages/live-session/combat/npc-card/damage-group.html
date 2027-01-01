@@ -17,6 +17,9 @@
   }
   @if (rolled()) {
     <div class="dmg__line"><span class="dmg__formula">{{ head().v.line }}</span></div>
+    @if (parts(); as x) {
+      <app-damage-breakdown [master]="true" [rolls]="x.rolls" [typeNames]="x.typeNames" [autoKeys]="x.autoKeys" />
+    }
     @if (!discarding()) {
       <div class="dmg__buttons">
         <button matButton="outlined" type="button" class="dmg__apply" [disabled]="busy() || !!held()" disabledInteractive [attr.aria-describedby]="held() ? 'held-' + head().p.id : null" (click)="held() || applyAll.emit()">

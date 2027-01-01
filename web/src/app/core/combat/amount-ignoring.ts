@@ -8,7 +8,7 @@ export function landingAmount(p: Pick<PendingDamage, 'amount' | 'amountAfterStep
 }
 
 /** A step the master left out: every one of its sources is ignored. */
-function leftOut(s: DamageStep, ignored: readonly string[]): boolean {
+export function leftOut(s: DamageStep, ignored: readonly string[]): boolean {
   return s.sourceKeys.length > 0 && s.sourceKeys.every((k) => ignored.includes(k));
 }
 

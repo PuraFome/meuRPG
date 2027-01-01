@@ -23,6 +23,8 @@ import {
   type PendingDamage,
   PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { DamagePartRoll } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
+import { leftOut } from '../../../../core/combat/amount-ignoring';
 import {
   applyLabel,
   castTitle,
@@ -47,6 +49,9 @@ export interface MemberCard extends DamageRollForm {
   readonly targetDown: boolean;
   readonly dice: string;
   readonly fixed: boolean;
+  readonly rolls: readonly DamagePartRoll[];
+  readonly typeNames: ReadonlyMap<string, string>;
+  readonly autoKeys: ReadonlySet<string>;
 }
 
 export interface MemberView {
@@ -178,6 +183,8 @@ export class DamageGroup {
       this.members().length - this.waiting().length,
     ),
   );
+  /** The roll is one for all: its parts are on the damage it was made with, waiting or settled. */
+  protected readonly parts = computed(() => this.members().find((m) => m.v.rolls.length)?.v);
   protected readonly rows = computed(() =>
     this.members().map((m) => {
       const t = this.encounter().combatants.find((c) => c.id === m.p.targetId);
@@ -187,7 +194,7 @@ export class DamageGroup {
         ...m,
         id: m.p.id,
         share: m.p.healing ? 'cura' : m.p.half ? 'metade' : 'dano inteiro',
-        steps: m.p.steps.filter((s) => !s.ignored).map(stepLine),
+        steps: m.p.steps.filter((s) => !s.ignored && !leftOut(s, m.ignored)).map(stepLine),
         hp: m.done === undefined ? m.v.effect.replace(`${m.v.target}: `, '') : now,
       };
     }),

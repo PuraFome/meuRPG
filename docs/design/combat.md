@@ -398,10 +398,12 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A ⋮ beside the title offers "Não aplicar em ninguém", which asks in place ("Descartar o dano em 3?").
   Before the roll the card has the dice, "uma rolagem só, para os 3", and who takes "Dano inteiro" and who takes "Metade".
   After it come the formula, one button ("Aplicar nos 3", "Aplicar nos outros 2" or "Aplicar em Brisa") and the list "Quem foi pego".
+  A roll with more than one part has its table by part under the formula, with no "Tirar".
   Each row has the name, its share, what changes it, the hit points before and after, the number and a ⋮.
   Under a step of a row that waits is the tick of the card of one damage ("Ignorar a resistência", a vulnerability, an immunity or a reduction too), for that target alone: its number, its hit points after, "Aplicar só em X" and "Aplicar nos N" follow it, and the bar does not.
   The row's ⋮ offers "Aplicar só em Brisa", "Aplicar outro valor em Brisa" and "Não aplicar em Brisa".
   A row that is done says "39 aplicado" or "não aplicado", and the focus goes to the next row's ⋮.
+  Its steps leave out the ones the master ignored.
   "Voltar" returns the focus to the button that opened the question or the field.
   The buttons that give a reason for being off do nothing when pressed.
   A creature's damage lands with the roll, and its row says what it took.
