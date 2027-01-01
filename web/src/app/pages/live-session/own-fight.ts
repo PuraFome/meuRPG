@@ -4,7 +4,6 @@ import {
   type Encounter,
   EncounterStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { markedNameOf } from '../../core/effects/hit-effect-text';
 import { joinNames } from '../../core/play/stage-view';
 import { concentrationMark } from './combat/combatant-tags/combatant-tags';
 
@@ -14,25 +13,14 @@ export interface OwnFight {
   readonly concentration: { readonly spell: string; readonly targets: readonly string[] } | null;
 }
 
-/**
- * The labels of the creatures under the caster's concentration, from the effects this reader was sent and nothing else: the
- * combatant that carries one, or the creature a mark names. The caster alone is no target to name.
- */
+/** The labels the line names: the server's list of who is under it; the caster alone is nobody to name. */
 function targetsOf(own: Combatant, combatants: readonly Combatant[]): string[] {
-  const targets = new Map<string, string>();
-  for (const c of combatants) {
-    for (const e of c.effects.filter((x) => x.concentration && x.casterId === own.id)) {
-      if (e.markedCombatantId === '') {
-        targets.set(c.id, c.label);
-      } else {
-        targets.set(e.markedCombatantId, markedNameOf(e, combatants));
-      }
-    }
-  }
-  if (targets.size === 1 && targets.has(own.id)) {
+  const ids = own.concentrationTargetIds;
+  if (ids.length === 1 && ids[0] === own.id) {
     return [];
   }
-  return [...targets.values()].filter((label) => label !== '');
+  const labels = ids.flatMap((id) => combatants.find((c) => c.id === id)?.label ?? []);
+  return labels.length > 2 ? [...labels.slice(0, 2), `mais ${labels.length - 2}`] : labels;
 }
 
 /** The running fight that has this character as a combatant; `null` with none, while one is set up and after it ends. */
