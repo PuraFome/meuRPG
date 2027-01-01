@@ -3016,9 +3016,10 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
 
   /**
    * The combatants under an effect that this one's concentration holds, itself included, each
-   * once, in the order of the combatants. The master gets all of them. The combatant's own
-   * player gets the ones they see, and only under an effect whose name they read on that
-   * creature. Empty for everybody else.
+   * once, in no order that means anything. The master gets all of them. The combatant's own
+   * player gets the ones they see, and of those only where they already read it: under an
+   * effect whose name they read there, or marked by this one's mark (the card of a table spell,
+   * or Hunter's Mark), which lists the creature for being seen. Empty for everybody else.
    *
    * @generated from field: repeated string concentration_target_ids = 158;
    */

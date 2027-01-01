@@ -8351,9 +8351,10 @@ type Combatant struct {
 	// CorrectInitiative takes this combatant. The master alone.
 	CanCorrectInitiative bool `protobuf:"varint,157,opt,name=can_correct_initiative,json=canCorrectInitiative,proto3" json:"can_correct_initiative,omitempty"`
 	// The combatants under an effect that this one's concentration holds, itself included, each
-	// once, in the order of the combatants. The master gets all of them. The combatant's own
-	// player gets the ones they see, and only under an effect whose name they read on that
-	// creature. Empty for everybody else.
+	// once, in no order that means anything. The master gets all of them. The combatant's own
+	// player gets the ones they see, and of those only where they already read it: under an
+	// effect whose name they read there, or marked by this one's mark (the card of a table spell,
+	// or Hunter's Mark), which lists the creature for being seen. Empty for everybody else.
 	ConcentrationTargetIds []string `protobuf:"bytes,158,rep,name=concentration_target_ids,json=concentrationTargetIds,proto3" json:"concentration_target_ids,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
