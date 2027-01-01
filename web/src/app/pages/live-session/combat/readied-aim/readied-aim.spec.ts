@@ -173,6 +173,15 @@ describe('ReadiedAimList: the side in a held spell', () => {
     expect(await held([bane(['g1', 'b'])], [me, ally, goblin])).toContain('Do seu lado');
   });
 
+  it('heads darts whose list holds only its own side', async () => {
+    const darts = create(SpellTargetsSchema, {
+      spellKey: 'spell:bane',
+      darts: [{ slotLevel: 0, darts: 3 }],
+      targets: [create(TargetInReachSchema, { combatantId: 'b', label: 'Brisa' })],
+    });
+    expect(await held([darts], [me, ally, goblin])).toContain('Do seu lado');
+  });
+
   it('tells no side and keeps the order of the fight when the server lists nothing', async () => {
     const said = await held([], [goblin, me, ally]);
     expect(said).not.toContain('Do seu lado');
