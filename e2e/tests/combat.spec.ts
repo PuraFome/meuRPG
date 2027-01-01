@@ -650,7 +650,7 @@ test('o jogador pode conjurar Escudo: o mestre responde por ele, o acerto vira e
     await confirmActionUsed(m);
     await expect(card.getByText('Espere a reação de Pensantus.')).toBeVisible();
     await queue.getByRole('button', { name: 'Usar pelo jogador' }).click();
-    await expect(card.locator('app-npc-result').getByRole('status')).toContainText('errou: o Escudo Arcano segurou');
+    await expect(card.locator('app-npc-result .res__said')).toContainText('errou: o Escudo Arcano segurou');
     await expect(card.getByRole('button', { name: /Rolar dano|Aplicar/ })).toHaveCount(0);
     await expect(await masterLog(m)).toContainText('o Escudo Arcano segurou');
     const pens = (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Pensantus');
@@ -913,7 +913,7 @@ test('o Escudo: o jogador decide num aviso, o cartão do mestre troca ao vivo, e
     await expect(prompt.getByText('Espaços de 1º nível: 3 livres de 4')).toBeVisible();
     await prompt.getByRole('button', { name: 'Fechar' }).click();
     // The master's card turned the same hit into a miss, without a reload.
-    await expect(card.locator('app-npc-result').getByRole('status')).toContainText('errou: o Escudo Arcano segurou');
+    await expect(card.locator('app-npc-result .res__said')).toContainText('errou: o Escudo Arcano segurou');
     await expect(card.getByText('Espere a reação de Pensantus.')).toHaveCount(0);
     expect((await vitalsOf(m, campaignId, 'Pensantus')).armorClassBonus).toBe(5);
     await p.getByRole('button', { name: 'Abrir o registro do combate' }).click();
