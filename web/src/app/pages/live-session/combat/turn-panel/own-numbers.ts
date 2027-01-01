@@ -18,6 +18,7 @@ export interface OwnSlots {
 export interface OwnHitPoints {
   readonly current: number;
   readonly max: number;
+  readonly temporary?: number;
 }
 
 /**
@@ -33,6 +34,9 @@ export interface OwnHitPoints {
   template: `
     @if (pvText(); as pv) {
       <span class="num"><mat-icon aria-hidden="true">favorite_border</mat-icon><b>PV {{ pv }}</b></span>
+    }
+    @if (hitPoints()?.temporary; as temporary) {
+      <span class="num num--temp">+{{ temporary }} temporários</span>
     }
     @if (shownArmorClass() !== null) {
       <span class="num"><mat-icon aria-hidden="true">shield</mat-icon>CA {{ shownArmorClass() }}</span>

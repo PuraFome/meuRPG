@@ -43,7 +43,7 @@ import { openHitDice } from '../hit-dice-sheet/hit-dice-sheet';
 import { PrepareNotice } from '../prepare-notice/prepare-notice';
 import { WildPools } from '../../../shared/wild-shape/wild-pools';
 import { PlayerSheetVm, VitalsVm } from '../../../core/play/live-session.types';
-import type { OwnHit } from '../../../core/combat/own-hit';
+import { type OwnHit, ownHitSentence } from '../../../core/combat/own-hit';
 import { SlotDots } from '../../../shared/slot-dots/slot-dots';
 import {
   betterArmorClass,
@@ -293,6 +293,11 @@ export class PlayerVitals {
   });
 
   protected readonly slotRowLabel = slotRowLabel;
+  /** "+8 temporários" under the bar, in a fight only and while there are some (outside it the card has their tile). */
+  protected readonly temporaryTag = computed(() => {
+    const n = this.vitals().hitPointsTemporary;
+    return this.compact() && n > 0 ? `+${n} temporários` : '';
+  });
 
   /** "1º nível" as the card reads it: "1º" (the row's name for a screen reader keeps the whole). */
   protected levelShort(label: string): string {
@@ -346,7 +351,7 @@ export class PlayerVitals {
         hit && hit.id !== this.hitAnnounced && this.changedAt - this.hitSeenAt < HIT_WINDOW_MS;
       if (hit && fresh) {
         this.hitAnnounced = hit.id;
-        this.announcement.set(`${hit.text} ${numbers}`);
+        this.announcement.set(`${ownHitSentence(hit, v.hitPointsTemporary)} ${numbers}`);
         return;
       }
       this.announcement.set(`O mestre ajustou: ${numbers}`);
@@ -367,7 +372,8 @@ export class PlayerVitals {
       this.hitSeenAt = Date.now();
       if (hit.id !== this.hitAnnounced && this.hitSeenAt - this.changedAt < HIT_WINDOW_MS) {
         this.hitAnnounced = hit.id;
-        this.announcement.set(`${hit.text} ${this.numbers}`);
+        const left = untracked(() => this.vitals()).hitPointsTemporary;
+        this.announcement.set(`${ownHitSentence(hit, left)} ${this.numbers}`);
       }
     });
   }

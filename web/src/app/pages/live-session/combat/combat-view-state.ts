@@ -311,7 +311,7 @@ export abstract class CombatViewStateDirective {
   /** The player's own hit points, from its vitals (the form's pool in a form): the turn card and the order read them. */
   protected readonly ownHitPoints = computed(() => {
     const v = this.ownVitals();
-    return v ? vitalsPool(v) : null;
+    return v ? { ...vitalsPool(v), temporary: v.hitPointsTemporary } : null;
   });
   /** The player's own slots, for the rows above the spell list. */
   protected readonly ownSlots = computed(() => {

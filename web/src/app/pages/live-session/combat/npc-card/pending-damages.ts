@@ -32,6 +32,8 @@ import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { GENERIC_FAILURE } from '../../../../core/connect/connect-errors';
 import { takeOutErrorMessage } from '../../../../core/combat/take-out-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { temporaryTakenWords } from '../../../../core/combat/own-hit';
+import { temporaryTail } from '../adjust-npc/adjust-words';
 import { article } from '../../../../core/combat/combat-log';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
@@ -372,14 +374,17 @@ export class PendingDamages {
       // What landed is the server's number.
       const done = amount ?? landedAmount(res.pending) ?? total;
       const target = res.encounter.combatants.find((c) => c.id === p.targetId);
+      const taken = res.pending.temporaryTaken;
+      const words = temporaryTakenWords(done, taken);
+      const tail = temporaryTail(target?.hitPointsTemporary ?? 0, taken > 0);
       const hp =
         target?.hitPointsMax !== undefined
-          ? ` ${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV.`
+          ? ` ${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV${tail}.`
           : '';
       this.settled.set(
         amount === undefined || amount === total
-          ? `Dano de ${done} aplicado.${hp}`
-          : `${done} de dano ${done === 1 ? 'aplicado' : 'aplicados'} (o dado deu ${total}).${hp}`,
+          ? `Dano de ${done} aplicado${words}.${hp}`
+          : `${done} de dano ${done === 1 ? 'aplicado' : 'aplicados'}${words} (o dado deu ${total}).${hp}`,
       );
       this.other.set(null);
       this.reminder.set(

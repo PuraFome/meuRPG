@@ -32,7 +32,10 @@
 
   <div class="top" [class.top--compact]="compact()">
   @if (pools(); as p) {
-    <app-wild-pools class="top__pools" [beast]="p.beast" [character]="p.character" />
+    <div class="top__pools">
+      <app-wild-pools [beast]="p.beast" [character]="p.character" />
+      <p class="temp mr-tag">{{ temporaryTag() }}</p>
+    </div>
   } @else {
   <div class="hp">
     <p class="mr-visually-hidden">{{ speech() }}</p>
@@ -57,6 +60,7 @@
         <div class="hp__fill hp__fill--aid" [style.width.%]="bar().striped"></div>
       }
     </div>
+    <p class="temp mr-tag">{{ temporaryTag() }}</p>
   </div>
   }
 

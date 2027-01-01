@@ -231,13 +231,16 @@ export type LiveEventVm =
   /** `table_screen_changed` (master only): a TV tab connected or left, or the master's choice moved. The presence is only
    * meaningful when `presenceKnown`; otherwise the panel keeps the presence it last heard. */
   | ({ readonly kind: 'tableScreenChanged' } & TableScreenChange)
-  /** `attack_hit`: the master applied the damage of an attack to this player's character; who hit, how much, of what type. */
+  /** `attack_hit`: the master applied a damage to this player's character; who hit, how much, of what type, whether an
+   * attack was rolled and what the temporary hit points took. */
   | {
       readonly kind: 'attackHit';
       readonly id: string;
       readonly actorLabel: string;
       readonly amount: number;
       readonly damageTypePt: string;
+      readonly noAttackRoll: boolean;
+      readonly temporaryTaken: number;
     };
 
 /**

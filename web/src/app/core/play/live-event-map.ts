@@ -98,6 +98,8 @@ const TRANSLATORS: Translators = {
     actorLabel: v.actorLabel,
     amount: v.amount,
     damageTypePt: v.damageTypePt,
+    noAttackRoll: v.noAttackRoll,
+    temporaryTaken: v.temporaryTaken,
   }),
   masterTyping: (v) => ({ kind: 'masterTyping', expiresInSeconds: v.expiresInSeconds }),
   tableScreenChanged: (v) => ({
