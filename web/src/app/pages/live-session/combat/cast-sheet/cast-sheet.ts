@@ -192,7 +192,7 @@ export class CastSheet {
   /** A readied spell released on the map (#857): its band, its words and what became of its window. */
   protected readonly release = this.data.release;
   protected readonly releaseBand = this.release
-    ? releaseBand(this.release.trigger, this.release.slotLevel)
+    ? releaseBand(this.release.trigger, this.release.slotLevel, this.data.spellKey)
     : null;
   protected readonly backLabel = RELEASE_BACK;
   protected readonly releaseLead = RELEASE_LEAD;

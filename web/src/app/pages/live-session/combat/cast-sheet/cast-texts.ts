@@ -109,8 +109,17 @@ export class CastTexts {
   });
   readonly resultRows = computed(() => {
     const pendings = this.damage.pendings();
+    const named = this.s.conditions();
+    const rows = castRows(
+      this.s.cast() ?? resumedCastOf(pendings.values()),
+      pendings,
+      this.labels(),
+    );
     return resultRowsOf(
-      castRows(this.s.cast() ?? resumedCastOf(pendings.values()), pendings, this.labels()),
+      rows.map((r) => {
+        const line = named.get(r.id);
+        return line ? { ...r, lines: [...r.lines, line] } : r;
+      }),
       this.s.details(),
       this.plain(),
     );

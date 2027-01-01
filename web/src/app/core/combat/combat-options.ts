@@ -352,9 +352,14 @@ export function attackName(attack: Attack): string {
   return attack.namePt || attack.name;
 }
 
-/** A spell's attack cantrip. A stat block's attack ("monster:…") may be rolled as a spell attack and is no cantrip. */
+/** A cantrip's key is a spell's ("spell:…"); a creature's attack is "monster:…" or "creature:…@mesa#…". */
+export function isCantripKey(key: string): boolean {
+  return key.startsWith('spell:');
+}
+
+/** A spell's attack cantrip. A stat block's attack may be rolled as a spell attack and is no cantrip. */
 export function isCantrip(attack: Attack): boolean {
-  return attack.kind === AttackKind.SPELL && !attack.key.startsWith('monster:');
+  return attack.kind === AttackKind.SPELL && isCantripKey(attack.key);
 }
 
 /** Whether the screens call the line "Truque": an attack cantrip, or a cantrip made with a weapon. */
