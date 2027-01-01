@@ -336,7 +336,7 @@ func TestUndoStep_EveryUndoableKindHasItsWords(t *testing.T) {
 		eventCombatantsAdded: line, eventInitiativeSubmitted: line, eventZoneMoved: line, eventZoneMembersSet: line, eventLastingSaved: line,
 		eventHitRider: line, eventConsumableUsed: line, eventReactionAnswered: line, eventInitiativeCorrected: line,
 		eventCombatantRemoved: line, eventLastingEnded: line,
-		eventFamiliarSight:    lastAct,
+		eventFamiliarSight: lastAct,
 	}
 	for _, kind := range undoableKinds {
 		last := playdb.ListRecentSessionEventsRow{ID: "event", Kind: kind, Payload: []byte("{}")}
