@@ -235,7 +235,23 @@ describe('PlayerVitals at 0 hit points and the Ajuda that wakes (PM-03a)', () =>
     );
   });
 
-  it('says only "Inconsciente" when no combat tells the counts, and nothing above 0', () => {
+  it('says after the fight what the vitals keep, "Morrendo" never', () => {
+    const at = (deathSuccesses: number, deathFailures: number) =>
+      pills(mount({ hitPointsCurrent: 0, deathSuccesses, deathFailures }, null));
+    expect(at(3, 0)).toEqual(['Estável']);
+    expect(at(1, 2)).toEqual(['Inconsciente', 'Testes contra a morte: 1 sucesso, 2 falhas']);
+    expect(at(0, 3)).toEqual(['Inconsciente', 'Testes contra a morte: 0 sucessos, 3 falhas']);
+  });
+
+  it('draws the counts of the fight alone while it runs', () => {
+    const f = mount(
+      { hitPointsCurrent: 0, deathSuccesses: 3, deathFailures: 0 },
+      { successes: 2, failures: 1 },
+    );
+    expect(pills(f)).toEqual(['Inconsciente', 'Testes contra a morte: 2 sucessos, 1 falha']);
+  });
+
+  it('says only "Inconsciente" when nothing tells the counts, and nothing above 0', () => {
     expect(pills(mount({ hitPointsCurrent: 0 }, null))).toEqual(['Inconsciente']);
     expect(pills(mount({ hitPointsCurrent: 12 }, { successes: 0, failures: 0 }))).toEqual([]);
   });
