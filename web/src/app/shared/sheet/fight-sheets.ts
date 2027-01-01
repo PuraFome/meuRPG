@@ -7,7 +7,16 @@ import { type Encounter, EncounterStatus } from '../../../gen/meurpg/play/v1/com
 import { playsTurn } from '../../core/combat/joint-turn';
 import { sameTurn, turnSeen, wentBack } from '../../core/combat/turn-left';
 import { RollAnimator } from '../roll-overlay/roll-animator';
-import type { Standing } from './turn-standing';
+
+/**
+ * Where a sheet of a fight stands, as the turn's end asks it:
+ * - `unsent`: something is still to be sent, so it closes and the page says the turn passed;
+ * - `waits`: a request is in the air, a held d20 asks or a damage is still to roll, so it stays until that is settled;
+ * - `result`: it shows what happened, so it closes with no word;
+ * - `apart`: the turn does not end it (a window, an offer, a notice of what the master undid);
+ * - `detail`: a description over another sheet, which goes with that one.
+ */
+export type Standing = 'unsent' | 'waits' | 'result' | 'apart' | 'detail';
 
 /** The turn on screen, as a player's page reads it. */
 export type SeenTurn = ReturnType<typeof playerTurn>;

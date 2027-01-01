@@ -5,7 +5,8 @@ import type { HeldRollController } from '../../../../core/held-rolls/held-roll-c
 import type { HeldVanishWatch } from '../../../../core/held-rolls/held-vanish';
 import { damageLeft } from '../damage-left';
 import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
-import { sheetStands, type Standing } from '../../../../shared/sheet/turn-standing';
+import type { Standing } from '../../../../shared/sheet/fight-sheets';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 import type { AttackSheetData } from './attack-sheet-types';
 import type { AttackState } from './attack-state';
 

@@ -1,7 +1,7 @@
 import { onTestFinished, vi } from 'vitest';
 
 import { FightSheets } from './fight-sheets';
-import type { Standing } from './turn-standing';
+import type { Standing } from './fight-sheets';
 
 /** Where the last sheet built after this call says it stands, read as often as asked. */
 export function watchStanding(): () => Standing | undefined {

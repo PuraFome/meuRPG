@@ -8,6 +8,7 @@ import { CastingClient } from '../../core/casting/casting-client';
 import { CombatClient } from '../../core/combat/combat-client';
 import { SpellCatalog } from '../../core/combat/spell-catalog';
 import { TurnAlert } from '../../core/combat/turn-alert';
+import { HitNews } from '../../core/combat/hit-news';
 import { FreeDiceClient } from '../../core/free-dice/free-dice-client';
 import { FreeDiceState } from '../../core/free-dice/free-dice-state';
 import { ConversationClient } from '../../core/conversation/conversation-client';
@@ -39,6 +40,7 @@ import { ToastQueue } from '../../core/traps/toast-queue';
 import { TrapBoard } from '../../core/traps/trap-board';
 import { TreasureWatch } from '../../core/traps/treasure-text';
 import type { LiveSessionState } from './live-session-state';
+import { pageVisible } from './conversation/page-visible';
 import { freeRollShow } from './free-dice/free-roll-show';
 
 /** What the session page injects, handed to the plain classes it builds (they are not in the injection context). */
@@ -186,6 +188,9 @@ export class LiveSessionParts {
       },
       () => this.mapState.tokens(),
     );
+    // What hurt the player's own character: the strip and the turn card read it from the combat.
+    const visible = pageVisible(services.document, services.destroyRef);
+    new HitNews(visible, this.combat.ownHit, this.combat.corrected, this.combat.hurt);
     this.scene = new SceneState(
       () => services.sceneApi.get(state.campaignId()),
       () => state.isMaster(),

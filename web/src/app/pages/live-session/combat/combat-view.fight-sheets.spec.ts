@@ -12,8 +12,7 @@ import {
 import { TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { settle } from '../../../../test-settle';
-import { FightSheets } from '../../../shared/sheet/fight-sheets';
-import type { Standing } from '../../../shared/sheet/turn-standing';
+import { FightSheets, type Standing } from '../../../shared/sheet/fight-sheets';
 import { openUseConsumable } from '../../../shared/consumable-use/use-consumable-sheet';
 import { type MountOptions, mountCombatView } from './combat-view-testing';
 

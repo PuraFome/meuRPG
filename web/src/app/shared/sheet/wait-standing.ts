@@ -1,5 +1,5 @@
 import type { CastWaitWatch } from '../../core/combat/cast-wait';
-import type { Standing } from './turn-standing';
+import type { Standing } from './fight-sheets';
 
 /** Where a sheet whose cast is held stands: it waits until the wait is over. `null` with nothing held. */
 export function waitStanding(wait: CastWaitWatch): Standing | null {

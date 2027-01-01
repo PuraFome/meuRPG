@@ -1,10 +1,3 @@
-import { HitNews } from '../../core/combat/hit-news';
-import { hitSentence } from '../../core/combat/own-hit';
-import { tableStrip } from '../../core/combat/table-strip';
-import { TurnAlert } from '../../core/combat/turn-alert';
-import { WaitingStrip } from '../../shared/waiting-strip/waiting-strip';
-import { CombatView } from './combat/combat-view';
-import { tableWaits } from '../../core/combat/waiting-question';
 import {
   Component,
   ElementRef,
@@ -18,6 +11,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { tableWaits } from '../../core/combat/waiting-question';
+import { TableStrip } from './table-strip/table-strip';
 import { MapPointKind } from '../../../gen/meurpg/maps/v1/maps_pb';
 import { type Encounter, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
 import { STREAM_REPLACED_TEXT } from '../../core/play/game-session-blocked';
@@ -26,6 +21,7 @@ import { applyVitals } from '../../core/play/vitals';
 import { setPageSubject } from '../../core/title/page-title';
 import { PHONE_QUERY, mediaQuery } from '../../shared/map-view/media-query';
 import { CombatLaunch } from './combat/combat-launch';
+import { CombatView } from './combat/combat-view';
 import { ConversationPanel } from './conversation/conversation-panel';
 import { ConversationSlot } from './conversation/conversation-slot';
 import { pageVisible } from './conversation/page-visible';
@@ -78,7 +74,7 @@ const BADGE_MAX = 99;
   selector: 'app-live-session',
   // The conversation panel is named here, not in the shared list, so the compiler can see that only the
   // `@defer` block uses it and gives it a chunk of its own.
-  imports: [...LIVE_SESSION_IMPORTS, ConversationPanel, WaitingStrip],
+  imports: [...LIVE_SESSION_IMPORTS, ConversationPanel, TableStrip],
   // Who has the Inspiração is the root `FavorState`: the order list, the Grupo tab, the band and the roll sheets (built from the root
   // injector) read one state.
   templateUrl: './live-session.html',
@@ -247,30 +243,9 @@ export class LiveSession {
       ? null
       : tableWaits(this.combat.encounter(), this.combat.asked(), this.combat.questions.onScreen()),
   );
-  protected readonly turnAlert = inject(TurnAlert);
-  private readonly visible = pageVisible(this.services.document, this.services.destroyRef);
-  protected readonly hitNews = new HitNews(
-    this.visible,
-    this.combat.ownHit,
-    this.combat.corrected,
-    this.combat.hurt,
-  );
-  /** The strip over "Conversa" and "Ficha" on a phone. */
-  protected readonly strip = computed(() => {
-    const hurt = this.combat.hurt();
-    const own = this.state.ownVitals();
-    const e = this.combat.encounter();
-    if (this.state.isMaster() || !own || e?.status !== EncounterStatus.ACTIVE) {
-      return null;
-    }
-    const hit = hurt ? hitSentence(hurt, own.hitPointsTemporary) : null;
-    const pv = { current: own.hitPointsCurrent, max: own.hitPointsMax };
-    return tableStrip(e, this.waits(), this.combat.asked(), hit, pv);
-  });
   private readonly combatView = viewChild(CombatView);
   /** "Jogar" and "Responder": the first tab, and the sheet of a question. */
-  protected goToTable(): void {
-    const answer = this.waits() === 'question';
+  protected goToTable(answer: boolean): void {
     this.slot.choose('scene');
     if (answer) {
       this.combatView()?.answerAsked();

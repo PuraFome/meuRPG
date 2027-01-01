@@ -1,4 +1,5 @@
-import { sheetStands, type Standing } from '../../../../shared/sheet/turn-standing';
+import type { Standing } from '../../../../shared/sheet/fight-sheets';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 import { waitStanding } from '../../../../shared/sheet/wait-standing';
 import { damageLeft } from '../damage-left';
 import type { CastDamage } from './cast-damage';
