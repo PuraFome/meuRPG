@@ -23,7 +23,8 @@ func greaseEntered(t *testing.T, secondArea bool) (*cave, *playv1.Encounter) {
 	c.mustAddEffect(t, e, holdPerson, []string{"Goblin"}, c.rounds(t, 10, "Goblin"))
 	c.passTo(t, e, "Toren")
 	c.mustMove(t, c.master, "Toren", greaseOrigin, 7)
-	return c, c.get(t, c.master)
+	e = c.get(t, c.master)
+	return c, e
 }
 
 // greaseWaits is greaseEntered after Toren passed that save and ended his turn: the turn waits for the save of its end.
