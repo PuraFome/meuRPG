@@ -33,7 +33,6 @@ export class AimWords {
       return '';
     }
     const distance = distanceText(t.distanceFt, t.tooFar);
-    const name = joinDots([t.label, downWord(t), distance].filter(Boolean));
-    return `${name}${coverNoteOf(t)}`;
+    return `${joinDots([t.label, downWord(t), distance].filter(Boolean))}${coverNoteOf(t)}`;
   });
 }

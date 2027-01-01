@@ -31,7 +31,7 @@ import {
 import { ReadySheet, type ReadySheetData } from './ready-sheet/ready-sheet';
 import type { Observable } from 'rxjs';
 import { needsSheet, resourceOf, usedNote } from '../../../core/combat/feature-use';
-import { notingHarm, readySpeed } from '../../../core/combat/ready';
+import { readySpeed } from '../../../core/combat/ready';
 import { readyChoices } from '../../../core/combat/ready-choices';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { openCorrectInitiative } from './correct-initiative/open-correct-initiative';
@@ -303,10 +303,9 @@ export class ActionSheets {
     const campaignId = this.ctx.campaignId();
     const same = sameFight(this.ctx);
     let choices: Awaited<ReturnType<typeof readyChoices>>;
-    const harming = new Set<string>();
     try {
       choices = await readyChoices(options.options.spells, {
-        details: notingHarm((key) => this.ctx.catalog.details(campaignId, key), harming),
+        details: (key) => this.ctx.catalog.details(campaignId, key),
         summons: async () =>
           new Set(
             (await this.ctx.creatures.summonOptions(campaignId, own.characterId)).spells
@@ -331,7 +330,7 @@ export class ActionSheets {
       reading: readingOptionsOf(this.ctx, own.id, false),
       summaries: new Map(),
       choices,
-      harming,
+      lists: now,
       theatre: this.ctx.theatre(),
       speedFt: () => readySpeed(own.speedFt, now()),
       concentrating: own.concentrationSpell ? own.concentrationSpellNamePt : '',

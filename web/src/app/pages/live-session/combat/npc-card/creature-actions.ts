@@ -129,10 +129,9 @@ export class CreatureActions {
   private readonly early = signal<ReadonlyMap<string, boolean>>(new Map());
 
   /** Everyone who can be named but the creature itself. The shared rows are of actions that ask a save: they harm. */
-  protected readonly candidates = computed(() => {
-    const others = this.encounter().combatants.filter((c) => c.id !== this.subject().id);
-    return targetOrder(others, this.subject().side, true);
-  });
+  protected readonly candidates = computed(() =>
+    targetOrder(this.encounter().combatants, this.subject().id, true),
+  );
   /** Who the boxes start ticked on: the hostile ones that stand. */
   private readonly foes = computed(() =>
     this.candidates()
@@ -299,11 +298,9 @@ export class CreatureActions {
       this.listOf(a)?.map((t) => ({
         id: t.combatantId,
         label: t.label,
-        note: joinDots(
-          [
-            downWord(t),
-            `${distanceText(t.distanceFt, t.tooFar)}${coverNoteOf(t)}`.replace(/^ · /, ''),
-          ].filter(Boolean),
+        note: `${joinDots([downWord(t), distanceText(t.distanceFt, t.tooFar)].filter(Boolean))}${coverNoteOf(t)}`.replace(
+          /^ · /,
+          '',
         ),
         far: t.tooFar,
         checked: chosen.has(t.combatantId),

@@ -6,7 +6,6 @@ import {
   ReadiedKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { Attack } from '../../../gen/meurpg/rules/v1/rules_pb';
-import { targetOrder } from './attack-flow';
 import { stateWord } from './combat-view';
 import { isTheatre } from './theatre';
 import { type ReadiedTargetRow, readiedLegend, readiedTargetRows } from './reaction-readied';
@@ -44,18 +43,10 @@ function attackReachFt(a: Attack): number {
 
 /**
  * The creatures a spell that is not an attack may name when the server lists no targets for it: everyone in the combat. The server lists
- * a held spell's targets while its row waits, so this is the fallback. A spell the options list as an attack `harms` (a
- * cantrip with a saving throw); of any other they say nothing, and the own side comes first.
+ * a held spell's targets while its row waits, so this is the fallback.
  */
-function spellRows(
-  e: Encounter | null,
-  reactorId: string,
-  named: string,
-  harms: boolean,
-): ReadiedTargetRow[] {
-  const all = e?.combatants ?? [];
-  const reactor = all.find((c) => c.id === reactorId);
-  return (reactor ? targetOrder(all, reactor.side, harms) : all).map((c) => ({
+function spellRows(e: Encounter | null, reactorId: string, named: string): ReadiedTargetRow[] {
+  return (e?.combatants ?? []).map((c) => ({
     id: c.id,
     title: c.label,
     sub: [
@@ -132,8 +123,7 @@ export function readiedAim(
   if (plan) {
     return { need: 'optional', rows: [], legend: '', chosen: null, plan };
   }
-  const harms = !!res.options?.attacks.some((a) => a.attack?.key === r.actionKey);
-  const rows = spellRows(e, reactorId, named, harms);
+  const rows = spellRows(e, reactorId, named);
   const mine = rows.find((x) => x.id === named);
   return {
     need: 'optional',

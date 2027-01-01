@@ -46,7 +46,6 @@ export interface HelpAlly {
   readonly id: string;
   readonly label: string;
   readonly who: Who;
-  /** "Caída", "Estável" or "Morrendo" for one at 0 hit points, else `''`. */
   readonly word?: string;
 }
 
@@ -68,14 +67,10 @@ export function helpAllies(e: Encounter, helperId: string): readonly HelpAlly[] 
 }
 
 /** A creature the ally's first attack may aim at, with how far it is from the helper. */
-export interface HelpTarget {
-  readonly id: string;
-  readonly label: string;
-  readonly who: Who;
+export interface HelpTarget extends HelpAlly {
   /** In feet; `undefined` where the combat has no map (the master judges the reach). */
   readonly distanceFt: number | undefined;
   readonly reachable: boolean;
-  readonly word?: string;
 }
 
 /** The creatures the helper sees on the other side, with the distance the server worked out for the helper's own attacks and spells. */
@@ -144,14 +139,10 @@ export function attackRow(
   const why = target.reachable
     ? ''
     : tight(`Longe demais: no máximo ${metersText(HELP_REACH_FT)}.`);
+  const where = far ? (target.reachable ? `${upFirst(the)} está ${far}.` : `${upFirst(far)}.`) : '';
   return {
     name: `${ally.label} ataca ${the}`,
-    sub: joinDots(
-      [
-        target.word ?? '',
-        tight(far ? (target.reachable ? `${upFirst(the)} está ${far}.` : `${upFirst(far)}.`) : ''),
-      ].filter(Boolean),
-    ),
+    sub: joinDots([target.word ?? '', tight(where)].filter(Boolean)),
     blocked: master ? '' : why,
     warn: master ? why : '',
   };

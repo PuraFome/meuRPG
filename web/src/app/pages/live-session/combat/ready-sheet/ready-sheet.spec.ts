@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -9,6 +9,7 @@ import {
   EncounterBlockedReason,
   EncounterBlockedSchema,
   EncounterSchema,
+  GetTurnOptionsResponseSchema,
   ReadiedKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -121,6 +122,7 @@ describe('ReadySheet (#582)', () => {
       speedFt: () => 25,
       concentrating: '',
       combatants,
+      lists: () => create(GetTurnOptionsResponseSchema),
       state,
       ...over,
     };
@@ -487,6 +489,8 @@ describe('ReadySheet (#582)', () => {
   });
 });
 
+type Lists = MessageInitShape<typeof GetTurnOptionsResponseSchema>;
+
 describe('ReadySheet, who the trigger names', () => {
   const who = (id: string, label: string, side: CombatantSide, state = CombatantState.UNHURT) => ({
     id,
@@ -500,7 +504,15 @@ describe('ReadySheet, who the trigger names', () => {
     who('z', 'Zumbi', CombatantSide.ENEMY),
   ] as never;
 
-  function open(turn: ReturnType<typeof options>, extra: Record<string, unknown> = {}) {
+  // The server's lists, each with an ally or a foe in its first row.
+  const attackList = (first: string) => ({
+    attackTargets: [{ attackKey: sword.attack.key, targets: [{ combatantId: first }] }],
+  });
+  const spellList = (first: string) => ({
+    spellTargets: [{ spellKey: missiles.spell.key, targets: [{ combatantId: first }] }],
+  });
+
+  function open(turn: ReturnType<typeof options>, lists: Lists = {}) {
     const data = {
       campaignId: 'camp',
       encounterId: 'enc',
@@ -514,8 +526,8 @@ describe('ReadySheet, who the trigger names', () => {
       speedFt: () => 25,
       concentrating: '',
       combatants: people,
+      lists: () => create(GetTurnOptionsResponseSchema, lists),
       state: new CombatState(),
-      ...extra,
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -541,16 +553,19 @@ describe('ReadySheet, who the trigger names', () => {
   const harmsFirst = ['Zumbi', 'Brisa · Caída'];
   const ownFirst = ['Brisa · Caída', 'Zumbi'];
 
-  it('shows the other side first for a readied attack, and the own side for another action', () => {
-    const { named, kind } = open(options());
+  it('takes the order of a readied attack from its list, and the own side for another action', () => {
+    const { named, kind } = open(options(), attackList('z'));
     expect(named()).toEqual(harmsFirst);
     kind('Outra');
     expect(named()).toEqual(ownFirst);
+    expect(open(options(), attackList('b')).named()).toEqual(ownFirst);
+    expect(open(options()).named()).toEqual(harmsFirst);
   });
 
-  it('orders a readied spell by whether it harms', () => {
+  it('takes the order of a readied spell from its list, and the own side with none', () => {
     const spells = options({ attacks: [], spells: [missiles] });
-    expect(open(spells, { harming: new Set(['spell:magic-missile']) }).named()).toEqual(harmsFirst);
-    expect(open(spells, { harming: new Set() }).named()).toEqual(ownFirst);
+    expect(open(spells, spellList('z')).named()).toEqual(harmsFirst);
+    expect(open(spells, spellList('b')).named()).toEqual(ownFirst);
+    expect(open(spells).named()).toEqual(ownFirst);
   });
 });

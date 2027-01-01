@@ -166,15 +166,15 @@ export function isHostile(of: CombatantSide, to: CombatantSide): boolean {
   );
 }
 
-/** The order of a list the web builds from the combatants, as the server orders its own (`targetOrder`): what `harms` shows
- * the other side of `side` first, anything else the own side first, each side in the order given. */
-export function targetOrder<T extends Pick<Combatant, 'side'>>(
+/** A list the web builds, less its actor, as the server orders its own: `harms` puts the other side first, else the own. */
+export function targetOrder<T extends Pick<Combatant, 'id' | 'side'>>(
   list: readonly T[],
-  side: CombatantSide,
+  actorId: string,
   harms: boolean,
-): T[] {
-  const later = (c: T) => isHostile(side, c.side) !== harms;
-  return [...list.filter((c) => !later(c)), ...list.filter(later)];
+): readonly T[] {
+  const who = list.find((c) => c.id === actorId);
+  const later = (c: T) => Number(isHostile(who!.side, c.side) !== harms);
+  return who ? list.filter((c) => c !== who).sort((a, b) => later(a) - later(b)) : list;
 }
 
 /** A creature that is out of the fight or at 0 hit points: it does not stand. */

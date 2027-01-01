@@ -34,7 +34,6 @@ import {
   ESCAPE_DC_MIN,
   byWho,
   escapeDcOf,
-  reasonWord,
 } from '../../../../core/combat/contest-master';
 import type { ContestState } from '../../../../core/combat/contest-state';
 import { targetOrder } from '../../../../core/combat/attack-flow';
@@ -264,11 +263,9 @@ export class NpcGrappleSheet {
       ? picked
       : (this.initiators()[0]?.id ?? '');
   });
-  protected readonly targets = computed(() => {
-    const who = this.combatants().find((c) => c.id === this.initiatorId());
-    const others = this.combatants().filter((c) => c !== who && !c.defeated);
-    return who ? targetOrder(others, who.side, true) : others;
-  });
+  protected readonly targets = computed(() =>
+    targetOrder(this.combatants(), this.initiatorId(), true).filter((c) => !c.defeated),
+  );
   protected readonly targetId = computed(() => {
     const picked = this.pickedTarget();
     return this.targets().some((c) => c.id === picked) ? picked : (this.targets()[0]?.id ?? '');
@@ -337,7 +334,13 @@ export class NpcGrappleSheet {
 
   /** "Ogro · grande demais": a native option holds text only. */
   protected optionText(c: Combatant): string {
-    const word = reasonWord(this.reasons().get(c.id));
+    const reason = this.reasons().get(c.id);
+    const word =
+      reason === ContestTargetReason.TOO_BIG
+        ? 'grande demais'
+        : reason === ContestTargetReason.OUT_OF_REACH
+          ? 'fora do alcance'
+          : '';
     return joinDots([c.label, downWord(c), word].filter(Boolean));
   }
 

@@ -5,8 +5,6 @@ import {
   CombatantSide,
   CombatantState,
   GetTurnOptionsResponseSchema,
-  ReadiedActionSchema,
-  ReadiedKind,
   TargetInReachSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -16,7 +14,6 @@ import {
 import { targetRows } from './attack-flow';
 import { combatant, encounter } from './combat-testing';
 import { attackRow, helpAllies, helpTargets } from './help-view';
-import { readiedAim } from './readied-aim';
 import { attackPickRows, castPickRows } from './target-pick';
 import { targetRowsOf } from '../../pages/live-session/combat/contest-sheet/contest-sheet-view';
 
@@ -76,25 +73,5 @@ describe('a target at 0 hit points is said in every place it is picked', () => {
     const targets = helpTargets(create(GetTurnOptionsResponseSchema), e, 'h');
     const subs = targets.map((t) => plain(attackRow({ ...t, who: t.who }, t).sub));
     expect(subs.map((s) => s.split(' · ').slice(0, -1).join())).toEqual(['Caída', 'Estável', '']);
-  });
-
-  describe('a readied spell with no list from the server', () => {
-    const aim = (actionKey: string) =>
-      readiedAim(
-        create(GetTurnOptionsResponseSchema, {
-          options: { attacks: [{ attack: { key: 'spell:acid-splash', saveDc: 13 } }] },
-        }),
-        create(ReadiedActionSchema, { kind: ReadiedKind.SPELL, actionKey }),
-        encounter({ combatants: [brisa, hob, tavo] }),
-        'v',
-      ).rows.map((r) => r.id);
-
-    it('shows the other side first for one that harms', () => {
-      expect(aim('spell:acid-splash')).toEqual(['h', 'b', 'v']);
-    });
-
-    it('shows the own side first for any other', () => {
-      expect(aim('spell:light')).toEqual(['b', 'v', 'h']);
-    });
   });
 });
