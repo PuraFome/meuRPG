@@ -430,6 +430,17 @@ describe("masterWaitNote of a readied window's wait (#857, 857-08 card 7)", () =
     expect(masterWaitNote(e, { r1: 8 }, name)).toBe('Falta o teste do Ogro');
   });
 
+  it("keeps the master's missing roll while a readied window counts", () => {
+    const save = readied({
+      id: 'hr',
+      kind: ReactionKind.HELLISH_REBUKE,
+      secondStep: true,
+      prompt: { case: 'hellishRebukeSave', value: { aggressorLabel: 'Ogro' } },
+    });
+    const e = encounter({ combatants: [pen, goblin], reactionWindows: [readied(), save] });
+    expect(masterWaitNote(e, { r1: 108 }, name)).toBe('Falta o teste do Ogro');
+  });
+
   const holding = (kind: ReadiedKind) =>
     combatant({
       id: 'p',

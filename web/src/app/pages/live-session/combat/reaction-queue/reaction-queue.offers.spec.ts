@@ -211,6 +211,14 @@ describe("the master's offers in the queue (#557)", () => {
     });
   });
 
+  it('focuses the first offer, not a card below it', async () => {
+    const { el } = setup([resistance(), dragonSave(ReactionKind.CONCENTRATION_SAVE)]);
+    await new Promise((done) => setTimeout(done));
+    expect(el.querySelector('.card')).not.toBeNull();
+    const offer = el.querySelector('[data-testid="resistance-offer"]')!;
+    expect(offer.contains(document.activeElement)).toBe(true);
+  });
+
   describe('Parry', () => {
     it('says the question and puts "Deixar passar" before "Aparar"', () => {
       const { el } = setup([parry()]);

@@ -1098,6 +1098,25 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       });
     }
 
+    it('reads no more for a result that waits once the view is gone', async () => {
+      const { s } = await sendHeld('reactions');
+      turnOptions.mockResolvedValue(owing());
+      push(s, gone(5));
+      await settle(s.fixture);
+      await settle(s.fixture);
+      expect(plain(step(s.el).textContent)).toContain('Acertou: role o dano.');
+      turnOptions.mockReset().mockRejectedValue(new Error('offline'));
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      push(s, gone(6));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(turnOptions).toHaveBeenCalled();
+      TestBed.resetTestingModule();
+      const calls = turnOptions.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(turnOptions).toHaveBeenCalledTimes(calls);
+      vi.useRealTimers();
+    });
+
     it('reads the reply’s own combat on a retry answered late: it does not say it waits', async () => {
       const s = await open();
       api.answerReaction.mockImplementation(async () => ({
