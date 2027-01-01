@@ -191,6 +191,10 @@ export class StartCombatDialog {
   protected readonly npcKinds = computed(
     () => this.npcs().filter((n) => (this.counts().get(n.id) ?? 0) > 0).length,
   );
+  /** The count of "NPCs da campanha": the creatures picked there too; a saved encounter's have their own section. */
+  protected readonly npcSectionTotal = computed(
+    () => this.npcTotal() + (this.saved ? 0 : this.monsterTotal()),
+  );
   protected readonly total = computed(
     () => this.included().size + this.npcTotal() + this.monsterTotal() + this.existing(),
   );

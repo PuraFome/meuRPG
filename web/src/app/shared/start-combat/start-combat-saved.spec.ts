@@ -167,9 +167,7 @@ describe('StartCombatDialog with a saved encounter', () => {
       '13 NPCs',
     );
     // Each section counts its own: the encounter's monsters are not the campaign's NPCs.
-    expect(
-      flat(el.querySelector('#npcs-title')?.parentElement?.querySelector('.sec__count')!),
-    ).toContain('0 NPCs no combate');
+    expect(flat(el.querySelector('#npcs-title + .sec__count'))).toContain('0 NPCs no combate');
     // The campaign's NPCs can join too (a boss next to the bestiary's monsters), but no second bestiary picker.
     expect(flat(el.querySelector('#npcs-title'))).toBe('NPCs da campanha');
     expect(el.querySelector('app-creature-pick')).toBeNull();

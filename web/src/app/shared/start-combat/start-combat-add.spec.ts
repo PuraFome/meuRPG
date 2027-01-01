@@ -134,8 +134,7 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
 
   it('"Adicionar combatentes" counts the campaign NPCs and the picked creatures together', async () => {
     const { el, settle, pick, cmp } = await setup();
-    const count = () =>
-      flat(el.querySelector('#npcs-title')?.parentElement?.querySelector('.sec__count')!);
+    const count = () => flat(el.querySelector('#npcs-title + .sec__count'));
     expect(count()).toContain('0 NPCs no combate');
     pick().picked.emit(GOBLIN);
     await settle();

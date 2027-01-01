@@ -140,8 +140,7 @@ describe('StartCombatDialog: monsters picked from the bestiary in place', () => 
 
   it('counts the picked creatures in "NPCs da campanha": none, one, several', async () => {
     const { el, settle, pick } = await setup();
-    const count = () =>
-      flat(el.querySelector('#npcs-title')?.parentElement?.querySelector('.sec__count')!);
+    const count = () => flat(el.querySelector('#npcs-title + .sec__count'));
     expect(count()).toContain('0 NPCs no combate');
     pick().picked.emit(BANDIT);
     await settle();

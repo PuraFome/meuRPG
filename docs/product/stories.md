@@ -1476,6 +1476,7 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 
 #### Acceptance criteria
 - **Given** I am the GM of "Mirathel", **when** I open the "Bestiário", **then** I see the 334 SRD creatures with a Portuguese name, and I search by the Portuguese or the English name and filter by type, size and CR (ND).
+- **Given** a search by name, **when** it finds several creatures, **then** the ones whose name equals what was typed come first, then the ones whose name begins with it, then the others, with accents and capitals ignored.
 - **Given** a creature of the bestiary, **when** I open it, **then** I see its sheet (AC, HP, speed, abilities, attacks and actions), with the SRD text in English.
 - **Given** a combat being prepared or running, **when** I put three Goblins from the bestiary (1 to 10 at a time, never more than 40 combatants), **then** they enter as numbered NPCs, hidden by default, each with its own initiative (RN-19) and average HP, or rolled if I ask, **and** the player sees only the word for their state (RN-20, RN-29).
 - **Given** no combat is open, **when** I put monsters from the bestiary, **then** the app starts one with them and the group, with a map or in theatre of the mind, as in "Iniciar combate".

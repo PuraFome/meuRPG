@@ -1475,6 +1475,7 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 
 #### Critérios de aceite
 - **Dado** que sou o mestre de "Mirathel", **quando** abro o "Bestiário", **então** vejo as 334 criaturas do SRD com nome em português, e pesquiso pelo nome em português ou em inglês e filtro por tipo, tamanho e ND.
+- **Dado** uma busca por nome, **quando** ela acha várias criaturas, **então** vêm primeiro as de nome igual ao que foi digitado, depois as de nome que começa assim e depois as outras, sem contar acentos nem maiúsculas.
 - **Dado** uma criatura do bestiário, **quando** a abro, **então** vejo a ficha dela (CA, PV, deslocamento, habilidades, ataques e ações), com o texto do SRD em inglês.
 - **Dado** um combate sendo preparado ou em andamento, **quando** ponho três Goblins do bestiário (de 1 a 10 por vez, nunca mais de 40 combatentes), **então** eles entram como NPCs numerados, escondidos por padrão, cada um com a própria iniciativa (RN-19) e PV médios, ou rolados se eu pedir, **e** o jogador vê só a palavra do estado deles (RN-20, RN-29).
 - **Dado** que nenhum combate está aberto, **quando** ponho monstros do bestiário, **então** o app inicia um com eles e o grupo, com um mapa ou no teatro da mente, como em "Iniciar combate".

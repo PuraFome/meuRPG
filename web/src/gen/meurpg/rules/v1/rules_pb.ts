@@ -6902,7 +6902,9 @@ export const ListCreaturesRequestSchema: GenMessage<ListCreaturesRequest> = /*@_
   messageDesc(file_meurpg_rules_v1_rules, 108);
 
 /**
- * ListCreaturesResponse is one page of creatures, sorted by Portuguese name.
+ * ListCreaturesResponse is one page of creatures, sorted by Portuguese name;
+ * with a query, exact names and then names that begin with it come first (see
+ * ListCreatures).
  *
  * @generated from message meurpg.rules.v1.ListCreaturesResponse
  */
@@ -10076,7 +10078,10 @@ export const ContentService: GenService<{
    * "Dar uma criatura", the Wild Shape list and the summon choices. It filters by
    * part of the name (Portuguese or English, ignoring case and accents), by
    * creature type, by size, by challenge rating (lowest and highest) and by
-   * speeds, sorts by Portuguese name, and answers a page at a time (page_size 1
+   * speeds, sorts by Portuguese name (with a query, first the creatures with a
+   * name that equals it, then the ones with a name that begins with it, then the
+   * rest, each group by Portuguese name; case and accents are ignored), and
+   * answers a page at a time (page_size 1
    * to 400, 50 by default, page_token; 400 holds the whole bestiary). Every row has the Portuguese and the
    * English name, size, type, challenge rating, XP, armor class and average
    * hit points (the bestiary's row, MR-042). The SRD creatures are public rules,
