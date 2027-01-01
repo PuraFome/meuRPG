@@ -1,3 +1,9 @@
+import { HitNews } from '../../core/combat/hit-news';
+import { hitSentence } from '../../core/combat/own-hit';
+import { tableStrip } from '../../core/combat/table-strip';
+import { TurnAlert } from '../../core/combat/turn-alert';
+import { WaitingStrip } from '../../shared/waiting-strip/waiting-strip';
+import { CombatView } from './combat/combat-view';
 import { tableWaits } from '../../core/combat/waiting-question';
 import {
   Component,
@@ -72,7 +78,7 @@ const BADGE_MAX = 99;
   selector: 'app-live-session',
   // The conversation panel is named here, not in the shared list, so the compiler can see that only the
   // `@defer` block uses it and gives it a chunk of its own.
-  imports: [...LIVE_SESSION_IMPORTS, ConversationPanel],
+  imports: [...LIVE_SESSION_IMPORTS, ConversationPanel, WaitingStrip],
   // Who has the Inspiração is the root `FavorState`: the order list, the Grupo tab, the band and the roll sheets (built from the root
   // injector) read one state.
   templateUrl: './live-session.html',
@@ -241,6 +247,35 @@ export class LiveSession {
       ? null
       : tableWaits(this.combat.encounter(), this.combat.asked(), this.combat.questions.onScreen()),
   );
+  protected readonly turnAlert = inject(TurnAlert);
+  private readonly visible = pageVisible(this.services.document, this.services.destroyRef);
+  protected readonly hitNews = new HitNews(
+    this.visible,
+    this.combat.ownHit,
+    this.combat.corrected,
+    this.combat.hurt,
+  );
+  /** The strip over "Conversa" and "Ficha" on a phone. */
+  protected readonly strip = computed(() => {
+    const hurt = this.combat.hurt();
+    const own = this.state.ownVitals();
+    const e = this.combat.encounter();
+    if (this.state.isMaster() || !own || e?.status !== EncounterStatus.ACTIVE) {
+      return null;
+    }
+    const hit = hurt ? hitSentence(hurt, own.hitPointsTemporary) : null;
+    const pv = { current: own.hitPointsCurrent, max: own.hitPointsMax };
+    return tableStrip(e, this.waits(), this.combat.asked(), hit, pv);
+  });
+  private readonly combatView = viewChild(CombatView);
+  /** "Jogar" and "Responder": the first tab, and the sheet of a question. */
+  protected goToTable(): void {
+    const answer = this.waits() === 'question';
+    this.slot.choose('scene');
+    if (answer) {
+      this.combatView()?.answerAsked();
+    }
+  }
   /** The master's phone in a combat: "Grupo" is open (the party's panel shows, the combat waits behind it). */
   protected readonly combatGroup = signal(false);
   protected readonly combatGroupEnds = effect(() => {

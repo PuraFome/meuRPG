@@ -369,10 +369,14 @@ describe('what waits for the player on the session page', () => {
   });
 
   it('is never another player\u2019s window, the master\u2019s check or a contest between others', () => {
-    const theirs = win('shield', { spellNamePt: 'Escudo Arcano', slots: [] }, {
-      reactorId: 'them',
-      forYou: false,
-    });
+    const theirs = win(
+      'shield',
+      { spellNamePt: 'Escudo Arcano', slots: [] },
+      {
+        reactorId: 'them',
+        forYou: false,
+      },
+    );
     const e = fight({ reactionWindows: [theirs], reactionWait: { label: 'Toren' } });
     const between = contestView({ youAnswer: false, youChoose: false });
     expect(pageQuestion(e, [between])).toBeNull();

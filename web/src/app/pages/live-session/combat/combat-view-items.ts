@@ -1,3 +1,4 @@
+import { followWaits } from './combat-view-waits';
 import {
   afterNextRender,
   computed,
@@ -364,8 +365,26 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');
 
+  /** "Responder" from another tab: the sheet of what waits opens again. */
+  answerAsked(): void {
+    if (this.contest.pending().length > 0) {
+      this.contest.answerPending();
+    } else if (!this.openHeldRoll()) {
+      this.sheets.reactions.openAgain();
+      this.sheets.opportunities.openAgain();
+    }
+  }
+
   constructor() {
     super();
+    followWaits({
+      isMaster: () => this.isMaster(),
+      encounter: this.encounter,
+      own: this.own,
+      contests: this.contest.contests.contests,
+      log: this.log,
+      state: () => this.state(),
+    });
     // What a use said is not carried into the next turn.
     effect(() => {
       this.turnOf();

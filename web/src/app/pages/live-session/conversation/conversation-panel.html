@@ -17,6 +17,8 @@
     }
   </header>
   }
+  <!-- The strip of what waits on the table, under the chat's head: its room comes from the feed. -->
+  <ng-content select="app-waiting-strip" />
 
   @if (connection() === 'reconnecting') {
     <div class="mr-notice mr-notice--warning panel__notice" role="status">

@@ -40,6 +40,7 @@ import {
 } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { leftCard } from '../../../../core/combat/left-words';
+import { turnTitle } from '../../../../core/combat/table-strip';
 import { conditionTags } from '../../../../core/combat/conditions';
 import {
   leftSentence,
@@ -262,9 +263,7 @@ export class TurnPanel {
       ? `${own.label} está ${this.downWord()}, com três falhas: o mestre decide.`
       : `${own.label} está ${this.downWord()}. Na sua vez, role o teste contra a morte.`;
   });
-  protected readonly downTitle = computed(() =>
-    this.down() ? `${this.own()?.label} está ${this.downWord()}` : '',
-  );
+  protected readonly title = computed(() => turnTitle(this.encounter()));
   protected readonly downText = computed(() => {
     const own = this.own();
     const max = this.hitPointsMax();

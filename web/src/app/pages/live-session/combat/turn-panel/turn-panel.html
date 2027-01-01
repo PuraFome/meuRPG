@@ -87,7 +87,7 @@
       <app-combatant-token initial="M" [npc]="true" [size]="30" />
     }
     <div class="turn__who">
-      <h2 #hero class="turn__title" tabindex="-1" [textContent]="gone()?.title || downTitle() || banner().title"></h2>
+      <h2 #hero class="turn__title" tabindex="-1" [textContent]="title()"></h2>
       @if (banner().mine && !down()) {
         <p class="turn__sub">
           {{ round() }} · {{ encounter().name }}

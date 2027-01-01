@@ -577,6 +577,9 @@
       <!-- The player's "Ficha" on a phone: a panel inside the session, the stream and the badges live while it is open (C6-09). -->
       @if (!state.isMaster() && slot.phone()) {
         <section class="sheet-view" [hidden]="!slot.sheetOpen()" aria-label="Ficha">
+          @if (slot.sheetOpen()) {
+            <ng-container [ngTemplateOutlet]="stripBlock" />
+          }
           <ng-container [ngTemplateOutlet]="sheetPanel" />
         </section>
       }
@@ -694,7 +697,11 @@
       [bare]="playerRail()"
       [active]="slot.shown()"
       (back)="slot.choose('scene')"
-    />
+    >
+      @if (slot.chatOpen()) {
+        <ng-container ngProjectAs="app-waiting-strip"><ng-container [ngTemplateOutlet]="stripBlock" /></ng-container>
+      }
+    </app-conversation>
   }
 </ng-template>
 
@@ -785,4 +792,8 @@
             [mover]="mover"
             (moveView)="moving.start()"
           />
+</ng-template>
+
+<ng-template #stripBlock>
+  <app-waiting-strip [question]="strip()" [tone]="strip()?.tone ?? 'warning'" [go]="strip()?.go ?? null" [shaking]="turnAlert.shaking()" [still]="turnAlert.highlighted()" (pressed)="goToTable()" />
 </ng-template>

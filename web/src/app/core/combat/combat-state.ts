@@ -1,3 +1,4 @@
+import type { Hurt } from './hit-news';
 import type { OwnHit } from './own-hit';
 import type { WaitingQuestion } from './waiting-question';
 import { computed, signal } from '@angular/core';
@@ -193,6 +194,10 @@ export class CombatState {
   readonly logTick = signal(0);
   /** The latest attack that hurt the player's own character, read from the combat log (the sheet says it as the attack's damage). */
   readonly ownHit = signal<OwnHit | null>(null);
+  /** What hurt that character in the last seconds of a visible page (`HitNews`). */
+  readonly hurt = signal<Hurt | null>(null);
+  /** The log line of the master's latest correction of that character's hit points. */
+  readonly corrected = signal('');
   /** The question a sheet of the player's page asks, as the fight page reads it (`pageQuestion`). */
   readonly asked = signal<WaitingQuestion | null>(null);
   /** The parts the master took out of a damage, from the combat log (the master's and the attacker's reading carry the reason). */

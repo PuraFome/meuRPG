@@ -216,3 +216,10 @@
     outline-offset: -2px;
   }
 }
+
+// The strip sits in the panel, not in the page's flow: no gutters to cross and nothing to stick to.
+:host ::ng-deep .panel > app-waiting-strip:not(:empty) {
+  position: static;
+  margin-inline: 0;
+  padding-inline: var(--mr-space-2);
+}

@@ -49,6 +49,13 @@ export function ownHitOf(hit: AttackHit): OwnHit {
   };
 }
 
+/** What the page says of it: an attack's sentence, or that the master changed the hit points. */
+export function hitSentence(hurt: OwnHit | 'correction', temporaryLeft: number): string {
+  return hurt === 'correction'
+    ? 'O mestre ajustou os seus PV.'
+    : ownHitSentence(hurt, temporaryLeft);
+}
+
 /** What the temporary hit points took of a damage: "", ", 8 nos PV temporários" or ", tudo nos PV temporários". */
 export function temporaryTakenWords(amount: number, taken: number): string {
   if (taken <= 0) {
