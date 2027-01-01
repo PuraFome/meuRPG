@@ -122,7 +122,9 @@ test('no telefone, a caixa de "Aliado" começa onde começa o interruptor de bai
     // The drawn box, not the 44px target, which may overhang.
     const box = await dialog.locator('app-npc-row .ally .mark').boundingBox();
     expect(Math.abs(box!.x - track!.x)).toBeLessThanOrEqual(1);
-    await dialog.getByText('Aliado', { exact: true }).click();
+    // A tap on the word itself: the label's own checkbox lies over it, so the tap is made where the word is drawn.
+    const word = (await dialog.getByText('Aliado', { exact: true }).boundingBox())!;
+    await m.mouse.click(word.x + word.width / 2, word.y + word.height / 2);
     await expect(dialog.getByRole('checkbox', { name: 'Aliado: Goblin', exact: true })).toBeChecked();
   });
 });

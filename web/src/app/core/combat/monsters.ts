@@ -120,7 +120,7 @@ export function groupLabel(labels: readonly string[]): string {
   if (!base || parts.some((p) => p?.[1] !== base)) {
     return labels.join(', ');
   }
-  const numbers = parts.map((p) => Number(p![2]));
+  const numbers = parts.map((p) => Number(p![2])).sort((a, b) => a - b);
   return numbers.length === 2
     ? `${base} ${numbers[0]} e ${numbers[1]}`
     : `${base} ${Math.min(...numbers)} a ${Math.max(...numbers)}`;
