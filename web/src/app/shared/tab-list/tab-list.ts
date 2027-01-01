@@ -34,6 +34,8 @@ export interface TabItem {
   readonly tone?: TabTone;
   /** The count in words, appended to the tab's name ("3 mensagens novas"): the name is "Conversa 3, 3 mensagens novas". */
   readonly words?: string;
+  /** The whole name, when label and count do not make it ("Ações, sua vez"). */
+  readonly name?: string;
 }
 
 /** The id of a tab's button, and of its panel, for a list named `prefix`: the panels wire `aria-labelledby` and `aria-controls` with these. */
@@ -182,9 +184,8 @@ export class TabList {
 
   protected nameOf(tab: TabItem): string | null {
     // The name starts with what the eye reads, label and count ("Ataques 3"), so a voice command matches (WCAG 2.5.3).
-    return tab.words
-      ? `${tab.badge ? `${tab.label} ${tab.badge}` : tab.label}, ${tab.words}`
-      : null;
+    const counted = tab.badge ? `${tab.label} ${tab.badge}` : tab.label;
+    return tab.name ?? (tab.words ? `${counted}, ${tab.words}` : null);
   }
 
   protected select(id: string): void {

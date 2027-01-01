@@ -23,6 +23,8 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { ContestTurnState } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import type { EffectNote } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
+import type { Hurt } from '../../../../core/combat/hit-news';
+import { hitSentence } from '../../../../core/combat/own-hit';
 import { contestNotes } from '../../../../core/combat/contest-view';
 import { noteParts } from '../../../../core/effects/effects';
 import { attackerLeft, owedDamages } from '../../../../core/combat/owed-damage';
@@ -149,6 +151,13 @@ export class TurnPanel {
   readonly moveNote = input('');
   /** What a trap did to this player's character this round (E9-08 E), or `null`. */
   readonly trapNote = input<FallNote | null>(null);
+  /** What hurt the player's character a moment ago: the sentence takes "Em seguida" on the bar, and a place in the card. */
+  readonly hurt = input<Hurt | null>(null);
+  protected readonly hit = computed(() => {
+    const hurt = this.hurt();
+    return hurt ? hitSentence(hurt, this.hitPoints()?.temporary ?? 0) : '';
+  });
+  protected readonly after = computed(() => (this.hit() ? null : this.banner().after));
   /** The name of the spell the player is concentrating on, or `''`. */
   readonly concentration = input('');
   /** The combat is played without a map (RN-25): the movement tile has no squares to count. */

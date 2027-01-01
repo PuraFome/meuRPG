@@ -15,7 +15,8 @@
           <app-joint-pill [text]="text" />
         }
         <p class="banner__sub">
-          @if (banner().after; as after) {
+          <span class="banner__hit" role="status">{{ hit() }}</span>
+          @if (after(); as after) {
             Em seguida: <b>{{ after.name }}</b>
           }
           @if (form(); as f) {
