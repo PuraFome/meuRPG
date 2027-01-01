@@ -44,6 +44,7 @@ export class LiveSessionEvents {
 
   /** Reads of the combat a hint asked for that still stand for the read of a walk: unanswered, asked under 2 s ago. */
   private hintReads = 0;
+  private hintAskedAt = 0;
 
   /** Clears the timers: the "chamando você" line and the read after a walk. */
   dispose(): void {
@@ -384,6 +385,7 @@ export class LiveSessionEvents {
   private readForHint(generation: number): void {
     clearTimeout(this.walkTimer);
     this.hintReads++;
+    this.hintAskedAt = Date.now();
     let counted = true;
     const uncount = () => {
       if (counted) {
@@ -394,16 +396,23 @@ export class LiveSessionEvents {
     const wait = setTimeout(uncount, HINT_WAIT_MS);
     void Promise.resolve(this.loader.loadCombat(generation)).finally(() => {
       clearTimeout(wait);
+      // A read still standing for a walk takes the walk's own read with it.
+      if (counted) {
+        clearTimeout(this.walkTimer);
+      }
       uncount();
     });
   }
 
   /** One read of the combat for the squares of one walk: a move says only the square, not the movement it spent.
-   * None while a hint's read asked less than 2 s ago is out: a square applied meanwhile makes that read start again. */
+   * While a hint's read asked less than 2 s ago is out, it waits until that read is 2 s old: answered or failed, that read
+   * stands for the walk, as a square applied meanwhile makes it start again. */
   private readAfterWalk(generation: number): void {
     clearTimeout(this.walkTimer);
-    if (this.hintReads === 0) {
-      this.walkTimer = setTimeout(() => void this.loader.loadCombat(generation), WALK_DEBOUNCE_MS);
-    }
+    const left = this.hintReads ? this.hintAskedAt + HINT_WAIT_MS - Date.now() : 0;
+    this.walkTimer = setTimeout(
+      () => void this.loader.loadCombat(generation),
+      Math.max(WALK_DEBOUNCE_MS, left),
+    );
   }
 }
