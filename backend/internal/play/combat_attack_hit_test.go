@@ -222,7 +222,7 @@ func TestAHitNamesSomebodyOnlyWhenAnAttackWasRolled(t *testing.T) {
 		{"a save, the caster hidden", "spell:fireball", 3, true, noCastRoll, true, ""},
 		{"a spell attack that hits", "spell:acid-arrow", 2, false, d20Face(19), false, "Mago Sombrio"},
 		{"a spell attack that misses for half", "spell:acid-arrow", 2, false, d20Face(1), false, "Mago Sombrio"},
-		{"a hidden spell attack", "spell:acid-arrow", 2, true, d20Face(19), false, ""},
+		{"a hidden spell attack", "spell:acid-arrow", 2, true, d20Faces(19, 19), false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
