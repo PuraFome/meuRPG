@@ -117,6 +117,12 @@ describe('HelpSheet (board W7-Xc 9)', () => {
     ]);
   });
 
+  it('says in the row of an ally that it is down, and nothing of who stands', () => {
+    const { el } = setup({ allies: [{ ...tavo, word: 'Caído' } as HelpAlly, toren] });
+    const rows = Array.from(el.querySelectorAll('input[name="help-ally"]'));
+    expect(rows.map((r) => textOf(r.closest('label')!))).toEqual(['Tavo Caído', 'Toren']);
+  });
+
   it('lists the tasks for the chosen ally, each saying the advantage, and keeps the button off until one is chosen', async () => {
     const { el, button, settle, text } = setup();
     button('Continuar')!.click();

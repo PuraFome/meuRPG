@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   AreaPlacement,
+  type Combatant,
   CombatantSide,
+  CombatantState,
   CoverDegree,
   CoverSource,
   CreatureActionTargetsSchema,
@@ -121,6 +123,7 @@ async function open(
     spent?: boolean;
     useCreatureAction?: ReturnType<typeof vi.fn>;
     limited?: readonly MessageInitShape<typeof LimitedActionSchema>[];
+    people?: readonly Combatant[];
   } = {},
 ) {
   TestBed.resetTestingModule();
@@ -129,7 +132,7 @@ async function open(
     actionUsed: over.spent ?? false,
     limitedActions: (over.limited ?? []).map((l) => create(LimitedActionSchema, l)),
   } as typeof hound;
-  const enc = encounter({ combatants: [subject, toren, brisa, orc] });
+  const enc = encounter({ combatants: [subject, ...(over.people ?? [toren, brisa, orc])] });
   const apply = vi.fn();
   const useCreatureAction =
     over.useCreatureAction ??
@@ -216,6 +219,48 @@ describe('CreatureActions: the list, by the class of the plan', () => {
     fixture.componentRef.setInput('creature', create(CreatureSchema, {}));
     await settle(fixture);
     expect(root.querySelector('section')).toBeNull();
+  });
+});
+
+describe('CreatureActions: who is down', () => {
+  const fallen = { ...brisa, state: CombatantState.DOWN };
+  const people = [orc, fallen, toren];
+  const names = (root: Element) =>
+    [...root.querySelectorAll('li')].map((li) => [
+      (li.querySelector(':scope > span')!.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      li.querySelector<HTMLInputElement>('input')!.checked,
+    ]);
+
+  it('lists it in the shared rows, the other side first, with the word and not ticked', async () => {
+    const { root } = await open({ theatre: true, people });
+    const group = root.querySelector('[role="group"]')!;
+    expect(names(group)).toEqual([
+      ['Brisa Caída', false],
+      ['Toren', true],
+      ['Orc', false],
+    ]);
+    expect(group.querySelector('input')!.getAttribute('aria-label')).toBe('Alvo: Brisa, Caída');
+  });
+
+  it('says it in the list of the action, before the distance, and does not tick it', async () => {
+    const { fixture, root } = await open({ theatre: true, people });
+    fixture.componentRef.setInput('targetLists', [
+      create(CreatureActionTargetsSchema, {
+        actionKey: 'monster:ghost#horrifying-visage',
+        targets: [
+          { combatantId: 'brisa', label: 'Brisa', distanceFt: 30, state: CombatantState.DOWN },
+          { combatantId: 'toren', label: 'Toren', distanceFt: 30 },
+        ],
+      }),
+    ]);
+    await settle(fixture);
+    const li = [...root.querySelectorAll('li.act')].find((x) =>
+      x.textContent?.includes('Semblante horripilante'),
+    )!;
+    expect(names(li.querySelector('[role="group"]')!)).toEqual([
+      ['Brisa Caída · a 9,0 m', false],
+      ['Toren a 9,0 m', true],
+    ]);
   });
 });
 

@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
+  CombatantSide,
   CombatantState,
   EncounterBlockedReason,
   EncounterBlockedSchema,
@@ -483,5 +484,74 @@ describe('ReadySheet (#582)', () => {
     click(button('Preparar Mísseis Mágicos'));
     await settle();
     expect(readyAction.mock.calls[0][0].conditionKey).toBeUndefined();
+  });
+});
+
+describe('ReadySheet, who the trigger names', () => {
+  const who = (id: string, label: string, side: CombatantSide, state = CombatantState.UNHURT) => ({
+    id,
+    label,
+    side,
+    state,
+  });
+  const people = [
+    who('tor', 'Tor', CombatantSide.PARTY),
+    who('b', 'Brisa', CombatantSide.PARTY, CombatantState.DOWN),
+    who('z', 'Zumbi', CombatantSide.ENEMY),
+  ] as never;
+
+  function open(turn: ReturnType<typeof options>, extra: Record<string, unknown> = {}) {
+    const data = {
+      campaignId: 'camp',
+      encounterId: 'enc',
+      combatantId: 'tor',
+      ownerLabel: 'Tor',
+      options: () => turn,
+      reading: () => '',
+      summaries: new Map(),
+      choices: new Map(),
+      theatre: false,
+      speedFt: () => 25,
+      concentrating: '',
+      combatants: people,
+      state: new CombatState(),
+      ...extra,
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CombatClient, useValue: {} },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ReadySheet);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const named = () => Array.from(el.querySelectorAll('#ready-target option')).map(flat).slice(1);
+    const kind = (label: string) => {
+      const input = Array.from(el.querySelectorAll<HTMLInputElement>('input[type=radio]')).find(
+        (i) => flat(i.closest('label')).includes(label),
+      )!;
+      input.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    return { named, kind };
+  }
+
+  const harmsFirst = ['Zumbi', 'Brisa · Caída'];
+  const ownFirst = ['Brisa · Caída', 'Zumbi'];
+
+  it('shows the other side first for a readied attack, and the own side for another action', () => {
+    const { named, kind } = open(options());
+    expect(named()).toEqual(harmsFirst);
+    kind('Outra');
+    expect(named()).toEqual(ownFirst);
+  });
+
+  it('orders a readied spell by whether it harms', () => {
+    const spells = options({ attacks: [], spells: [missiles] });
+    expect(open(spells, { harming: new Set(['spell:magic-missile']) }).named()).toEqual(harmsFirst);
+    expect(open(spells, { harming: new Set() }).named()).toEqual(ownFirst);
   });
 });

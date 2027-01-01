@@ -4,7 +4,11 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { create } from '@bufbuild/protobuf';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CombatantKind,
+  CombatantSide,
+  CombatantState,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   CheckOptionSchema,
   type ContestAttackOption,
@@ -92,6 +96,28 @@ function setup(
 }
 
 describe('NpcGrappleSheet, a creature grapples or shoves', () => {
+  it('lists the other side first and says who is down', async () => {
+    const { el, state, fixture } = setup();
+    state.encounter.set(
+      encounter({
+        combatants: [
+          combatant({ id: 'cobra', label: 'Cobra' }),
+          combatant({ id: 'hob', label: 'Hobgoblin' }),
+          combatant({
+            id: 'b',
+            label: 'Brisa',
+            side: CombatantSide.PARTY,
+            kind: CombatantKind.PLAYER,
+            state: CombatantState.DYING,
+          }),
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const options = Array.from(el.querySelectorAll('#npc-grapple-target option'));
+    expect(options.map((o) => o.textContent?.trim())).toEqual(['Brisa · Morrendo', 'Cobra']);
+  });
+
   it('lists the creatures that attack and everyone else as the target, never the defeated', () => {
     const { el } = setup();
     const options = (id: string) =>
