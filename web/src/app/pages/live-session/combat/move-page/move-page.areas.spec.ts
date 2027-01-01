@@ -122,6 +122,18 @@ for (const [page, readOnly] of [
 }
 
 describe('MovePage, "Mover": a square under an area', () => {
+  it('is not taken from the map by the areas: no layer takes the pointer', () => {
+    const { el } = setup({ readOnly: false, isMaster: true });
+    const layers = el.querySelectorAll('app-combat-map :is(app-zone-layer, app-area-overlay)');
+    expect(layers).toHaveLength(2);
+    for (const layer of Array.from(layers)) {
+      expect(getComputedStyle(layer).pointerEvents).toBe('none');
+      for (const inside of Array.from(layer.querySelectorAll('*'))) {
+        expect(['', 'none']).toContain(getComputedStyle(inside).pointerEvents);
+      }
+    }
+  });
+
   it('is picked as any other', () => {
     const { fixture, el, legend } = setup({ readOnly: false });
     const surface = el.querySelector<HTMLElement>('.cm__surface')!;

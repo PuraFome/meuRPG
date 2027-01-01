@@ -65,6 +65,34 @@ describe('MovePage, "Mover": a closed door within reach', () => {
     expect(setup().says()).toBe(true);
   });
 
+  it('says nothing while the page says that the door is locked', () => {
+    const { fixture, el, says } = setup();
+    fixture.componentRef.setInput('lockedDoor', true);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('A porta está trancada.');
+    expect(says()).toBe(false);
+  });
+
+  it('is announced by a live region that is there, empty, before the door is near', () => {
+    const { fixture, el } = setup({ door: 8 });
+    const region = el.querySelector('[data-testid="door-hint"]')!;
+    expect(region?.getAttribute('role')).toBe('status');
+    expect(region.textContent!.trim()).toBe('');
+    fixture.componentRef.setInput('layers', {
+      ...NO_LAYERS,
+      doors: [{ col: 5, row: 2, state: 2, axis: 'v' }],
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="door-hint"]')).toBe(region);
+    expect(region.textContent!.trim()).toBe(HINT);
+  });
+
+  it('stands in the same box as the other texts of the status', () => {
+    const region = setup().el.querySelector('[data-testid="door-hint"]')!;
+    expect(region?.classList).toContain('status');
+    expect(region.querySelector('p.status__text')?.textContent?.trim()).toBe(HINT);
+  });
+
   it('says nothing of a door that is not within reach, open or a grade', () => {
     expect(setup({ door: 8 }).says()).toBe(false);
     expect(setup({ state: 1 }).says()).toBe(false);

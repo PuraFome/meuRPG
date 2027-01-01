@@ -17,6 +17,7 @@ import {
   stageAfterRoll,
   steps,
   targetAfter,
+  targetOrder,
   targetRows,
 } from './attack-flow';
 import { CoverDegree, CoverSource } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -341,5 +342,18 @@ describe('who is hostile', () => {
     expect(isHostile(CombatantSide.ENEMY, CombatantSide.ENEMY)).toBe(false);
     expect(isHostile(CombatantSide.PARTY, CombatantSide.PARTY)).toBe(false);
     expect(isHostile(CombatantSide.UNSPECIFIED, CombatantSide.PARTY)).toBe(false);
+  });
+});
+
+describe('a list in the order of the targets', () => {
+  const list = [
+    { id: 'a', side: CombatantSide.PARTY, defeated: false },
+    { id: 'b', side: CombatantSide.ENEMY, defeated: true },
+  ];
+
+  it('leaves out the defeated, with the actor in the list or not', () => {
+    for (const actor of ['a', 'gone']) {
+      expect(targetOrder(list, actor, true, true).map((c) => c.id)).toEqual(['a']);
+    }
   });
 });

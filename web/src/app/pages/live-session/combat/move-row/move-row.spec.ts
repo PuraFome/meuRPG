@@ -15,6 +15,7 @@ describe('MoveRow', () => {
       left: number;
       layers: MapLayers;
       size: number;
+      placed: boolean;
     }> = {},
   ) {
     const fixture = TestBed.createComponent(MoveRow);
@@ -26,14 +27,14 @@ describe('MoveRow', () => {
         speedDft: 300,
         movementLeftDft: left * 10,
         movementLeftFt: left,
-        placed: true,
-        col: 2,
-        row: 2,
+        placed: inputs.placed ?? true,
+        col: inputs.placed === false ? 0 : 2,
+        row: inputs.placed === false ? 0 : 2,
         spaceSquares: inputs.size ?? 0,
       }),
     );
     for (const [k, v] of Object.entries(inputs)) {
-      if (k !== 'left' && k !== 'size') {
+      if (k !== 'left' && k !== 'size' && k !== 'placed') {
         fixture.componentRef.setInput(k, v);
       }
     }
@@ -64,6 +65,11 @@ describe('MoveRow', () => {
       expect(text(setup({ layers: door(3), ...over }).el)).not.toContain(HINT);
       TestBed.resetTestingModule();
     }
+  });
+
+  it('says nothing of a door to a character with no place on the map', () => {
+    const corner: MapLayers = { ...NO_LAYERS, doors: [{ col: 1, row: 1, state: 2, axis: 'v' }] };
+    expect(text(setup({ layers: corner, placed: false }).el)).not.toContain(HINT);
   });
 
   it('says the movement with its bar and has no button', () => {
