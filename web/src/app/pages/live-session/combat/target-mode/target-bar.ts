@@ -177,6 +177,7 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
     }
 
     .head__side {
+      margin-right: 6px;
       color: var(--mr-ink);
     }
 
@@ -280,7 +281,7 @@ export class TargetBar {
   /** The side of the one picked; not while the line says something else. */
   protected readonly lead = computed(() => {
     const m = this.mode();
-    return m.said() || m.note() ? '' : m.words()?.lead;
+    return m.said() || tappedWhy(this.variant(), m.note()) ? '' : m.words()?.lead;
   });
   protected readonly hint = computed(() => {
     const m = this.mode();

@@ -275,9 +275,14 @@ export class CombatMapCard {
   protected readonly offerRing = computed(() =>
     (this.pick() ?? []).some((m) => m.mode === 'offer'),
   );
+  /** The legend's entry of the turn's ring goes while the monster's aim is on: nobody wears that ring then. */
+  protected readonly turnEntry = computed(() => (this.aim() ? 'none' : null));
   /** The legend's rows of the ring: whom the monster reaches, and who can take the offer. */
   protected readonly ringedRows = computed(() =>
-    [this.aim()?.legend, this.offerRing() ? 'Pode receber a oferta' : ''].filter(Boolean),
+    [
+      { words: this.aim()?.legend, aim: true },
+      { words: this.offerRing() ? 'Pode receber a oferta' : '', aim: false },
+    ].filter((row) => row.words),
   );
 
   /** The phone's cropped preview; painting the sun needs the whole map, so the preview gives way while the master paints. */

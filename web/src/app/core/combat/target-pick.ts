@@ -6,6 +6,7 @@ import { damageText } from './combat-options';
 import { saidName } from './combat-view';
 import { cantripAddsLine } from './cantrip-line';
 import { type TargetRule, pickLimit } from './cast-flow';
+import type { Sided } from './target-side';
 
 /**
  * Choosing the target on the map (C7-04, C7-05): the pure part. The rows are the ones the server already offers for the
@@ -14,7 +15,7 @@ import { type TargetRule, pickLimit } from './cast-flow';
  */
 
 /** A creature the map offers as a target: why it cannot be one (`''` when it can), and a word about a valid one. */
-export interface PickRow {
+export interface PickRow extends Sided {
   readonly id: string;
   readonly label: string;
   /** Why the creature cannot be chosen, short ("cobertura total", "fora de alcance"); `''` when it can. */
@@ -23,8 +24,6 @@ export interface PickRow {
   readonly warn?: string;
   /** A valid target with a catch: "Longe: desvantagem". */
   readonly note: string;
-  /** "do seu lado", for a creature of the attacker's own side. */
-  readonly ofSide?: string;
 }
 
 /** The reason of a target the acted-for character does not see; the map says it with the character's name. */
@@ -180,7 +179,7 @@ export function pickWords(i: {
     const unit = rule.rays ? ['raio', 'raios'] : ['dardo', 'dardos'];
     return {
       title: `${name} · ${picks.length} de ${rule.max} ${rule.max === 1 ? unit[0] : unit[1]}`,
-      hint: `Cada toque põe um ${unit[0]}; um alvo pode levar vários.`,
+      hint: `Cada toque põe um ${unit[0]}; um alvo pode levar vários.${alliesWords(i.sides)}`,
     };
   }
   // A spell of one target that the master may go past reads as a choice of one until a second creature is tapped.

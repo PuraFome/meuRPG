@@ -350,7 +350,12 @@ describe("CastSheet: the caster's side (#1925)", () => {
   const open = (targets: ReturnType<typeof reach>[], over: Record<string, unknown> = {}) =>
     sheet({
       side: CombatantSide.PARTY,
-      people: [ally('b', 'Brisa'), ally('t', 'Toren')],
+      people: [
+        ally('b', 'Brisa'),
+        ally('t', 'Toren'),
+        combatant({ id: 'g1', label: 'Goblin 1' }),
+        combatant({ id: 'g2', label: 'Goblin 2' }),
+      ],
       targets,
       ...over,
     });

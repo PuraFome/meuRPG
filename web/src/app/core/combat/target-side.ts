@@ -3,8 +3,9 @@ import {
   CombatantKind,
   type TargetInReach,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { article } from '../format/article';
 import { isHostile, targetOrder } from './attack-flow';
+import type { SpellKind } from './cast-flow-text';
+import { ofSubject } from './undo-words';
 
 /** What a row of that side says of itself; the first one carries the heading. */
 export interface Sided {
@@ -12,10 +13,19 @@ export interface Sided {
   readonly head?: string;
 }
 
-/** "do Goblin 1", "da Aranha", "de Brisa": the article goes with a creature's name alone. */
-function ofName(who: Combatant): string {
-  const of = who.kind === CombatantKind.PLAYER ? 'de' : article(who.label) === 'a' ? 'da' : 'do';
-  return `${of} ${who.label}`;
+/** "do Goblin 1", "da Aranha", "de Brisa". */
+const ofWho = (c: Combatant): string =>
+  ofSubject({ name: c.label, player: c.kind === CombatantKind.PLAYER });
+
+/** A spell that rolls to hit, asks a save or throws darts harms, whoever its list holds. */
+export function harmsKind(kind: SpellKind): boolean {
+  return kind === 'attack' || kind === 'save' || kind === 'darts';
+}
+
+/** A list filtered from told rows: the heading goes on the first of the attacker's side that stayed. */
+export function headed<T extends Sided>(rows: readonly T[]): T[] {
+  const first = rows.find((r) => r.ofSide);
+  return rows.map((r) => ({ ...r, head: r === first ? `D${r.ofSide!.slice(1)}` : undefined }));
 }
 
 /**
@@ -38,7 +48,7 @@ function targetSide(
   const own = all.filter((c) => offered.includes(c.id) && !isHostile(who.side, c.side));
   return {
     own: new Set(own.map((c) => c.id)),
-    heading: master ? `Do lado ${ofName(who)}` : 'Do seu lado',
+    heading: master ? `Do lado ${ofWho(who)}` : 'Do seu lado',
   };
 }
 
@@ -99,7 +109,7 @@ export function mapAim(
     ? {
         ring: ids(targets.filter((t) => near(t) && !own.has(t.combatantId))),
         dim: ids(targets.filter((t) => !near(t))),
-        legend: `Alvo ao alcance ${ofName(who)}`,
+        legend: `Alvo ao alcance ${ofWho(who)}`,
       }
-    : { ring: new Set([targetId]), dim: new Set(), legend: `Alvo ${ofName(who)}` };
+    : { ring: new Set([targetId]), dim: new Set(), legend: `Alvo ${ofWho(who)}` };
 }

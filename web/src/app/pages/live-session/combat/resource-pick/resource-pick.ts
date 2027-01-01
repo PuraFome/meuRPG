@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import type { Sided } from '../../../../core/combat/target-side';
 import { SideMark } from '../../../../shared/side-mark/side-mark';
 import { OutsideRuleNote } from '../../../../shared/rule-warning/outside-rule-note';
 
 /** A radio card of a resource dialog's list. */
-export interface PickRow {
+export interface PickRow extends Sided {
   readonly id: string;
   readonly title: string;
   readonly sub: string;
@@ -15,9 +16,6 @@ export interface PickRow {
   readonly warn?: string;
   /** The card is off with nothing written in it (a limit reached: the count says it); the others stay as they are. */
   readonly off?: boolean;
-  /** "do seu lado" and, on the first of its side, the heading (a list of targets). */
-  readonly ofSide?: string;
-  readonly head?: string;
 }
 
 let nextId = 0;

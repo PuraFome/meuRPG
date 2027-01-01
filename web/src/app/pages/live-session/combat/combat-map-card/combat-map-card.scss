@@ -347,3 +347,8 @@
     font-size: 11px;
   }
 }
+
+// The ring of the monster's aim is solid, as the map draws it; the dashed one is the offer's.
+.mr-swatch--aim {
+  border-style: solid;
+}

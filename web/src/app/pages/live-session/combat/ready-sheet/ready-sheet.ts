@@ -144,7 +144,8 @@ export class ReadySheet {
     const all = this.data.combatants.filter((c) => c.state !== CombatantState.DEFEATED);
     const own = all.find((c) => c.id === this.data.combatantId);
     const first = all.find((c) => c.id === listed?.targets[0]?.combatantId);
-    const harms = own && first ? isHostile(own.side, first.side) : this.kind() === 'attack';
+    // An attack harms whoever its list begins with.
+    const harms = this.kind() === 'attack' || (!!own && !!first && isHostile(own.side, first.side));
     const rows = targetOrder(all, this.data.combatantId, harms).map((c) => ({
       id: c.id,
       label: joinDots([c.label, downWord(c)].filter(Boolean)),

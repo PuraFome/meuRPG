@@ -871,9 +871,11 @@ describe("CombatMapCard: the legend of the monster's aim (#1925)", () => {
   });
 
   it('leaves the ringed "Vez" out while the aim is on', () => {
-    const entries = (el: HTMLElement) =>
-      Array.from(el.querySelectorAll('.legend li'), (li) => plain(li.textContent));
-    expect(entries(mount().el)).toContain('Vez');
-    expect(entries(mount({ aim }).el)).not.toContain('Vez');
+    const turn = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll<HTMLElement>('.legend li')).some(
+        (li) => li.style.display !== 'none' && plain(li.textContent).endsWith('Vez'),
+      );
+    expect(turn(mount().el)).toBe(true);
+    expect(turn(mount({ aim }).el)).toBe(false);
   });
 });

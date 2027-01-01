@@ -42,7 +42,7 @@ const RESOURCE_NAMES: ReadonlyMap<string, string> = new Map([
 const ofName = (w: UndoWho): string =>
   w === SOMEONE ? `de ${w.name}` : `${article(w.name) === 'a' ? 'da' : 'do'} ${w.name}`;
 /** "de Brisa", "do Goblin 1". */
-const ofSubject = (w: UndoWho): string => (w.player ? `de ${w.name}` : ofName(w));
+export const ofSubject = (w: UndoWho): string => (w.player ? `de ${w.name}` : ofName(w));
 /** "em Toren", "no Goblin 1". */
 const on = (w: UndoWho): string => (w.player ? `em ${w.name}` : inThe(w.name));
 /** "Brisa", "o Goblin 1". */

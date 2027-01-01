@@ -186,11 +186,15 @@ export class ReadiedAimList implements OnChanges, OnInit {
     const plan = this.aim().plan;
     return plan ? releaseStatus(plan, this.release()) : '';
   });
-  /** The held spell's rows and the attack's, the reactor's own side last. */
-  protected readonly held = computed(() => this.told(this.aim().plan?.rows ?? [], false));
-  protected readonly picks = computed(() =>
-    this.told(this.aim().rows, this.aim().need === 'required'),
-  );
+  /** The held spell's rows and the attack's; for what harms, the reactor's own side last. */
+  protected readonly held = computed(() => {
+    const plan = this.aim().plan;
+    return this.told(plan?.rows ?? [], plan?.rule.kind === 'darts');
+  });
+  protected readonly picks = computed(() => {
+    const { rows, need, untold } = this.aim();
+    return untold ? rows : this.told(rows, need === 'required');
+  });
 
   private told<T extends { readonly id: string }>(rows: readonly T[], attacks: boolean) {
     const all = this.encounter()?.combatants ?? [];

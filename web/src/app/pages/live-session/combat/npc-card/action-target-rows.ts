@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import type { Sided } from '../../../../core/combat/target-side';
 import { SideMark } from '../../../../shared/side-mark/side-mark';
 import { CheckBox } from '../../../../shared/check-box/check-box';
 
 /** One creature an action can go to: how far it is (`''` when not said) and whether that is beyond the action's distance. */
-export interface ActionTargetRow {
+export interface ActionTargetRow extends Sided {
   readonly id: string;
   readonly label: string;
   readonly note: string;
@@ -13,9 +14,6 @@ export interface ActionTargetRow {
   readonly checked: boolean;
   /** "Espremido", for a creature that squeezes. */
   readonly squeezed?: string;
-  /** "do lado do Goblin 1" and, on the first of that side, the heading. */
-  readonly ofSide?: string;
-  readonly head?: string;
 }
 
 /** "Quem a ação atinge": a check row for each creature. One beyond the distance says so with the gavel and can be ticked. */

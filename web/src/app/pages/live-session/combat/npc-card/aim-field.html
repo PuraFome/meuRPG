@@ -4,12 +4,13 @@
     <mat-select-trigger>
       <app-aim-words [targets]="targets()" [who]="targetId()" [combatants]="combatants()" />
     </mat-select-trigger>
-    <ng-template #aimOption let-t>
+    <ng-template #aimOption let-t let-said="said">
       <app-aim-words [targets]="targets()" [who]="t.combatantId" />
+      <app-squeezed-mark [combatants]="combatants()" [who]="t.combatantId" />
+      <app-side-mark [said]="said" />
       @if (breaksRule(t)) {
         <mat-icon class="aim__gavel" aria-hidden="true">gavel</mat-icon>
       }
-      <app-squeezed-mark [combatants]="combatants()" [who]="t.combatantId" />
     </ng-template>
     @for (r of rows().others; track r.id) {
       <mat-option [value]="r.id">
@@ -21,8 +22,7 @@
         <app-side-mark [head]="first.head ?? ''" />
         @for (r of rows().own; track r.id) {
           <mat-option [value]="r.id">
-            <ng-container *ngTemplateOutlet="aimOption; context: { $implicit: r.t }" />
-            <app-side-mark [said]="r.ofSide" />
+            <ng-container *ngTemplateOutlet="aimOption; context: { $implicit: r.t, said: r.ofSide }" />
           </mat-option>
         }
       </mat-optgroup>

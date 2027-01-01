@@ -14,7 +14,7 @@ import {
   castPickRows,
   counts,
 } from '../../../../core/combat/target-pick';
-import { toldSide } from '../../../../core/combat/target-side';
+import { harmsKind, toldSide } from '../../../../core/combat/target-side';
 import { weaponWhy } from '../../../../core/combat/weapon-choice';
 import {
   type ContestAttackOption,
@@ -116,7 +116,7 @@ export class TargetFlow {
           data.state.encounter(),
           data.casterId,
           castRows(data, keepCaster, this.master()),
-          kind === 'attack',
+          harmsKind(kind),
         ),
         rule,
         detail: castNumbers(data, kind),
