@@ -174,11 +174,13 @@ describe('ZoneMoveSheet on a phone: the answer of the server', () => {
   it('says a refused preview in the line, for any area, and keeps the move off', async () => {
     const t = await open({ preview: () => Promise.reject(new Error('no')) });
     await t.pick(7);
-    expect(t.line()).toBe('Algo deu errado. Tente de novo.');
+    expect(t.line()).toBe('Não deu para mover a zona: o servidor não respondeu. Tente de novo.');
     expect(t.off()).toBe(true);
     const sphere = await open({ sphere: true, preview: () => Promise.reject(new Error('no')) });
     await sphere.pick(6);
-    expect(sphere.line()).toBe('Algo deu errado. Tente de novo.');
+    expect(sphere.line()).toBe(
+      'Não deu para mover a zona: o servidor não respondeu. Tente de novo.',
+    );
     expect(sphere.el.querySelector('[role="alert"]')).toBeNull();
   });
 

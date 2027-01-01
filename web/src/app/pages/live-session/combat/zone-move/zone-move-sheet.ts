@@ -151,6 +151,7 @@ export class ZoneMoveSheet {
         this.data.mover === 'actFor',
       ),
     () => this.zone()?.moveRangeFt ?? 0,
+    () => (this.sphere() ? 'a esfera' : undefined),
   );
   protected readonly rolled = computed(() => {
     const zone = this.zone();
@@ -166,9 +167,17 @@ export class ZoneMoveSheet {
       : null;
   });
   protected readonly phone = mediaQuery(PHONE_QUERY);
-  /** The line over the buttons of a phone: who the reader sees where the server's preview puts the area, or near the sphere. */
+  /** Why the server's preview refuses the square picked, for any area. */
+  protected readonly refused = computed(() => this.rolls.error() || (this.rolled()?.refusal ?? ''));
+  /** The server's answer the map draws and the line counts: none once it refuses the square. */
+  protected readonly answer = computed(() => (this.refused() ? null : this.rolls.answer()));
+  /** The line over the buttons of a phone: the refusal, else who the reader sees where the server's preview puts the area,
+   * or near the sphere. */
   protected readonly seen = computed(() => {
-    const answer = this.rolls.answer();
+    if (this.refused()) {
+      return this.refused();
+    }
+    const answer = this.answer();
     const m = this.data.map;
     const near = this.sphere();
     const targets =
@@ -190,7 +199,7 @@ export class ZoneMoveSheet {
       return rolled.ready && !this.preview()?.refused;
     }
     const p = this.preview();
-    return !!p && !p.refused && p.distanceFt > 0;
+    return !!p && !p.refused && p.distanceFt > 0 && !this.refused();
   });
 
   protected readonly spec = computed(() => {
@@ -233,12 +242,11 @@ export class ZoneMoveSheet {
 
   constructor() {
     effect(() => this.sheet.lock(this.busy()));
-    // The combat changed under the sheet: where the sphere stops and whom it hits are asked again for the square picked.
-    const opened = this.revision();
+    // The combat changed under the sheet, or the screen became or stopped being a phone's: the square is asked about again.
     effect(() => {
-      if (this.revision() !== opened) {
-        untracked(() => this.askAgain());
-      }
+      this.revision();
+      this.asks();
+      untracked(() => this.askAgain());
     });
     // The zone ended under the sheet, and what had the focus went with it.
     effect(() => {
@@ -248,23 +256,23 @@ export class ZoneMoveSheet {
     });
   }
 
-  /** A square picked on the map. The sphere asks the server, unless there is nothing to ask about. */
+  /** A square picked on the map: the server is asked about it where it is asked at all, and the last answer is dropped. */
   protected pick(square: Square): void {
     this.picked.set(square);
     if (this.asks()) {
       this.error.set('');
-      this.askRoll(square);
     }
+    this.askRoll(square);
   }
 
   private askRoll(square: Square): void {
     const p = this.preview();
-    void this.rolls.ask(p && !p.refused && p.distanceFt > 0 ? square : null);
+    void this.rolls.ask(this.asks() && p && !p.refused && p.distanceFt > 0 ? square : null);
   }
 
   private askAgain(): void {
     const at = this.picked();
-    if (at && this.asks() && !this.busy()) {
+    if (at && !this.busy()) {
       this.askRoll(at);
     }
   }

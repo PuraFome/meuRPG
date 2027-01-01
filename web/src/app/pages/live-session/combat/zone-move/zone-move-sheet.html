@@ -16,18 +16,16 @@
           [warnsBeyond]="warnsBeyond"
           [picked]="picked()"
           [sphere]="sphere()"
-          [answer]="rolled()?.refusal ? null : rolls.answer()"
+          [answer]="answer()"
           (pick)="pick($event)"
           (confirm)="move()"
         />
         <app-move-summary [view]="sphere() ? rolled() : summary()" [still]="phone()" />
-        @if (sphere()) {
-          @if (rolls.error() || rolled()?.refusal; as why) {
-            <div class="mr-notice mr-notice--danger" role="alert">
-              <mat-icon aria-hidden="true">error</mat-icon>
-              <p>{{ why }}</p>
-            </div>
-          }
+        @if (!phone() && refused(); as why) {
+          <div class="mr-notice mr-notice--danger" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            <p>{{ why }}</p>
+          </div>
         }
       } @else if (list(); as l) {
         <app-cast-targets
@@ -62,7 +60,7 @@
       </p>
     } @else if (zone()) {
       <p class="status seen" role="status">
-        <mat-icon aria-hidden="true">{{ rolls.answer() ? 'visibility' : 'block' }}</mat-icon>
+        <mat-icon aria-hidden="true">{{ answer() ? 'visibility' : 'block' }}</mat-icon>
         <span class="seen__words">{{ seen() }}</span>
       </p>
     }

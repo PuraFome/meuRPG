@@ -20,6 +20,7 @@ const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').t
 async function setup(
   over: {
     phone?: boolean;
+    coarse?: boolean;
     columns?: number;
     rows?: number;
     master?: boolean;
@@ -27,7 +28,7 @@ async function setup(
     combatants?: ReturnType<typeof combatant>[];
   } = {},
 ) {
-  stubScreen(over.phone ?? true);
+  stubScreen(over.phone ?? true, over.coarse ?? over.phone ?? true);
   const columns = over.columns ?? 60;
   const rows = over.rows ?? 40;
   const fixture = TestBed.createComponent(ZoneMoveMap);
@@ -180,6 +181,13 @@ describe('ZoneMoveMap with a mouse', () => {
     const line = t.el.querySelector('.cm__path line')!;
     expect(Number(line.getAttribute('x1'))).toBeCloseTo((20.5 / 60) * 100, 3);
     expect(t.diamonds()[1]).toBeCloseTo((24.5 / 60) * 100, 3);
+  });
+
+  it('says nothing of dragging to a finger on a wide screen, where the map is whole', async () => {
+    const t = await setup({ phone: false, coarse: true });
+    expect(plain(t.el.querySelector('.hint')!.firstChild?.textContent)).toBe(
+      'Toque para escolher o ponto.',
+    );
   });
 
   it('takes a click on a token too', async () => {

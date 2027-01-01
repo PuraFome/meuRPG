@@ -43,7 +43,7 @@ let nextId = 0;
   imports: [AreaNudge, AreaOverlay, AreaWindow, CombatMap, MatIconModule, NearOverlay, ZoneSwatch],
   template: `
     <p class="hint" [id]="id" [class.mr-visually-hidden]="!win.touch()">
-      {{ win.touch() ? 'Toque para escolher o ponto; arraste para mover o mapa.' : '' }}
+      {{ win.touch() ? 'Toque para escolher o ponto' + (win.phone() && win.last() ? '; arraste para mover o mapa.' : '.') : '' }}
       <span class="mr-visually-hidden">As setas movem o quadrado.</span>
     </p>
     <app-area-window
@@ -99,7 +99,7 @@ let nextId = 0;
         <app-area-overlay
           [columns]="columns()"
           [rows]="rows()"
-          [squares]="p.squares"
+          [squares]="answer()?.squares ?? p.squares"
           [origin]="picked()"
           [corner]="win.phone() && taken(picked())"
         />
@@ -197,7 +197,7 @@ export class ZoneMoveMap {
   readonly picked = input<Square | null>(null);
   /** The zone is Flaming Sphere: where it stops, what is near and whom it hits come from `answer`, not from the browser. */
   readonly sphere = input(false);
-  /** The server's answer for the picked square (the sphere only). */
+  /** The server's answer for the picked square: the sphere's, and on a phone any area's. */
   readonly answer = input<PreviewSpellZoneMoveResponse | null>(null);
 
   /** A square was picked (a click, or an arrow key); the sheet decides if it can be confirmed. */
