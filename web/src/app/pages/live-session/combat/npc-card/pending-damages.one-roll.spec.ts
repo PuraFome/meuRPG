@@ -438,4 +438,100 @@ describe('PendingDamages: one card for one roll', () => {
     await press(s, all);
     expect(api.applyDamage).not.toHaveBeenCalled();
   });
+
+  const hurt = (healing: object) =>
+    encounter({
+      currentCombatantId: 'ogro',
+      combatants: enc.combatants.map((c) => ({ ...c, ...healing, hitPointsCurrent: 10 })),
+    } as never);
+  const cure = (id: string, target: string) =>
+    damage(id, target, {
+      healing: true,
+      damageTypeKey: '',
+      damageTypePt: '',
+      amount: 7,
+      roll: { diceCount: 1, diceSides: 8, faces: [7], total: 7 },
+    });
+
+  it('speaks of a healing in every sentence of its card, and adds the points back', async () => {
+    const s = setup([cure('b', 'brisa'), cure('f', 'folha'), cure('t', 'toren')]);
+    s.setEncounter(hurt({}));
+    await s.settle();
+    const seen: string[] = [];
+    const read = () => seen.push(s.text(), s.overlay.textContent ?? '');
+    const labels = () =>
+      [s.el, s.overlay].flatMap((root) =>
+        Array.from(root.querySelectorAll('[aria-label]'), (n) => n.getAttribute('aria-label')!),
+      );
+    expect(s.rows()[0]).toContain('10 de 33 PV, depois 17');
+    await press(s, s.el.querySelector<HTMLButtonElement>('.top button')!);
+    await press(s, s.button('Não aplicar em ninguém', s.overlay));
+    expect(s.text()).toContain('Descartar a cura em 3?');
+    seen.push(...labels());
+    await press(s, s.button('Voltar'));
+    await press(s, s.more('b'));
+    await press(s, s.button('Aplicar outro valor em Brisa', s.overlay));
+    expect(s.text()).toContain('Cura a aplicar em Brisa');
+    expect(s.button('Aplicar 7 de cura')).toBeTruthy();
+    read();
+    seen.push(...labels());
+    await press(s, s.button('Voltar'));
+    s.answers(api.applyDamage);
+    await press(s, s.more('b'));
+    await press(s, s.button('Aplicar só em Brisa', s.overlay));
+    expect(s.rows()[0]).toContain('7 aplicada');
+    read();
+    api.discardDamage.mockImplementation(async (_c, _e, id: string) => {
+      s.set([cure('t', 'toren')]);
+      return { encounter: enc, pending: cure(id, 'folha') };
+    });
+    await press(s, s.more('f'));
+    await press(s, s.button('Não aplicar em Folha', s.overlay));
+    expect(s.rows()[1]).toContain('não aplicada');
+    read();
+    expect(seen.join(' ').toLowerCase()).not.toMatch(/dano|aplicado/);
+  });
+
+  it('speaks of a healing for one target too', async () => {
+    const s = setup([cure('b', 'brisa')]);
+    s.setEncounter(hurt({}));
+    await s.settle();
+    expect(s.text()).toContain('Brisa: 10 de 33 PV, depois 17');
+    await press(s, s.button('Aplicar outro valor'));
+    expect(s.text()).toContain('Cura a aplicar');
+    await press(s, s.button('Voltar'));
+    await press(s, s.button('Não aplicar'));
+    expect(s.text()).toContain('Descartar a cura de 7?');
+    await press(s, s.button('Voltar'));
+    s.answers(api.applyDamage);
+    await press(s, s.button('Aplicar 7 de cura'));
+    expect(s.text()).toContain('Cura de 7 aplicada.');
+    expect(s.text().toLowerCase()).not.toContain('dano');
+  });
+
+  it("says a spell zone's name once", () => {
+    const s = setup([
+      damage('b', 'brisa', {
+        castId: '',
+        attackKey: 'spell:cloud-of-daggers',
+        actionNamePt: 'Nuvem de Adagas',
+      }),
+    ]);
+    s.setEncounter(
+      encounter({
+        currentCombatantId: 'ogro',
+        combatants: enc.combatants,
+        zones: [
+          {
+            spellKey: 'spell:cloud-of-daggers',
+            ownerCombatantId: 'ogro',
+            spellNamePt: 'Nuvem de Adagas',
+          },
+        ],
+      } as never),
+    );
+    TestBed.tick();
+    expect(s.text().split('Nuvem de Adagas')).toHaveLength(2);
+    expect(s.text()).toContain('Zona de magia: Nuvem de Adagas');
+  });
 });

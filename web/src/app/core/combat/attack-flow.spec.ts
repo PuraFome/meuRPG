@@ -204,6 +204,23 @@ describe('the damage that waits for the master', () => {
     );
   });
 
+  it("names whose roll it is on another attacker's bar, before the count of targets", async () => {
+    const { masterDamages } = await import('./attack-flow');
+    const rolled = (targetId: string) =>
+      create(PendingDamageSchema, {
+        id: targetId,
+        targetId,
+        attackerId: 'gob',
+        status: PendingDamageStatus.ROLLED,
+        amount: 7,
+      });
+    const e = { combatants: [{ id: 'gob', label: 'Goblin 1' }] } as never;
+    const options = (targets: string[]) => ({ pendingDamages: targets.map(rolled) }) as never;
+    const note = (targets: string[]) => masterDamages(e, options(targets), 'x').otherOwed;
+    expect(note(['brisa', 'toren'])).toBe('Falta aplicar o dano de Goblin 1 em 2');
+    expect(note(['brisa'])).toBe('Falta aplicar 7 de dano de Goblin 1');
+  });
+
   it('keeps only the damages that wait: the master also lists the applied one a take-out could undo', async () => {
     const { openPendingDamages } = await import('./attack-flow');
     const of = (status: PendingDamageStatus) =>
