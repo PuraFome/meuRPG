@@ -83,3 +83,26 @@ func TestTheReadsOfTheVitalsCarryTheDeathSaveCounts(t *testing.T) {
 	}
 	wantKeptCounts(t, "the read of the dead", dead, 1, 2)
 }
+
+// A fall at exhaustion 6 leaves three failures (UpsertVitals): the answer to the correction carries them.
+func TestAFallAtExhaustionSixAnswersWithTheThreeFailures(t *testing.T) {
+	t.Parallel()
+	tb := newVitalsDBTable(t)
+	ctx, id := t.Context(), tb.wizard.GetId()
+	tx, err := tb.h.pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, _, err := tb.h.svc.SetExhaustion(ctx, tx, tb.campaign, id, 6); err != nil {
+		t.Fatalf("SetExhaustion(6) error = %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	_, after, err := tb.vitalsDBAdjust(tb.campaign, id, &playv1.AdjustCharacterVitalsRequest{HitPointsCurrent: new(int32(0))})
+	if err != nil {
+		t.Fatalf("AdjustVitals(0) error = %v", err)
+	}
+	wantKeptCounts(t, "the answer to the fall", after, 0, 3)
+}

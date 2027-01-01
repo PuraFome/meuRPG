@@ -127,6 +127,7 @@ func checkDeathCountReaders(t *testing.T, shown campaignsv1.DeathSaveVisibility)
 
 	ownersKeyAgain(t, w)
 	giftsToHer(t, w)
+	mastersKeyAgain(t, w)
 
 	must(m.play.EndGameSession(ctx, rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))
 	for p, sw := range watchers {
@@ -164,6 +165,9 @@ func ownersKeyAgain(t *testing.T, w *world) {
 		})))
 	}
 	set(1)
+	if r := m.call(playv1connect.ResourceServiceTakeRestProcedure, &playv1.TakeRestRequest{CampaignId: w.campaign, Kind: playv1.RestKind_REST_KIND_SHORT, IdempotencyKey: newKey()}); !r.ok() {
+		t.Fatalf("the short rest: %d %s", r.status, r.body)
+	}
 	spend := &playv1.SpendHitDiceRequest{CampaignId: w.campaign, CharacterId: w.pens.GetId(), Faces: 6, IdempotencyKey: newKey(), Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true}}
 	if r := ana.call(playv1connect.ResourceServiceSpendHitDiceProcedure, spend); !r.ok() {
 		t.Fatalf("the owner spends a hit die: %d %s", r.status, r.body)
@@ -204,6 +208,29 @@ func giftsToHer(t *testing.T, w *world) {
 		t.Errorf("the potion given to her: %d %s", given.status, given.body)
 	}
 	nothingOfPensantus(t, w, "a potion given to her", given)
+}
+
+// mastersKeyAgain has the other player send the key of an end of Aid on her, which the master's answer holds her vitals for.
+func mastersKeyAgain(t *testing.T, w *world) {
+	t.Helper()
+	ctx, m, caio := t.Context(), w.master, w.caio
+	sheet := w.fullSheet("class:cleric", "race:human", 3)
+	sheet.GetFull().Classes[0].Subclass = &charactersv1.ClassLevel_SubclassKey{SubclassKey: "subclass:life"}
+	sheet.GetFull().PreparedSpellKeys = []string{"spell:aid"}
+	cur := must(m.characters.GetCharacter(ctx, rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: w.toren.GetId()}))).GetCharacter()
+	w.toren = must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+		CampaignId: w.campaign, CharacterId: cur.GetId(), Revision: cur.GetRevision(), Name: cur.GetName(), Sheet: sheet,
+	}))).GetCharacter()
+	cast := must(caio.casting.CastSpellOutsideCombat(ctx, rq(&playv1.CastSpellOutsideCombatRequest{
+		CampaignId: w.campaign, CasterCharacterId: w.toren.GetId(), SpellKey: "spell:aid", Slot: &playv1.SpellSlot{Level: 2},
+		TargetIds: []string{w.pens.GetId()}, IdempotencyKey: newKey(),
+	}))).GetCast()
+	end := &playv1.EndActiveSpellRequest{CampaignId: w.campaign, CastId: cast.GetId(), IdempotencyKey: newKey()}
+	first := m.call(playv1connect.CastingServiceEndActiveSpellProcedure, end)
+	if !first.ok() || len(countsIn(first.msg.ProtoReflect(), w.pens.GetId())) == 0 {
+		t.Fatalf("the master ends Aid on her: %d %s, want her vitals in the answer", first.status, first.body)
+	}
+	nothingOfPensantus(t, w, "the master's key again", caio.call(playv1connect.CastingServiceEndActiveSpellProcedure, end))
 }
 
 // pensRollsASuccess has her turn come again and rolls a success, over the failure the fixture left.
