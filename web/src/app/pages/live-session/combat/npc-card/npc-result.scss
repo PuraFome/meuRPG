@@ -116,3 +116,10 @@
   font-size: var(--mr-font-16);
   line-height: 22px;
 }
+
+// Brought into view after the master's press: the box's own edge shows too, clear of the rail's tabs.
+.last,
+.res__head,
+.res__d20 {
+  scroll-margin-block: 20px;
+}
