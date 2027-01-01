@@ -366,8 +366,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');
 
-  /** "Responder" from another tab: the sheet of what waits opens again, in the order that gives the strip its title
-   * (`pageQuestion`): a window or an offer, a contest, a held roll. */
+  /** "Responder" from another tab: opens again what waits, in the order of the strip's title (`pageQuestion`). */
   answerAsked(): void {
     if (waitingQuestion(this.encounter())) {
       this.sheets.reactions.openAgain();

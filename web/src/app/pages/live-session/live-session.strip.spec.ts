@@ -180,7 +180,9 @@ describe('LiveSession: the strip of what waits', () => {
 
   it('does not count the chat as on screen from 1024px until the fight is read', async () => {
     width = 'desktop';
-    vi.spyOn(TestBed.inject(CombatClient).turn, 'get').mockReturnValue(new Promise(() => undefined));
+    vi.spyOn(TestBed.inject(CombatClient).turn, 'get').mockReturnValue(
+      new Promise(() => undefined),
+    );
     const fixture = TestBed.createComponent(LiveSession);
     await settle(fixture);
     const inside = fixture.componentInstance as unknown as { slot: { onScreen(): boolean } };

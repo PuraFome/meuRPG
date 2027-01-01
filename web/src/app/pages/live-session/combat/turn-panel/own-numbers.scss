@@ -68,8 +68,7 @@
   color: var(--mr-danger-ink);
 }
 
-// The own turn's line keeps its calm rows under a hit, so nothing moves: the hit stands over them, beside the hit
-// points, and only the end of a long name gives way.
+// The own turn's calm rows stay under a hit, so nothing moves. Only the end of a long name gives way.
 :host(.hurt:not(.block)) {
   .num:not(.num--pv) {
     visibility: hidden;

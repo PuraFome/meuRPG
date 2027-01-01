@@ -4,7 +4,7 @@ import { ownDie } from '../../../../core/combat/die-first';
 import type { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import type { HeldVanishWatch } from '../../../../core/held-rolls/held-vanish';
 import { damageLeft } from '../damage-left';
-import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
+import { givesWayToDie, givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
 import type { Standing } from '../../../../shared/sheet/fight-sheets';
 import { sheetStands } from '../../../../shared/sheet/turn-standing';
 import type { AttackSheetData } from './attack-sheet-types';
@@ -24,6 +24,8 @@ export interface AttackAsking {
 export function attackGivesWay(sheet: AttackAsking): void {
   const { opportunity, catchWindowId, held, state } = sheet.data;
   const { s, data } = sheet;
+  // A held roll asked here is on screen, so no pill says that it waits.
+  holdsQuestionWhile(state, () => !!sheet.question.offer());
   const left = damageLeft({
     ...data,
     actorId: data.attackerId,

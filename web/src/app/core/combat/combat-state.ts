@@ -281,7 +281,6 @@ export class CombatState {
     }
   }
 
-  /** A hit is news of its own fight only. */
   private forgetHit(): void {
     this.ownHit.set(null);
     this.hurt.set(null);
