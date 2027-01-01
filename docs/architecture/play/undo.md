@@ -310,7 +310,7 @@ It marks the turn before it passes (`beginEnding`), and its undo gives the turn 
 A save asked at a turn's end, or for a concentration, that the change closed waits again, so the turn that came back is held.
 The answer to an area's save is no step of its own: the line of the turn it passed carries `by_zone_move`, the walk goes on to the action that asked, and the undo of that action gives the turn back too.
 When that answer changed the round, the order kept in its own event goes back with the action that asked (`zoneAnswerBack`).
-A change that has no undo of its own closes the chain, also when it passes the turn: a confirmed death, a removal with no copy, a sixth level of exhaustion, a rider thrown at 0 hit points, the master's end of an effect or of its hold on a target (`EndLastingEffect`, `RemoveEffectTarget`) and a correction of a character's vitals (`AdjustCharacterVitals`) that passes the turn.
+A change that has no undo of its own closes the chain, also when it passes the turn: a confirmed death, a removal with no copy, a sixth level of exhaustion, a rider thrown at 0 hit points, a master's end of an effect or an area whose event has no mark ([above](#the-masters-end-of-an-effect-or-an-area)) and a correction of a character's vitals (`AdjustCharacterVitals`) that passes the turn.
 An ordinary correction of a character's vitals, one that passes no turn, does not close the chain: the walk passes over it to the action before it.
 To give back the turn alone would leave half of such a change standing.
 A released turn whose event kept no mark closes the chain (`chainForcedFall`).

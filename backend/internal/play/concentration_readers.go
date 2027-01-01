@@ -285,7 +285,7 @@ func (c *combatTx) crossedReaders(ctx context.Context, out *endReaders, was, is 
 
 // rowReaders are who reads that the effect row on who came or went; kept are the conditions who carries now.
 func (s *Service) rowReaders(content *rules.Content, st playdb.CombatantState, who playdb.Combatant, kept []string) (out endReaders) {
-	outwardGone := !ownersAlone(st) &&
+	outwardGone := !ownersAlone(st, who) &&
 		slices.ContainsFunc(withoutOwnerOnly(st.ConditionKeys), func(k string) bool { return !slices.Contains(kept, k) })
 	if s.othersReadEffect(content, st) || outwardGone {
 		out.seen = []playdb.Combatant{who}
@@ -296,10 +296,10 @@ func (s *Service) rowReaders(content *rules.Content, st playdb.CombatantState, w
 	return out
 }
 
-// ownersAlone says the effect is one that the master hides or that its owner alone reads: the others read nothing of what it
-// does, on a creature or a player's character alike (conditionHidden).
-func ownersAlone(st playdb.CombatantState) bool {
-	return !st.PlayerVisible || st.Audience != audienceAll
+// ownersAlone says the effect is one on a player's character that the master hides or that its owner alone reads: what it does
+// there is its owner's to read.
+func ownersAlone(st playdb.CombatantState, who playdb.Combatant) bool {
+	return who.Kind == kindPlayer && (!st.PlayerVisible || st.Audience != audienceAll)
 }
 
 // othersConditions are the conditions of the combatant that the others read, apart from those that of the rows that came
@@ -307,7 +307,7 @@ func ownersAlone(st playdb.CombatantState) bool {
 func othersConditions(c playdb.Combatant, rows []playdb.CombatantState) []string {
 	given := func(key string, alone bool) bool {
 		return slices.ContainsFunc(rows, func(st playdb.CombatantState) bool {
-			return st.CombatantID == c.ID && ownersAlone(st) == alone && slices.Contains(st.ConditionKeys, key)
+			return st.CombatantID == c.ID && ownersAlone(st, c) == alone && slices.Contains(st.ConditionKeys, key)
 		})
 	}
 	return slices.DeleteFunc(withoutOwnerOnly(c.Conditions), func(k string) bool { return given(k, true) && !given(k, false) })

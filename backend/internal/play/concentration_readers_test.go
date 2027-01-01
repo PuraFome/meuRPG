@@ -71,7 +71,8 @@ var endedCases = map[string]endedCase{
 		told: "caio", differs: "caio",
 	},
 	"the master's, with an outward condition, on a creature": {
-		h: toldHolding{target: "Draco", condition: "condition:paralyzed"}, sql: []string{paralyzedByIt}, // nobody reads it: nobody is told (RN-10)
+		h: toldHolding{target: "Draco", condition: "condition:paralyzed"}, sql: []string{paralyzedByIt},
+		told: everyPlayer, // GetEncounter shows no difference, but the turn options do: the mode of an attack on it, from "Outra fonte"
 	},
 	"a condition another effect gives too, on a creature": {
 		h: toldHolding{target: "Draco", condition: "condition:paralyzed"}, sql: []string{paralyzedByIt, paralyzedByAnother},
