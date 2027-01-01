@@ -3,7 +3,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { endLabel, partLeftSentence } from '../../../../core/combat/creature-names';
 import { type MineTab } from '../../../../core/combat/mine';
-import { partLeftOf } from '../../../../core/combat/surprise';
+import { partLeftOf } from '../../../../core/combat/joint-turn';
 import { EndPart } from '../joint-turn/end-part';
 import { MineTabs } from '../mine-tabs/mine-tabs';
 import { EndTurn } from '../turn-panel/end-turn';

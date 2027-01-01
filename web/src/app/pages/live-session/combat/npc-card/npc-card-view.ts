@@ -14,7 +14,8 @@ import {
   type Creature,
   DisabledReasonCode,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { classRaised, isHit, outcomeWord } from '../../../../core/combat/attack-flow';
+import { isHit, outcomeWord } from '../../../../core/combat/attack-flow';
+import { classRaised } from '../../../../core/combat/raised-class';
 import { attackName, reasonText } from '../../../../core/combat/combat-options';
 import { rollFormula } from '../../../../core/combat/combat-dice';
 import { article } from '../../../../core/combat/combat-log';

@@ -11,7 +11,7 @@ import {
 } from '../../../../core/combat/creature-names';
 import { roundLabel, turnBanner } from '../../../../core/combat/combat-view';
 import { type MineTab } from '../../../../core/combat/mine';
-import { partLeftOf } from '../../../../core/combat/surprise';
+import { partLeftOf } from '../../../../core/combat/joint-turn';
 import { tieNumbers } from '../../../../core/format/text';
 import { mediaQuery } from '../../../../shared/map-view/media-query';
 import { EndPart } from '../joint-turn/end-part';

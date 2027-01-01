@@ -1,6 +1,3 @@
-import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
-import { leftSentence } from './joint-turn';
-
 // What the screens say of a surprised creature (W7-X; SRD 5.1, Surprise: it does not move or take an action on its first turn, nor a reaction until that turn ends).
 
 /** The mark of the master's order and turn panel. */
@@ -16,9 +13,4 @@ export function notSurprised<T extends { readonly id: string }>(
   surprised: readonly string[],
 ): readonly T[] {
   return members.filter((m) => !surprised.includes(m.id));
-}
-
-/** What the own part still has, for the question before ending it: nothing when surprised. */
-export function partLeftOf(c: Combatant, surprised: boolean): string {
-  return surprised ? '' : leftSentence(c);
 }

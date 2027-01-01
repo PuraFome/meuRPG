@@ -353,6 +353,11 @@ export function leftSentence(c: Combatant): string {
     : `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
 }
 
+/** What the own part still has, for the question before ending it: nothing when surprised. */
+export function partLeftOf(c: Combatant, surprised: boolean): string {
+  return surprised ? '' : leftSentence(c);
+}
+
 /** Who plays right before the caller's next turn, as "do Capitão Goblin", "dos Goblins" or "de Brisa e Toren". `''` when
  * no turn to come holds the caller's combatant. */
 export function playsBefore(e: Encounter): string {

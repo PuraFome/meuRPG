@@ -41,8 +41,13 @@ import {
 import { isCreature } from '../../../../core/combat/creature-names';
 import { leftCard } from '../../../../core/combat/left-words';
 import { conditionTags } from '../../../../core/combat/conditions';
-import { listNames, missingLine, passNote, playsBefore } from '../../../../core/combat/joint-turn';
-import { partLeftOf } from '../../../../core/combat/surprise';
+import {
+  listNames,
+  missingLine,
+  passNote,
+  playsBefore,
+  partLeftOf,
+} from '../../../../core/combat/joint-turn';
 import type { TurnLeftLine } from '../../../../core/combat/turn-left';
 import { keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
 import { mediaQuery } from '../../../../shared/map-view/media-query';

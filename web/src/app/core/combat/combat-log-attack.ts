@@ -22,7 +22,7 @@ import { metamagicName } from '../resources/metamagic';
 import { pointsText } from '../resources/pools';
 import { degreeWord, sourceWord } from './cover';
 import { duplicatesCountText } from './duplicates';
-import { classRaised } from './attack-flow';
+import { classRaised } from './raised-class';
 import { hpCastText } from './combat-log-hp-cast';
 import { LogContext, LogRoll, PoolCard } from './combat-log-types';
 import { inThe, pushText, the } from './combat-log-words';
