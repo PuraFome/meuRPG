@@ -1086,7 +1086,7 @@ describe('CombatView calls: opportunity attacks', () => {
       attacks: { key: string; name: string; attack: { key: string } | null }[];
     }>;
     const read = await load();
-    expect(callsOf('turnOptions').at(-1)?.args).toEqual(['c', 'enc', 'g', 10_000]);
+    expect(callsOf('turnOptions').at(-1)?.args).toEqual(['c', 'enc', 'g']);
     expect(read.attacks).toHaveLength(1);
     expect(read.attacks[0]).toMatchObject({ key: 'scimitar', name: 'Cimitarra' });
     expect(read.attacks[0].attack?.key).toBe('scimitar');
