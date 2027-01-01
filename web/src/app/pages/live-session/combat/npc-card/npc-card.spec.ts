@@ -543,19 +543,23 @@ describe('NpcCard: the typed d20 follows the roll mode of the target', () => {
   });
 
   it('says why the roll has advantage, so the master knows which die counts', async () => {
-    const { el } = await render(RollMode.ADVANTAGE, [
+    const { fixture, el } = await render(RollMode.ADVANTAGE, [
       {
         kind: AdvantageSourceKind.UNSEEN_ATTACKER,
         effect: RollMode.ADVANTAGE,
         textPt: 'atacante não visto',
       },
     ]);
+    el.querySelector<HTMLButtonElement>('.aim__how button')!.click();
+    await settle(fixture);
     expect(el.textContent).toContain('Como rolar o d20');
     expect(el.textContent).toContain('atacante não visto');
   });
 
   it('offers the three modes with the suggested one marked', async () => {
-    const { el } = await render(RollMode.ADVANTAGE);
+    const { fixture, el } = await render(RollMode.ADVANTAGE);
+    el.querySelector<HTMLButtonElement>('.aim__how button')!.click();
+    await settle(fixture);
     const radios = Array.from(el.querySelectorAll('.radio'));
     expect(radios.map((r) => r.querySelector('.radio__word')?.textContent?.trim())).toEqual([
       'Normal',

@@ -9,14 +9,15 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { NpcCard } from './npc-card';
 import { cantripAttack, slot, spell, turnOptions } from './npc-spells-testing';
 
-// The order of the parts of the NPC's card: the DOM order is the reading order. Without a map the attack comes first
-// and the numbers, the chips and "Movimento" follow its result; on a map they stand above it, as they always did.
+// The order of the parts of the NPC's card: the DOM order is the reading order. With a map and without one the attack
+// form comes first, under the line of the last roll, and the numbers, the chips and "Movimento" follow it.
 
 const PARTS = [
+  'app-npc-result',
+  'app-pending-damages',
   'app-attack-choice',
   '.aim',
   '.aim__roll',
-  'app-npc-result',
   'app-npc-numbers',
   'app-npc-status',
   'app-recharge-notice',
@@ -24,7 +25,6 @@ const PARTS = [
   'app-master-spend',
   'app-creature-actions',
   'app-npc-standard',
-  'app-pending-damages',
 ];
 
 async function render(theatre: boolean) {
@@ -70,40 +70,32 @@ async function render(theatre: boolean) {
 }
 
 describe('NpcCard: the order of its parts', () => {
-  it('begins with the attack without a map, and the numbers and "Movimento" follow the result', async () => {
+  const ORDER = [
+    'app-npc-result',
+    'app-pending-damages',
+    'app-attack-choice',
+    '.aim',
+    '.aim__roll',
+    'app-npc-numbers',
+    'app-npc-status',
+    'app-recharge-notice',
+    'app-sunlight-notice',
+    'app-master-spend',
+    'app-creature-actions',
+    'app-npc-standard',
+    // The applied damages that can still be undone.
+    'app-pending-damages',
+  ];
+
+  it('begins with the attack without a map, and the numbers and "Movimento" follow it', async () => {
     const { el, order } = await render(true);
-    expect(order).toEqual([
-      'app-attack-choice',
-      '.aim',
-      '.aim__roll',
-      'app-npc-result',
-      'app-npc-numbers',
-      'app-npc-status',
-      'app-recharge-notice',
-      'app-sunlight-notice',
-      'app-master-spend',
-      'app-creature-actions',
-      'app-npc-standard',
-      'app-pending-damages',
-    ]);
+    expect(order).toEqual(ORDER);
     expect(el.querySelector('.card__cap')).toBeNull();
   });
 
-  it('keeps the order of a map: the numbers above the attack, the result after the standard actions', async () => {
+  it('has the same order with a map', async () => {
     const { el, order } = await render(false);
-    expect(order).toEqual([
-      'app-npc-numbers',
-      'app-npc-status',
-      'app-recharge-notice',
-      'app-sunlight-notice',
-      'app-attack-choice',
-      '.aim',
-      '.aim__roll',
-      'app-creature-actions',
-      'app-npc-standard',
-      'app-npc-result',
-      'app-pending-damages',
-    ]);
+    expect(order).toEqual(ORDER);
     expect(el.querySelector('.card__cap')?.textContent).toContain('Ataque');
   });
 });
@@ -149,6 +141,8 @@ const KEPT = [
   'app-master-spend',
   '.offer',
 ];
+/** Above the tabs, whichever is open: the last roll and the offer the master is filling in. */
+const ABOVE = ['app-npc-result', '.offer'];
 
 function shownOnce(el: HTMLElement, part: string): boolean {
   const all = el.querySelectorAll(part);
@@ -200,37 +194,32 @@ describe('NpcCard: without a map, what is not the attack stays with either tab',
 
     await open(fixture, 'Magias');
     expect(KEPT.filter((p) => !shownOnce(el, p))).toEqual([]);
-    expect(panelOf(el, '.offer')).toContain('spells');
+    expect(ABOVE.filter((p) => panelOf(el, p))).toEqual([]);
+    expect(panelOf(el, 'app-npc-numbers')).toContain('spells');
     expect(
       el
         .querySelector('app-npc-spells')!
-        .compareDocumentPosition(el.querySelector('app-npc-result')!),
+        .compareDocumentPosition(el.querySelector('app-npc-numbers')!),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     await open(fixture, 'Ataques');
     expect(KEPT.filter((p) => !shownOnce(el, p))).toEqual([]);
-    expect(panelOf(el, '.offer')).toContain('actions');
+    expect(panelOf(el, 'app-npc-numbers')).toContain('actions');
     expect(el.querySelector('.offer')).toBe(typed);
     expect(typed.value).toBe('Toren');
-    const order = Array.from(el.querySelectorAll('.aim, app-npc-result, app-npc-standard'));
-    expect(order.map((n) => (n.matches('.aim') ? 'aim' : n.localName))).toEqual([
-      'aim',
-      'app-npc-result',
-      'app-npc-standard',
-    ]);
+    const order = Array.from(el.querySelectorAll('app-npc-result, .offer, .aim, app-npc-standard'));
+    expect(
+      order.map((n) => (n.matches('.aim, .offer') ? n.className.split(' ')[0] : n.localName)),
+    ).toEqual(['app-npc-result', 'offer', 'aim', 'app-npc-standard']);
     expect(el.querySelectorAll('[role="tabpanel"]')).toHaveLength(2);
   });
 
-  it('leaves nothing behind in "Magias" when the combat turns to a map', async () => {
+  it('keeps them with either tab on a map too', async () => {
     const { fixture, el } = await hosted(false);
-    await open(fixture, 'Magias');
-    const panel = el.querySelector('app-npc-spells')!.closest('[role="tabpanel"]')!;
-    expect(panel.querySelector('.tail')).not.toBeNull();
-
     fixture.componentInstance.theatre.set(false);
-    await settle(fixture);
-    expect(panel.querySelector('.tail')).toBeNull();
-    expect(el.querySelectorAll('.tail')).toHaveLength(0);
+    await open(fixture, 'Magias');
+    expect(el.querySelectorAll('.tail')).toHaveLength(1);
+    expect(panelOf(el, 'app-npc-numbers')).toContain('spells');
   });
 
   it('keeps the notices and the offer form in "Magias" from 1280 px, where the rail has the numbers', async () => {
