@@ -1,0 +1,144 @@
+import {
+  type Combatant,
+  CombatantKind,
+  type PendingDamage,
+  PendingDamageStatus,
+} from '../../../gen/meurpg/play/v1/combat_pb';
+import { article } from '../format/article';
+
+/** What became of a member of a card: the number applied, or not applied at all. */
+export type Done = number | 'skipped';
+
+export interface CardMember {
+  readonly p: PendingDamage;
+  readonly done?: Done;
+}
+
+/** One card of damage: the members of a roll that the server makes for all of them, or one damage alone. */
+export interface DamageCard {
+  readonly key: string;
+  readonly group: boolean;
+  readonly members: readonly CardMember[];
+}
+
+const LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+
+/** What the server rolls together: the cast, the type and whether it heals; `''` for a damage that is rolled alone. */
+function rollKey(p: PendingDamage): string {
+  return p.castId ? `${p.castId}:${p.damageTypeKey}:${p.healing}` : '';
+}
+
+/** The waiting damages that share a roll: those to roll while others of the same key are rolled are not among them. */
+function sharedRolls(items: readonly PendingDamage[]): Map<string, PendingDamage[]> {
+  const rolled = new Set(items.filter((p) => p.status === PendingDamageStatus.ROLLED).map(rollKey));
+  const out = new Map<string, PendingDamage[]>();
+  for (const p of items) {
+    const key = rollKey(p);
+    const shares =
+      p.status === PendingDamageStatus.ROLLED ||
+      (p.status === PendingDamageStatus.AWAITING_ROLL && !rolled.has(key));
+    if (key && shares) {
+      out.set(key, [...(out.get(key) ?? []), p]);
+    }
+  }
+  return out;
+}
+
+/** The members of a group: those that wait now, and those the card already had that are done. */
+function membersOf(
+  waiting: readonly PendingDamage[],
+  before: DamageCard | undefined,
+  done: ReadonlyMap<string, Done>,
+  order: readonly string[],
+): CardMember[] {
+  const ids = new Set(waiting.map((p) => p.id));
+  const gone = (before?.members ?? []).flatMap(({ p }) => {
+    const what = done.get(p.id);
+    return what === undefined || ids.has(p.id) ? [] : [{ p, done: what }];
+  });
+  return [...waiting.map((p): CardMember => ({ p })), ...gone].sort(
+    (a, b) => order.indexOf(a.p.targetId) - order.indexOf(b.p.targetId),
+  );
+}
+
+/**
+ * The cards of the damages listed. A card drawn with several stays that card while one of them waits, with its done rows;
+ * `before` is what was drawn last, `done` what became of its members and `order` the ids of the order of the fight.
+ */
+export function damageCards(
+  items: readonly PendingDamage[],
+  before: readonly DamageCard[],
+  done: ReadonlyMap<string, Done>,
+  order: readonly string[],
+): DamageCard[] {
+  const shared = sharedRolls(items);
+  const drawn = new Map(before.filter((c) => c.group).map((c) => [c.key, c]));
+  const out = new Map<string, DamageCard>();
+  for (const p of items) {
+    const key = rollKey(p);
+    const waiting = shared.get(key);
+    if (waiting?.includes(p) && (waiting.length > 1 || drawn.has(key))) {
+      out.set(key, {
+        key,
+        group: true,
+        members: membersOf(waiting, drawn.get(key), done, order),
+      });
+    } else {
+      out.set(p.id, { key: p.id, group: false, members: [{ p }] });
+    }
+  }
+  return [...out.values()];
+}
+
+/** "do Ogro" for a creature, "de Folha" for a player's character. */
+function whose(who: Pick<Combatant, 'label' | 'kind'>): string {
+  if (who.kind === CombatantKind.PLAYER) {
+    return `de ${who.label}`;
+  }
+  return `${article(who.label) === 'a' ? 'da' : 'do'} ${who.label}`;
+}
+
+/** The title of a cast's card: "Cone de Frio do Ogro", with the target when it is one, or, with no name for the action,
+ * "Dano do Ogro em 4". */
+export function castTitle(
+  p: PendingDamage,
+  attacker: Pick<Combatant, 'label' | 'kind'> | undefined,
+  targets: readonly string[],
+): string {
+  const of = attacker ? ` ${whose(attacker)}` : '';
+  const one = targets.length === 1 ? targets[0] : '';
+  if (p.actionNamePt) {
+    return `${p.actionNamePt}${of}${one ? ` em ${one}` : ''}`;
+  }
+  return `${p.healing ? 'Cura' : 'Dano'}${of} em ${one || targets.length}`;
+}
+
+/** The two lines before the roll: who takes it all and who takes half, or who is healed. */
+export function hitLines(
+  rows: readonly { readonly label: string; readonly half: boolean }[],
+  healing: boolean,
+): { label: string; names: string }[] {
+  const names = (half: boolean) =>
+    LIST.format(rows.filter((r) => r.half === half).map((r) => r.label));
+  return [
+    { label: healing ? 'Cura' : 'Dano inteiro', names: names(false) },
+    { label: 'Metade', names: names(true) },
+  ].filter((l) => l.names);
+}
+
+/** "Aplicar nos 4", "Aplicar nos outros 3" once some are done, and the name of the last one. */
+export function applyLabel(waiting: readonly string[], done: number): string {
+  if (waiting.length === 1) {
+    return `Aplicar em ${waiting[0]}`;
+  }
+  return done ? `Aplicar nos outros ${waiting.length}` : `Aplicar nos ${waiting.length}`;
+}
+
+/** The line that stays when every member is settled: who was applied. */
+export function settledLine(applied: readonly string[], healing: boolean): string {
+  const word = healing ? 'Cura' : 'Dano';
+  if (!applied.length) {
+    return `${word} não ${healing ? 'aplicada' : 'aplicado'}.`;
+  }
+  return `${word} ${healing ? 'aplicada' : 'aplicado'} em ${LIST.format(applied)}.`;
+}
