@@ -1,4 +1,5 @@
 import { noticeOpenedDoors } from './door-notice';
+import { actionsTab } from './combat-view-waits';
 import { TemplateRef, computed, effect, input, output, signal, Directive } from '@angular/core';
 import {
   CombatLogKind,
@@ -18,7 +19,6 @@ import {
   rerollFace,
   weaponHold,
 } from '../../../core/held-rolls/held-roll-offer';
-import { WAIT_WORDS, tableWaits } from '../../../core/combat/waiting-question';
 import { combatErrorMessage, encounterBlocked } from '../../../core/combat/combat-errors';
 import { wildActionLine } from '../../../core/combat/combat-notices';
 import { coverTargets, everyoneStanding } from '../../../core/combat/theatre';
@@ -234,18 +234,8 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
   /** "Ações", and "Conversa" with its unread count (grená, and the number in words in the tab's name). */
   protected readonly railTabItems = computed<readonly TabItem[]>(() => {
     const n = this.chatUnread();
-    const sheetOpen = this.state().questions.onScreen();
-    const waits = tableWaits(this.encounter(), this.state().asked(), sheetOpen);
-    const word = waits ? WAIT_WORDS[waits] : '';
     return [
-      {
-        id: 'actions',
-        label: 'Ações',
-        icon: 'swords',
-        ...(word
-          ? { badge: word, tone: 'wait' as const, name: `Ações, ${word.toLowerCase()}` }
-          : {}),
-      },
+      actionsTab(this.encounter(), this.state()),
       ...(this.chat() !== null
         ? [
             {

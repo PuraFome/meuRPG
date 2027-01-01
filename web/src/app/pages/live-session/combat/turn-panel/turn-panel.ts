@@ -221,6 +221,10 @@ export class TurnPanel {
   protected readonly own = computed(() => ownCombatant(this.encounter()));
   /** The player's character left the fight (#1662): the card says so in place of the turn. */
   protected readonly gone = computed(() => leftCard(this.encounter(), this.own()));
+  /** The joint turn's pill in the card: a character that left has none. */
+  protected readonly cardPill = computed(() => (this.gone() ? '' : this.pill()));
+  /** The wait's title, for the buttons that end the turn. */
+  protected readonly waitingTitle = computed(() => this.waiting()?.title ?? '');
   /** The own numbers have their block: off the turn, and on it while the character is down. */
   protected readonly blockOwn = computed(() =>
     this.gone() || (this.banner().mine && !this.down()) ? null : this.own(),

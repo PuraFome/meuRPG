@@ -8,7 +8,8 @@ import {
 import type { ContestView } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import type { CombatLogState } from '../../../core/combat/combat-log-state';
 import type { CombatState } from '../../../core/combat/combat-state';
-import { pageQuestion } from '../../../core/combat/waiting-question';
+import { WAIT_WORDS, pageQuestion, tableWaits } from '../../../core/combat/waiting-question';
+import type { TabItem } from '../../../shared/tab-list/tab-list';
 
 /** What the session page reads of the fight on its other tabs. */
 export interface WaitsSource {
@@ -18,6 +19,17 @@ export interface WaitsSource {
   readonly contests: Signal<readonly ContestView[]>;
   readonly log: CombatLogState;
   readonly state: () => CombatState;
+}
+
+/** The rail's "Ações" tab, with the pill of what the table waits of the player. */
+export function actionsTab(e: Encounter | null, state: CombatState): TabItem {
+  const waits = tableWaits(e, state.asked(), state.questions.onScreen());
+  const tab = { id: 'actions', label: 'Ações', icon: 'swords' };
+  if (!waits) {
+    return tab;
+  }
+  const badge = WAIT_WORDS[waits];
+  return { ...tab, badge, tone: 'wait', name: `${tab.label}, ${badge.toLowerCase()}` };
 }
 
 /** Says what waits, and the master's corrections of the player's hit points. Call it in the injection context. */
