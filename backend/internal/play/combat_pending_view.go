@@ -120,7 +120,7 @@ func (s *Service) readInstantDeaths(ctx context.Context, campaignID string, mark
 // nil when there is none (a miss) or an undo took it away meanwhile.
 func (s *Service) pendingFor(ctx context.Context, res combatResult, id string, v combatViewer) (*playv1.PendingDamage, error) {
 	out, err := s.readPending(ctx, res, id, v) // no row on an error, so there is nothing to name
-	return out, cmp.Or(err, s.nameActions(ctx, res.session.CampaignID, out))
+	return out, cmp.Or(err, s.nameActions(ctx, res.session.CampaignID, v, out))
 }
 
 // readPending is pendingFor without the action's name, for an answer that names several together.
@@ -155,8 +155,8 @@ func (s *Service) readPending(ctx context.Context, res combatResult, id string, 
 }
 
 // nameActions names the stat block actions of the pending damages the viewer reads (statblock.NameActions).
-func (s *Service) nameActions(ctx context.Context, campaignID string, rows ...*playv1.PendingDamage) error {
-	if err := statblock.NameActions(rows, func() (*rules.Content, error) { return s.roster.RulesContent(ctx, nil, campaignID) }); err != nil {
+func (s *Service) nameActions(ctx context.Context, campaignID string, v combatViewer, rows ...*playv1.PendingDamage) error {
+	if err := statblock.NameActions(rows, v.master, func() (*rules.Content, error) { return s.roster.RulesContent(ctx, nil, campaignID) }); err != nil {
 		return s.dbError(ctx, "read the content for the action names", err)
 	}
 	return nil
