@@ -1,5 +1,6 @@
 import { expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 
+import { expectScreenPasses } from './a11y-support';
 import { combatRPC, getEncounterRPC, tableForCombat, toren, torenSheet } from './combat-support';
 import { endOpenSessionRPC } from './live-session-support';
 import { openNpcCard } from './npc-spells-support';
@@ -80,4 +81,26 @@ export async function castOnThree(browser: Browser, options: BrowserContextOptio
       await player.close();
     },
   };
+}
+
+/** The states of the card of one roll, each through the accessibility check: before the roll, after it, a row's menu open, one done. */
+export async function scanOneRoll(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const { m, card, done } = await castOnThree(browser, { viewport: { width, height: width < 768 ? 844 : 900 }, colorScheme });
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    await expect(card).toContainText('uma rolagem só, para os 3');
+    await expectScreenPasses(m, `Um cartão por rolagem, antes de rolar ${where}`);
+    await card.getByRole('button', { name: 'Rolar dano' }).click();
+    await expect(card.getByRole('button', { name: 'Aplicar nos 3' })).toBeVisible();
+    await expectScreenPasses(m, `Um cartão por rolagem, depois de rolar ${where}`);
+    await card.getByRole('button', { name: 'Mais ações para Pensantus' }).click();
+    const only = m.getByRole('menuitem', { name: 'Aplicar só em Pensantus' });
+    await expect(only).toBeVisible();
+    await expectScreenPasses(m, `Um cartão por rolagem, o menu de um alvo ${where}`);
+    await only.click();
+    await expect(card.getByRole('button', { name: 'Aplicar nos outros 2' })).toBeVisible();
+    await expectScreenPasses(m, `Um cartão por rolagem, um alvo feito ${where}`);
+  } finally {
+    await done();
+  }
 }

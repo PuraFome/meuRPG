@@ -74,6 +74,7 @@ import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, standardFight, t
 import { addEffectRPC, setExhaustionRPC } from './effects-support';
 import { combatant, corridor, holdOver, moverAsHorse, openMasterMap, passage, plate, spaceAlert, spaceStatus, spaceTable, squeezedLegend, type Cell } from './space-support';
 import { scanLight } from './light-walks';
+import { scanOneRoll } from './one-roll-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
  * initiative of the master and of the player, the running combat for each, the
@@ -4584,4 +4585,16 @@ for (const [scheme, width] of [['light', 390], ['dark', 1440]] as const) {
     test.setTimeout(240_000);
     await scanUndoneScreens(browser, scheme, width);
   });
+}
+
+for (const [colorScheme, theme] of [
+  ['light', 'claro'],
+  ['dark', 'escuro'],
+] as const) {
+  for (const width of [390, 768, 1280]) {
+    test(`o cartão de uma rolagem para três alvos passa no axe no tema ${theme} (${width}px)`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
+      test.setTimeout(240_000);
+      await scanOneRoll(browser, colorScheme, width);
+    });
+  }
 }
