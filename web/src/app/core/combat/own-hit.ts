@@ -63,7 +63,7 @@ export function hitSentence(hurt: OwnHit | 'correction', temporaryLeft: number):
 
 /** The short form of `hitSentence`, beside the hit points on the one row of the own turn. */
 export function hitShort(hurt: OwnHit | 'correction'): string {
-  return hurt === 'correction' ? hitSentence(hurt, 0) : (hurt.short ?? hurt.text);
+  return hurt === 'correction' ? 'ajuste do mestre' : (hurt.short ?? hurt.text);
 }
 
 /** What the temporary hit points took of a damage: "", ", 8 nos PV temporários" or ", tudo nos PV temporários". */

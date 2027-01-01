@@ -490,6 +490,28 @@ describe('CombatState', () => {
   });
 });
 
+describe('CombatState, the hit on the player’s character (#1920)', () => {
+  const hit = { id: 'h', text: 'O Goblin 1 acertou você: 5 de dano.' };
+
+  it('forgets the hit with another fight, and with the campaign, not with a new copy of the fight', () => {
+    for (const leave of [
+      (s: CombatState) => s.apply(encounter({ id: 'e2' })),
+      (s: CombatState) => s.applyRead(s.beginRead(), encounter({ id: 'e2' })),
+      (s: CombatState) => s.clear(),
+    ]) {
+      const state = new CombatState();
+      state.apply(encounter({ id: 'e1', revision: 1 }));
+      state.ownHit.set(hit);
+      state.hurt.set(hit);
+      state.apply(encounter({ id: 'e1', revision: 2 }));
+      expect(state.hurt()).toBe(hit);
+      leave(state);
+      expect(state.ownHit()).toBeNull();
+      expect(state.hurt()).toBeNull();
+    }
+  });
+});
+
 describe('CombatState, the reaction windows that closed (PM-04)', () => {
   it('keeps the sentence of a window that closed by itself until it is dismissed, and drops it with the combat', () => {
     const state = new CombatState();

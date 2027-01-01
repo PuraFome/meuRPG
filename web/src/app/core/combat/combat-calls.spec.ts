@@ -219,6 +219,20 @@ describe('CombatCalls: how long a refusal stays', () => {
     expect(calls.error()).toBe('');
   });
 
+  it('about a damage that its own read already shows applied goes once it has its turn', async () => {
+    let answer: (e: unknown) => void = () => undefined;
+    const { calls, enc } = setup({ get: () => new Promise((r) => (answer = r)) });
+    calls.follow(true);
+    const saying = calls.run(pendingDamage);
+    await Promise.resolve();
+    // The read that the refusal asked for shows no damage, before the refusal is dated.
+    calls.follow(false);
+    answer(enc);
+    await saying;
+    calls.follow(false);
+    expect(calls.error()).toBe('');
+  });
+
   it('about something else does not go when no damage waits', async () => {
     const { calls } = setup();
     calls.follow(true);

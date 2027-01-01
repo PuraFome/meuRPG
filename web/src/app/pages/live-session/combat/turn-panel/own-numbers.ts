@@ -41,20 +41,21 @@ export interface OwnHitPoints {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (pvText(); as pv) {
-      <span class="num"><mat-icon aria-hidden="true">favorite_border</mat-icon><b>PV {{ pv }}</b></span>
+      <span class="num num--pv">
+        <mat-icon aria-hidden="true">favorite_border</mat-icon><b>PV {{ pv }}</b>
+        @if (hit() && !block()) {
+          <span class="num--hit">
+            <span class="short" aria-hidden="true">{{ hitShort() || hit() }}</span>
+            <span class="mr-visually-hidden">{{ hit() }}</span>
+          </span>
+        }
+      </span>
     }
     @if (hitPoints()?.temporary; as temporary) {
       <span class="num num--temp">+{{ temporary }} temporários</span>
     }
-    @if (hit()) {
-      <span class="num num--hit">
-        @if (block()) {
-          {{ hit() }}
-        } @else {
-          <span class="short" aria-hidden="true">{{ hitShort() || hit() }}</span>
-          <span class="mr-visually-hidden">{{ hit() }}</span>
-        }
-      </span>
+    @if (hit() && block()) {
+      <span class="num num--hit">{{ hit() }}</span>
     } @else {
     @if (shownArmorClass() !== null) {
       <span class="num"><mat-icon aria-hidden="true">shield</mat-icon>CA {{ shownArmorClass() }}</span>

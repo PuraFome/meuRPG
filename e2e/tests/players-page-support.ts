@@ -3,7 +3,7 @@ import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { rollsTable, pipo, vex, type RollsTable } from './combat-rolls-support';
 import { combatRPC, getEncounterRPC, toren } from './combat-support';
 import { openSessionPage } from './live-session-support';
-import { callRPC } from './support';
+import { callRPC, pensantus } from './support';
 
 // The player's own page in a fight (#1920): what the table waits of them and what a hit does. Used by its spec and its accessibility rows.
 
@@ -14,12 +14,15 @@ export const vexFaces = { 'Capitão Goblin': 20, Vex: 10, 'Goblin 1': 5, 'Goblin
 
 export const vexTable = (browser: Browser, name: string, look: Look = {}) => rollsTable(browser, name, vex, { weaponKeys: ['equipment:rapier'] }, vexFaces, look);
 
-/** Goblin 1, which stands beside Vex, hits them as a reaction (so it works off its turn) and the master applies `amount`. */
-export async function goblinHits(t: RollsTable, amount = 5): Promise<void> {
+/** A wizard with slots in Vex's place: a caster's line of numbers wraps. */
+export const wizardTable = (browser: Browser, name: string) => rollsTable(browser, name, pensantus, { weaponKeys: ['equipment:dagger'] }, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+
+/** Goblin 1, which stands beside the player's character (`target`), hits them as a reaction (so it works off its turn) and the master applies `amount`. */
+export async function goblinHits(t: RollsTable, amount = 5, target = 'Vex'): Promise<void> {
   const enc = await getEncounterRPC(t.m, t.campaignId);
   const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
   const scope = { campaignId: t.campaignId, encounterId: enc.id };
-  const hit = await callRPC(t.m, 'meurpg.play.v1.CombatService/RollAttack', { ...scope, attackerId: id('Goblin 1'), attackKey: 'basic:0', targetId: id('Vex'), idempotencyKey: crypto.randomUUID(), d20Face: 19, asReaction: true });
+  const hit = await callRPC(t.m, 'meurpg.play.v1.CombatService/RollAttack', { ...scope, attackerId: id('Goblin 1'), attackKey: 'basic:0', targetId: id(target), idempotencyKey: crypto.randomUUID(), d20Face: 19, asReaction: true });
   expect(hit.ok(), await hit.text()).toBeTruthy();
   const pendingDamageId = ((await hit.json()).pendingDamage as { id: string }).id;
   const rolled = await callRPC(t.m, 'meurpg.play.v1.CombatService/RollDamage', { ...scope, pendingDamageId, idempotencyKey: crypto.randomUUID(), typedSum: 3 });

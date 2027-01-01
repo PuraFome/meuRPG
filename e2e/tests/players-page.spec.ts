@@ -4,7 +4,7 @@ import { test } from './diagnostics';
 import { adjustVitalsRPC, passTurnsToAndWait } from './combat-support';
 import { openConversaTable, say } from './conversa-support';
 import { openSessionPage, showMasterTab } from './live-session-support';
-import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable } from './players-page-support';
+import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable, wizardTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): the table's wait on the tabs away from the fight, what a hit does there and on the
 // card, and the mark of the unread lines after a reload.
@@ -44,8 +44,8 @@ test('uma pergunta fechada sem resposta volta com "Responder", e "Espera você" 
 });
 
 /** A hit off the turn and on it: the block and the line keep one height before, during and after, at 320 and 390 px. */
-async function checkOneHeight(browser: Browser, turn: 'off' | 'own', temporary: number): Promise<void> {
-  const t = await vexTable(browser, `Uma altura ${turn} ${temporary}`);
+async function checkOneHeight(browser: Browser, turn: 'off' | 'own', temporary: number, who = 'Vex'): Promise<void> {
+  const t = await (who === 'Vex' ? vexTable : wizardTable)(browser, `Uma altura ${turn} ${temporary} ${who}`);
   const p = t.p;
   try {
     if (temporary) {
@@ -54,7 +54,7 @@ async function checkOneHeight(browser: Browser, turn: 'off' | 'own', temporary: 
     await p.clock.install();
     await openSessionPage(p, t.campaignId);
     if (turn === 'own') {
-      await passTurnsToAndWait(t.m, t.campaignId, 'Vex', p);
+      await passTurnsToAndWait(t.m, t.campaignId, who, p);
     }
     const part = turn === 'own' ? lineOf(p) : blockOf(p);
     const heights = async () => {
@@ -66,16 +66,21 @@ async function checkOneHeight(browser: Browser, turn: 'off' | 'own', temporary: 
       return got;
     };
     const before = await heights();
-    // The line is one row; the block is 78 px.
+    // The block is 78 px; the rogue's line is one row, a caster's may wrap.
     for (const h of before) {
-      expect(turn === 'own' ? h <= 20 : h === 78, `${h}px`).toBeTruthy();
+      expect(turn === 'off' ? h === 78 : who !== 'Vex' || h <= 20, `${h}px`).toBeTruthy();
     }
-    await goblinHits(t);
+    await goblinHits(t, 5, who);
     await expect(part).toContainText(temporary ? 'nos PV temporários' : 'acertou você');
     expect(await heights()).toEqual(before);
     if (turn === 'own') {
       // The number is never cut: only the end of a long name gives way.
       await expect(part.locator('.short')).toContainText('5 de dano do Goblin 1');
+      for (const width of [320, 390]) {
+        await p.setViewportSize({ width, height: 844 });
+        const cut = await part.locator('.short').evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(cut, `${width}px`).toBeLessThanOrEqual(0);
+      }
     } else {
       const box = (await part.boundingBox())!;
       const sentence = (await part.locator('.num--hit').boundingBox())!;
@@ -96,6 +101,10 @@ for (const turn of ['off', 'own'] as const) {
       await checkOneHeight(browser, turn, temporary);
     });
   }
+  test(`um golpe ${turn === 'off' ? 'fora da vez' : 'na própria vez'} não muda a altura do cartão de quem conjura, com PV temporários`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    await checkOneHeight(browser, turn, 8, 'Pensantus');
+  });
 }
 
 test('um golpe lido em "Conversa" aparece na faixa', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
