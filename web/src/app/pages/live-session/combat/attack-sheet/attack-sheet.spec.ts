@@ -60,6 +60,7 @@ function setup(opts: {
   api?: unknown;
   master?: boolean;
   people?: ReturnType<typeof combatant>[];
+  attack?: Attack;
 }) {
   const state = new CombatState();
   state.apply(
@@ -88,7 +89,7 @@ function setup(opts: {
     encounterId: 'enc',
     attackerId: 't',
     round: 1,
-    attack: longsword,
+    attack: opts.attack ?? longsword,
     targets: (opts.targets ?? []) as never,
     diceMode: opts.diceMode,
     preference: DicePreference.APP,
@@ -107,6 +108,8 @@ function setup(opts: {
   fixture.detectChanges();
   return { fixture, el: fixture.nativeElement as HTMLElement };
 }
+
+import { AttackKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
 describe('AttackSheet: the critical total while a physical roll is typed (RN-24)', () => {
   const critical = { criticalRule: CriticalDamageRule.MAX_PLUS_ROLL, criticalMax: 8 };
@@ -505,5 +508,21 @@ describe('AttackSheet: a squeezed target (#973)', () => {
     });
     const rows = Array.from(state.el.querySelectorAll('label.target'));
     expect(rows.map((r) => !!r.querySelector('.squeezed'))).toEqual([false, true]);
+  });
+});
+
+describe('AttackSheet: what is called a cantrip (#1814)', () => {
+  it.each([
+    ['spell:fire-bolt', true],
+    ['monster:lamia#intoxicating-touch', false],
+  ])('of %s says no slot was spent only for a cantrip', (key, cantrip) => {
+    const { fixture, el } = setup({
+      diceMode: DiceMode.PLAYERS_CHOOSE,
+      attack: { ...longsword, key, kind: AttackKind.SPELL },
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (fixture.componentInstance as any).s.stage.set('done');
+    fixture.detectChanges();
+    expect(plain(el.textContent).includes('Truque: nenhum espaço')).toBe(cantrip);
   });
 });

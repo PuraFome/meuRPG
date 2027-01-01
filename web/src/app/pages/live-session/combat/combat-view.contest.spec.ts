@@ -465,6 +465,9 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     for (const chip of ['Ação', 'Ação bônus', 'Reação', 'Movimento']) {
       expect(textOf(npc)).toContain(`${chip} Indisponível`);
     }
+    expect(textOf(npc.querySelector('#roll-why')!)).toBe(
+      'Surpreso: não se move, não age e não reage até o fim do turno.',
+    );
   });
 
   it('leaves no movement on a surprised player’s screen, and names no one else surprised (#1901)', async () => {

@@ -72,6 +72,15 @@ describe('npc card view', () => {
     );
   });
 
+  it('holds the roll of a surprised creature, after the damage owed (#2089)', () => {
+    expect(rollWhyOf(options(), [], undefined, true)).toBe(
+      'Surpreso: não se move, não age e não reage até o fim do turno.',
+    );
+    expect(rollWhyOf(options(), [{ healing: false }], undefined, true)).toContain(
+      'Role ou aplique o dano',
+    );
+  });
+
   it('builds the stats of a map and of a theatre', () => {
     const c = combatant({
       speedDft: 300,
