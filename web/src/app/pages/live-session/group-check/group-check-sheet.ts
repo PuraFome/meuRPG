@@ -216,8 +216,7 @@ export class GroupCheckSheet {
 
   constructor() {
     // Nothing is left here once the check is over, or when the player answered it on another page. A request in the air and
-    // a question about the held d20 keep the sheet until they are settled; the card says the rest. A check that ended
-    // without showing the DC leaves the card with nothing to say, so the page that rolled keeps the sheet.
+    // a question about the held d20 keep the sheet until they are settled; the card says the rest.
     effect(() => {
       const check = this.check();
       const answered = !!this.own()?.answered;
@@ -251,11 +250,7 @@ export class GroupCheckSheet {
 
   /** Whether nothing of `check` is left for this sheet to show. */
   private over(check: ReturnType<GroupCheckSheet['check']>): boolean {
-    if (!check || check.id !== this.openedFor) {
-      return true;
-    }
-    const told = check.verdictKnown || !!this.own()?.passedKnown;
-    return !check.open && (!this.own()?.answered || told);
+    return !check || check.id !== this.openedFor || !check.open;
   }
 
   protected async rollWith(die: CheckDie): Promise<void> {
