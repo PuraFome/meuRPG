@@ -129,8 +129,10 @@ func TestBuildLogShieldJoinsTheOtherHitsLines(t *testing.T) {
 			row.Seq = seq
 			return row
 		}
-		shield := eventRow(t, "r", eventReactionUsed, actionEvent{Round: 1, Secret: secret, Actor: "tor", Pending: "p3", Stopped: true,
-			AlsoStopped: []stoppedHit{{Pending: "p1", AC: 20}}, StillHit: []stoppedHit{{Pending: "p2", AC: 20}}})
+		shield := eventRow(t, "r", eventReactionUsed, actionEvent{
+			Round: 1, Secret: secret, Actor: "tor", Pending: "p3", Stopped: true,
+			AlsoStopped: []stoppedHit{{Pending: "p1", AC: 20}}, StillHit: []stoppedHit{{Pending: "p2", AC: 20}},
+		})
 		shield.Seq = 4
 		events := []playdb.ListEncounterEventsRow{hit("a1", 1, "p1"), hit("a2", 2, "p2"), hit("a3", 3, "p3"), shield}
 		for _, v := range []combatViewer{{master: true}, {userID: "u"}} {
