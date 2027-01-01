@@ -144,3 +144,13 @@ func TestAWaitingSpellDamageReadsItsAmountAfterTheSteps(t *testing.T) {
 	rolled := a.mustDamage(t, a.master, e, id, inAppDamage).GetPendingDamage().GetAmount()
 	a.wantWaitingThenDiscarded(t, e, id, a.ana, a.caio, rolled/2, rolled)
 }
+
+// A pit on Toren, a monk of level 4 who resists nothing: Slow Fall takes the 30 points of the fall down to 10, which is
+// what the card says. The firing's line and the undo's question say the 10; another player reads the fall as rolled.
+func TestAWaitingFallReadsItsAmountAfterSlowFall(t *testing.T) {
+	t.Parallel()
+	r, e := slowFallRig(t, 4, "6d6", false, fiveSixTimes()...)
+	r.torenFalls(t)
+	r.mustAnswer(t, r.caio, e, r.windowOf(t, r.caio, slowFallKind).GetId(), use)
+	r.wantWaitingThenDiscarded(t, e, r.torenFallID(t), r.caio, r.ana, 10, 30)
+}
