@@ -215,6 +215,8 @@ An end is no step, and closes the chain, when its event has no mark:
 
 "Desfazer" is the master's alone.
 A secret end, and its undo, are told to who reads a difference it makes, and to everybody when the turn or the round moved (RN-10).
+Who sees an NPC that an effect of the end was on reads one, whatever the effect gives: the mode of an attack on it counts the effect, as "Outra fonte".
+They get the hint that the combat changed, with no line and no name.
 
 ### A question let pass
 

@@ -693,7 +693,7 @@ func (s *Service) undoReaders(ctx context.Context, c *combatTx, kind string, ev 
 		if err != nil {
 			return endReaders{}, err
 		}
-		is.undo = kind != eventConcentrationSaveAsked // the undo of an asked save asks every area
+		is.undo, is.ends = kind != eventConcentrationSaveAsked, kind == eventLastingEnded // an asked save's undo asks every area
 		read, err := s.changedReaders(ctx, c, was, is, actor)
 		read.own = append(read.own, turnReaders(c.enc, was, is, actor)...)
 		// A turn that went back is everyone's to read; a master's end is marked also when no turn passed.
