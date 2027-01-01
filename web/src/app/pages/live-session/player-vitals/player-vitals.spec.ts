@@ -387,6 +387,16 @@ describe('PlayerVitals "Gastar dados de vida" (decisions batch 2 B 6)', () => {
     expect(button()).toBeNull();
   });
 
+  it('is not drawn while the character is in a running fight (#1921)', () => {
+    const { button, fixture } = render();
+    fixture.componentRef.setInput('fight', { concentration: null });
+    fixture.detectChanges();
+    expect(button()).toBeNull();
+    fixture.componentRef.setInput('fight', null);
+    fixture.detectChanges();
+    expect(button()).not.toBeNull();
+  });
+
   it('opens the sheet with the campaign, the dice setting and the live vitals', () => {
     const { button, fixture } = render();
     button().click();
