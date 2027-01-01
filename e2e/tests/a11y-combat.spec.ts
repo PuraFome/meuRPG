@@ -3919,7 +3919,7 @@ async function scanSavePushCard(page: Page, { m, campaignId, encounterId, torenI
   await page.unroute(call);
 
   await combatRPC(m, 'EndTurn', { campaignId, encounterId, expectedCombatantId: torenId });
-  await expect(page.getByTestId('rider-gone')).toContainText('A vez passou: Onda de Choque em Goblin 1 ficou sem resposta.');
+  await expect(page.getByTestId('rider-gone')).toContainText('A vez passou. Ficou sem resposta: Onda de Choque em Goblin 1.');
   await expect(card).toHaveCount(0);
   await expectScreenPasses(page, `O aviso do empurrão que ficou sem resposta, na página do jogador ${where}`);
 }

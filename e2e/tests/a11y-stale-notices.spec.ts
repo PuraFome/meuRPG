@@ -1,0 +1,123 @@
+import { type Browser, type Page, expect } from '@playwright/test';
+
+import { shootRPC } from './a11y-riders-support';
+import { expectScreenPasses, sizeOf } from './a11y-support';
+import { beginAttackCombatRPC, combatRPC, getEncounterRPC, startEncounterRPC, tableForCombat, toren, withPushTrait } from './combat-support';
+import { test } from './diagnostics';
+import { endOpenSessionRPC, openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
+import { authStatePath, boxOf } from './support';
+
+// A notice goes when the page has caught up or its turn is long past (#1918).
+
+/** Toren's two hits leave two push offers open, the master passes the turn, and both go unanswered into one notice. The
+ * notice stays on the next turn and is gone on the one after. */
+async function lapses(browser: Browser, colorScheme: 'light' | 'dark', width: number, lines: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Avisos do que passou ${Date.now()}`, true, false, {
+      before: withPushTrait(toren, 'Onda de Choque'),
+      sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' },
+      goblinHitPoints: 60,
+    });
+    campaignId = table.campaignId;
+    const enc = await beginAttackCombatRPC(m, table, { Toren: 20, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    const ids = { campaignId, encounterId: enc.id, attackerId: id('Toren') };
+
+    await openSessionPage(p, campaignId);
+    await shootRPC(p, ids, id('Goblin 1'));
+    await shootRPC(p, ids, id('Goblin 2'));
+    await expect(p.getByTestId('hit-rider')).toHaveCount(2);
+
+    const pass = async () => {
+      const now = await getEncounterRPC(m, campaignId);
+      const next = await combatRPC(m, 'EndTurn', { campaignId, encounterId: enc.id, expectedCombatantId: now.currentCombatantId });
+      await waitForEncounterRevision(p, next);
+    };
+    const notice = p.getByTestId('rider-gone');
+
+    await pass();
+    await expect(notice).toHaveCount(1);
+    await expect(notice).toContainText('A vez passou. Ficaram sem resposta: Onda de Choque em Goblin');
+    await expect(notice).toContainText('e mais 1.');
+    await expect(notice.getByRole('button', { name: 'Entendi' })).toHaveCount(1);
+    expect(await notice.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // Lines of 22 px: two from 390 px up, three at 320.
+    expect((await boxOf(notice.locator('p'))).height).toBeLessThanOrEqual(lines * 22 + 1);
+    await expectScreenPasses(p, `Jogador, dois efeitos que ficaram sem resposta num só aviso ${where}`);
+
+    await pass();
+    await expect(notice).toContainText('sem resposta');
+    await pass();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width, lines] of [['light', 390, 2], ['dark', 390, 2], ['dark', 320, 3], ['light', 1280, 2]] as const) {
+  test(`o que passou sem resposta fica num só aviso, e sai depois de um turno, no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await lapses(browser, scheme, width, lines);
+  });
+}
+
+const alreadyRolled = (page: Page) => page.getByRole('alert').filter({ hasText: 'Sua iniciativa já foi rolada.' });
+
+test('a recusa numa tela que outra já passou à frente sai quando o turno muda', { tag: ['@MR-013', '@RN-19'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste') });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste') });
+  const m = await master.newPage();
+  const first = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await first.goto('/');
+    const table = await tableForCombat(m, first, `Recusa que passou ${Date.now()}`);
+    campaignId = table.campaignId;
+    const enc = await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 1, hidden: false }]);
+    const second = await player.newPage();
+    await openSessionPage(first, campaignId);
+    await openSessionPage(second, campaignId);
+
+    // The first tab's roll is held on its way until the second tab's has been made.
+    const call = '**/*CombatService/SubmitInitiative';
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await first.route(call, async (route) => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await first.getByRole('button', { name: 'Rolar no app' }).click();
+      await second.getByRole('button', { name: 'Rolar no app' }).click();
+      await expect(second.getByText('Esperando o mestre começar o combate')).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(alreadyRolled(first)).toHaveCount(1);
+
+    await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
+    await expect(alreadyRolled(first)).toHaveCount(0);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+});
