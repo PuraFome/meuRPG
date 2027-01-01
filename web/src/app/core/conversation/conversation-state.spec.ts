@@ -404,3 +404,87 @@ describe('ConversationState', () => {
     });
   });
 });
+
+/** The mark of the last line read survives a reload (#1920): kept by the page, never sent. */
+describe('ConversationState: the mark of the lines read', () => {
+  let api: FakeConversationApi;
+  let kept: { session: string; line: string } | null;
+
+  const start = (hidden: boolean) => {
+    const state = new ConversationState(
+      api,
+      () => 'c1',
+      () => 'u-me',
+      {
+        read: () => kept,
+        keep: (_campaign, m) => (kept = { session: m.gameSessionId, line: m.id }),
+      },
+    );
+    state.setVisible(!hidden);
+    return state;
+  };
+  const said = (id: string, at: number, author = 'u-other') =>
+    line(id, { at, authorUserId: author, gameSessionId: 's1' });
+  const open = async (state: ConversationState, ...lines: ReturnType<typeof line>[]) => {
+    const opening = state.open();
+    api.answerList(lines);
+    await opening;
+  };
+
+  beforeEach(() => {
+    api = new FakeConversationApi();
+    kept = null;
+  });
+
+  it('marks the newest line on a first load with no mark, and counts nothing', async () => {
+    const state = start(true);
+    await open(state, said('a', 1), said('b', 2));
+    expect(state.unread()).toBe(0);
+    expect(kept).toEqual({ session: 's1', line: 'b' });
+  });
+
+  it('counts the lines of others after the mark', async () => {
+    kept = { session: 's1', line: 'a' };
+    const state = start(true);
+    await open(state, said('a', 1), said('b', 2), said('c', 3, 'u-me'), said('d', 4));
+    expect(state.unread()).toBe(2);
+    expect(kept?.line).toBe('a');
+    state.setVisible(true);
+    expect(state.unread()).toBe(0);
+    expect(kept?.line).toBe('d');
+  });
+
+  it('counts what it read when the mark is older than the page, and asks for no more', async () => {
+    kept = { session: 's1', line: 'old' };
+    const state = start(true);
+    await open(state, said('b', 2), said('c', 3));
+    expect(state.unread()).toBe(2);
+    expect(api.listed).toHaveLength(1);
+  });
+
+  it('does not count twice a line that the stream brought before the first page', async () => {
+    kept = { session: 's1', line: 'a' };
+    const state = start(true);
+    state.receive(said('b', 2));
+    await open(state, said('a', 1), said('b', 2));
+    expect(state.unread()).toBe(1);
+  });
+
+  it('does not take the mark of another session', async () => {
+    kept = { session: 's0', line: 'z' };
+    const state = start(true);
+    await open(state, said('a', 1), said('b', 2));
+    expect(state.unread()).toBe(0);
+    expect(kept).toEqual({ session: 's1', line: 'b' });
+  });
+
+  it('marks a line that arrives on screen, and none that arrives off it', async () => {
+    const state = start(false);
+    await open(state, said('a', 1));
+    state.receive(said('b', 2));
+    expect(kept?.line).toBe('b');
+    state.setVisible(false);
+    state.receive(said('c', 3));
+    expect(kept?.line).toBe('b');
+  });
+});
