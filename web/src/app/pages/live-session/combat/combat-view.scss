@@ -6,6 +6,15 @@
   margin-bottom: var(--mr-space-4);
 }
 
+.view-notice--wraps {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+
+  .mr-notice__said {
+    flex-basis: 20rem;
+  }
+}
+
 .stack {
   display: flex;
   flex-direction: column;

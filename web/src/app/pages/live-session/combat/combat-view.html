@@ -18,11 +18,14 @@
         <button matButton type="button" (click)="state().dismissReactionNotice()">Entendi</button>
       </div>
     }
-    @for (gone of featureRiders.gone(); track gone.id) {
-      <div class="mr-notice mr-notice--neutral view-notice" data-testid="rider-gone">
-        <mat-icon aria-hidden="true">info</mat-icon>
-        <p>{{ gone.text }}</p>
-        <button matButton type="button" (click)="dismissGone(gone.id)">Entendi</button>
+    @if (featureRiders.gone.text(); as text) {
+      <!-- One notice for all of them; on a phone the button goes under the words. -->
+      <div class="mr-notice mr-notice--neutral view-notice view-notice--wraps" data-testid="rider-gone">
+        <div class="mr-notice__said">
+          <mat-icon aria-hidden="true">info</mat-icon>
+          <p>{{ text }}</p>
+        </div>
+        <button matButton type="button" (click)="dismissGone()">Entendi</button>
       </div>
     }
     @if (vanish.notice(); as notice) {

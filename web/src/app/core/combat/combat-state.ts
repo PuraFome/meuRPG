@@ -232,6 +232,9 @@ export class CombatState {
    * creature put back there (a refused drop) is squeezed again. Any copy from the server forgets them. */
   private readonly letGo = new Map<string, Pick<Combatant, 'col' | 'row' | 'squeezedSquares'>>();
 
+  /** Counts the calls that answered: a refusal said before one of them is of the past (`CombatCalls.follow`). */
+  readonly answers = signal(0);
+
   /** A fresh copy that is not a read: an answer to a call, or the combat
    * being started. Of two copies of the same combat the larger revision
    * wins, so an answer that began before another change and arrives after a
@@ -241,6 +244,7 @@ export class CombatState {
    * (`applyRead`) sets the number on screen whatever it is, so after the fog
    * turns on the answers compare against the player's own count. */
   apply(next: Encounter | null): void {
+    this.answers.update((n) => n + 1);
     const current = this.encounter();
     const older = next && current && next.id === current.id && next.revision < current.revision;
     if (older || (next && this.left.has(next.id))) {

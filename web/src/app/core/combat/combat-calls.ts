@@ -1,11 +1,12 @@
 import { signal } from '@angular/core';
 import { Code, ConnectError } from '@connectrpc/connect';
 
-import type { Encounter } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type Encounter, EncounterBlockedReason } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
-import { combatErrorMessage } from './combat-errors';
+import { combatErrorMessage, encounterBlocked } from './combat-errors';
 import type { CombatState } from './combat-state';
 import { RULE_CANCELLED, type RuleCancelled } from './rule-warning';
+import { turnOf } from './turn-options-state';
 
 /** What `CombatCalls` reads from the screen it serves. */
 export interface CombatCallsContext {
@@ -25,6 +26,19 @@ export const STALE_CODES: ReadonlySet<Code> = new Set([
   Code.DeadlineExceeded,
 ]);
 
+/** The refusal on screen, and what makes it one of the past. */
+interface Said {
+  readonly text: string;
+  /** The turn the page shows once the refusal's own read of the combat is over; `null` until then. */
+  turn: string | null;
+  /** It is about a damage that waits, and that damage was on the page. */
+  readonly damage: boolean;
+  sawDamage: boolean;
+}
+
+/** The fight, whether it runs, and whose turn it is. */
+const turnKeyOf = (e: Encounter | null) => (e ? `${e.id}:${e.status}:${turnOf(e)}` : '');
+
 /**
  * The calls of the combat screen that answer with the combat: one at a time (`busy`), the answer applied at once, a refusal
  * said in Portuguese (`error`), and the combat read again when the refusal means the screen is stale. The screen and the
@@ -34,7 +48,37 @@ export class CombatCalls {
   readonly busy = signal(false);
   readonly error = signal('');
 
+  private said: Said | null = null;
+  /** The calls that had answered when the refusal was said. */
+  private answers = 0;
+  /** The last word of `follow` on whether a damage waits. */
+  private damageWaits = false;
+
   constructor(private readonly ctx: CombatCallsContext) {}
+
+  /**
+   * Takes the refusal off the page when it is of the past: another call answered, the turn passed (or the fight ended,
+   * or is another), or the damage it was about no longer waits, whoever applied it. To be called in an effect.
+   * The text that went (`''` with none), or `null` when nothing changed.
+   */
+  follow(damageWaits = false): string | null {
+    const answers = this.ctx.state().answers();
+    const turn = turnKeyOf(this.ctx.encounter());
+    const said = this.said;
+    let over = answers !== this.answers;
+    this.answers = answers;
+    this.damageWaits = damageWaits;
+    if (said && said.turn !== null) {
+      over ||= said.turn !== turn || (said.damage && said.sawDamage && !damageWaits);
+      said.sawDamage ||= damageWaits;
+    }
+    if (!over) {
+      return null;
+    }
+    this.said = null;
+    this.error.set('');
+    return said?.text ?? '';
+  }
 
   /** Runs a call that answers with the combat: applies it, or says why not. A refusal that means the screen is stale reads the
    * combat again. `false` when it was not made (no combat, another call in the air, or the master's "Cancelar") or failed.
@@ -57,12 +101,28 @@ export class CombatCalls {
       this.ctx.state().apply(answer);
       return true;
     } catch (err) {
-      this.error.set(words?.(err) || combatErrorMessage(err));
-      await this.refreshAfter(err);
+      await this.refuse(err, words);
       return false;
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Says a refusal at once and reads the combat again if stale; its turn is the one shown after that read. */
+  private async refuse(err: unknown, words?: (err: unknown) => string): Promise<void> {
+    const text = words?.(err) || combatErrorMessage(err);
+    const said: Said = {
+      text,
+      turn: null,
+      damage: encounterBlocked(err)?.reason === EncounterBlockedReason.PENDING_DAMAGE,
+      sawDamage: false,
+    };
+    this.said = said;
+    this.answers = this.ctx.state().answers();
+    this.error.set(text);
+    await this.refreshAfter(err);
+    said.turn = turnKeyOf(this.ctx.encounter());
+    said.sawDamage = this.damageWaits;
   }
 
   /** Runs a call whose refusal the caller says where it was asked: applies the answer, or reads the combat again when stale and

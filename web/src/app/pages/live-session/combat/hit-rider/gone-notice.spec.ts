@@ -42,7 +42,7 @@ describe('GoneNotice: what left without an answer, in one notice (#1918)', () =>
       'A em B não vale mais. C em D não vale mais.',
     );
     expect(say([LONG, false], [LONG, false], [LONG, false])).toBe(
-      `${LONG} não vale mais. ${LONG} não vale mais, e mais 1.`,
+      `${LONG} não vale mais, e mais 2.`,
     );
   });
 

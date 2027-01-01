@@ -24,6 +24,7 @@ import { focusOpenTab } from './area-turn-notice/area-turn-notice';
 import { CombatItems } from './combat-items';
 import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
 import { focusAfterRider, focusLost } from './hit-rider/rider-focus';
+import { followRefusals } from './follow-refusals';
 import { actionName } from './combat-take';
 import { creatureRefusal, creatureRefusalFor } from '../../../core/combat/commanded-words';
 import { textActionWarned, standUpWarned } from './commanded-warned';
@@ -48,8 +49,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     onTurnPanel: () => !this.isMaster() && this.myTurn() && !this.ownDown() && !this.creatureTab(),
   });
   /** "Entendi" on a rider's notice: its button leaves with it, and the focus goes on. */
-  protected dismissGone(id: string): void {
-    this.featureRiders.dismiss(id);
+  protected dismissGone(): void {
+    this.featureRiders.gone.clear();
     afterNextRender(
       () => {
         if (focusLost(document)) {
@@ -365,6 +366,18 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     effect(() => {
       this.turnOf();
       untracked(() => this.items.forgetNotice());
+    });
+    // A refusal of the past leaves the page, with the copies of it beside the initiative card and on the "Mover" page.
+    followRefusals({
+      calls: this.calls,
+      encounter: () => this.encounter(),
+      isMaster: () => this.isMaster(),
+      due: () => this.due(),
+      options: () => this.options(),
+      creatureOptions: () => this.creatureOptions.data(),
+      ownPendingRoll: () => this.ownPendingRoll(),
+      cardRefusal: this.initiative.refused,
+      moveError: this.moves.moveError,
     });
   }
 }
