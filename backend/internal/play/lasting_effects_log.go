@@ -148,7 +148,6 @@ func (e *logEntry) forViewer(v combatViewer, byID map[string]playdb.Combatant) (
 	}
 	cp, l := *e, *e.ev.Lasting
 	l.Targets, l.Seen = ids, nil
-	l.Unused = l.Unused && (l.MarkCaster == "" || slices.Contains(ids, l.MarkCaster)) // the web takes a sole caster from these targets
 	cp.ev.Lasting = &l
 	if cp.ev.Target != "" && !slices.Contains(ids, cp.ev.Target) {
 		cp.ev.Target = ids[0]

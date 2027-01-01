@@ -35,7 +35,7 @@ function effectTargets(fx: CombatLogEffect, ctx: LogContext, prep: '' | 'em' | '
   return listNames(names);
 }
 
-type EffectLine = (fx: CombatLogEffect, ctx: LogContext) => string;
+type EffectLine = (fx: CombatLogEffect, ctx: LogContext, actor: string) => string;
 
 /** "(d20 12, total 15 contra CD 14)": the numbers of a saving throw against an effect, for the master. The rolling
  * player reads "(CD 14)" when the table shows the DC and the server sent it. */
@@ -109,21 +109,23 @@ const ENDED_WHY: Readonly<Record<string, string>> = {
   cured: 'uma cura a encerrou',
 };
 
-function endedLine(fx: CombatLogEffect, ctx: LogContext): string {
+function endedLine(fx: CombatLogEffect, ctx: LogContext, actor: string): string {
   if (fx.reason === 'concentration_replaced') {
     // A zone's caster is its only target (the server writes the caster as the label).
     const caster = fx.targetLabels[0] ?? 'alguém';
     return `${fx.sourceNamePt} ${ofSubject(caster, ctx)} acabou: ${caster} começou outra magia de concentração`;
   }
   const why = ENDED_WHY[fx.reason];
-  if (fx.unused) {
-    // An on-hit effect that ended with its hit still waiting; its caster is its only target.
-    const caster = fx.targetLabels[0] ?? 'alguém';
-    const unused = `${upFirst(the(fx.sourceNamePt))} ${ofSubject(caster, ctx)} acabou sem golpe`;
-    return why ? `${unused}: ${why}` : unused;
-  }
   const base = `${fx.sourceNamePt} acabou ${effectTargets(fx, ctx, 'em')}`;
-  return why ? `${base}: ${why}` : base;
+  // An on-hit effect that ended with its hit still waiting. The entry's actor is its caster, named when the line's
+  // targets have them; otherwise the reader gets the creature alone (a mark's targets are the marked one and the caster).
+  let said = base;
+  if (fx.unused) {
+    said = fx.targetLabels.includes(actor)
+      ? `${upFirst(the(fx.sourceNamePt))} ${ofSubject(actor, ctx)} acabou sem golpe`
+      : `${base} sem golpe`;
+  }
+  return why ? `${said}: ${why}` : said;
 }
 
 /** The words of an effect's harm that is still to be rolled or was thrown away, or `null` when it was dealt. */
@@ -195,22 +197,23 @@ function effectLine(
   base: Pick<LogLine, 'id' | 'actor' | 'hidden' | 'undoable'>,
   fx: CombatLogEffect,
   ctx: LogContext,
+  actorLabel: string,
 ): LogLine {
   const notes = [luckyText(fx), effectTreatedNote(fx)].filter(Boolean);
   return {
     ...base,
     icon: 'auto_awesome',
     actor: '',
-    text: effectLogText(fx, ctx),
+    text: effectLogText(fx, ctx, actorLabel),
     ...(notes.length > 0 ? { notes } : {}),
   };
 }
 
 /** The line of a lasting effect: "Heroísmo deu 5 PV temporários a Brisa", "Brisa passou no teste de Destreza contra Teia". */
-function effectLogText(fx: CombatLogEffect, ctx: LogContext): string {
+function effectLogText(fx: CombatLogEffect, ctx: LogContext, actor: string): string {
   const named = fx.sourceNamePt ? fx : { ...fx, sourceNamePt: 'Um efeito' };
   const line = EFFECT_LINES[fx.change];
-  return line ? line(named, ctx) : `${named.sourceNamePt}: ${effectTargets(fx, ctx)}`;
+  return line ? line(named, ctx, actor) : `${named.sourceNamePt}: ${effectTargets(fx, ctx)}`;
 }
 
 /** The line of an `EFFECT` entry that has one: an edit of who is in an area, or a lasting effect. */
@@ -224,7 +227,7 @@ export function effectEntryLine(
   }
   return e.effect.change === CombatLogEffectChange.ZONE_MEMBERS_SET
     ? zoneMembersLine(base, e, ctx)
-    : effectLine(base, e.effect, ctx);
+    : effectLine(base, e.effect, ctx, e.actorLabel);
 }
 
 /** "Raio Lunar: Goblin 3 entrou; Goblin 1 saiu.": the master's line of an edit of who is in an area. */
