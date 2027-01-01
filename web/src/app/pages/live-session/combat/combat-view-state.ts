@@ -15,8 +15,7 @@ import {
   DestroyRef,
   untracked,
 } from '@angular/core';
-import { FightSheets, fightOn } from '../../../shared/sheet/fight-sheets';
-import { turnSeen } from '../../../core/combat/turn-left';
+import { FightSheets, fightOn, playerTurn } from '../../../shared/sheet/fight-sheets';
 import { MasterHides } from './contest-master/master-hides';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { CombatClient } from '../../../core/combat/combat-client';
@@ -182,7 +181,7 @@ export abstract class CombatViewStateDirective {
     effect(() => {
       const e = this.encounter();
       const fight = fightOn(e);
-      const turn = !this.isMaster() && e?.status === EncounterStatus.ACTIVE ? turnSeen(e) : null;
+      const turn = !this.isMaster() && e?.status === EncounterStatus.ACTIVE ? playerTurn(e) : null;
       untracked(() => this.fightSheets.show(fight, turn, () => this.turnPassed()));
     });
     inject(DestroyRef).onDestroy(() => this.fightSheets.show(''));

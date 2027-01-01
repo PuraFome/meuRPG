@@ -35,14 +35,15 @@ export function attackGivesWay(sheet: AttackAsking): void {
 
 /** Where the attack stands when the turn passes (`Standing`). An offer and a caught missile are not of a turn. */
 function standing({ data, s, question, vanish }: AttackAsking): Standing {
+  // What the master undid, or a turn that went back, stays until the person closes it.
+  if (s.notice()) {
+    return 'apart';
+  }
   if (s.asking()) {
     return question.offer() || !vanish.notice() ? 'waits' : 'result';
   }
   if (s.busy() || s.stage() === 'damage') {
-    return s.notice() ? 'result' : 'waits';
-  }
-  if (s.notice()) {
-    return 'result';
+    return 'waits';
   }
   if (s.stage() === 'done') {
     return awaitsReaction(s.pending()) || s.roll()?.heldForReaction ? 'waits' : 'result';

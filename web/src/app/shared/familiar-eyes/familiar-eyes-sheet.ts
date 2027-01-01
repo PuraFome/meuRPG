@@ -65,8 +65,7 @@ export class FamiliarEyesSheet {
   private readonly key = newKey();
 
   constructor() {
-    // Nothing of the turn is in it.
-    sheetStands(() => 'apart');
+    sheetStands(() => 'detail');
     // A request in the air cannot be dismissed (Esc, the backdrop, ✕, Cancelar): its answer is always shown.
     effect(() => this.sheet.lock(this.busy()));
   }

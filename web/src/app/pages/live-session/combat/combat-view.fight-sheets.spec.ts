@@ -110,8 +110,9 @@ describe('the sheets of a fight (#2012)', () => {
 
 /** The turn goes to the Goblin, and comes back in the next round. */
 const PASSED = () => fight({ ...ZONE, revision: 5, currentCombatantId: 'g' });
-const MINE_AGAIN = () => fight({ revision: 7, round: 2 });
-const PASSED_AGAIN = () => fight({ revision: 9, round: 2, currentCombatantId: 'g' });
+// The fight starts in round 2, so the character's next turn is in round 3.
+const MINE_AGAIN = () => fight({ revision: 7, round: 3 });
+const PASSED_AGAIN = () => fight({ revision: 9, round: 3, currentCombatantId: 'g' });
 
 const feature = { action: { key: 'feature:x', namePt: 'Toque' }, choices: [], targetMax: 0 };
 /** The members of the screen the openers call; the screen keeps them to itself. */
@@ -307,6 +308,7 @@ describe('whose turn closes a sheet (#1879)', () => {
     const withOwl = (over: object) => fight({ combatants: [toren, owl, goblin], ...over });
     const m = await openOne((v) => v.sheets.actions.wildShape(), {
       enc: withOwl({ currentCombatantId: 'o' }),
+      creatures: { ...SUMMONS, statBlock: async () => ({ armorClass: 11 }) },
     });
 
     await show(m, withOwl({ revision: 5, currentCombatantId: 'g' }));
@@ -342,7 +344,7 @@ describe('a turn that goes back (#1879)', () => {
     expect(noticeOf(m)).toBe('');
 
     await show(m, order({ revision: 6 }));
-    await show(m, order({ revision: 7, round: 2, currentCombatantId: 'g' }));
+    await show(m, order({ revision: 7, round: 3, currentCombatantId: 'g' }));
     expect(m.opened[0].closed).toBe(true);
   });
 

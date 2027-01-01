@@ -27,7 +27,7 @@ function castStanding(cast: CastStood): Standing {
     return 'waits';
   }
   if (cast.notice()) {
-    return 'result';
+    return 'apart';
   }
   if (questions.held.offer() || damage.owed()) {
     return 'waits';

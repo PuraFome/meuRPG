@@ -4,12 +4,24 @@ import { MatDialog } from '@angular/material/dialog';
 import type { Observable } from 'rxjs';
 
 import { type Encounter, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
-import { sameTurn, type turnSeen } from '../../core/combat/turn-left';
+import { playsTurn } from '../../core/combat/joint-turn';
+import { sameTurn, turnSeen, wentBack } from '../../core/combat/turn-left';
 import { RollAnimator } from '../roll-overlay/roll-animator';
 import type { Standing } from './turn-standing';
 
 /** The turn on screen, as a player's page reads it. */
-export type SeenTurn = ReturnType<typeof turnSeen>;
+export type SeenTurn = ReturnType<typeof playerTurn>;
+
+export function playerTurn(e: Encounter) {
+  const turn = turnSeen(e);
+  return {
+    ...turn,
+    /** Somebody the player plays may still act in it. */
+    mine: playsTurn(e),
+    /** Whether it comes before `held` in the order: an undo. */
+    back: (held: typeof turn) => wentBack(held, e),
+  };
+}
 
 /** A sheet or dialog on screen, and the turn it belongs to. */
 interface Held {
@@ -37,6 +49,7 @@ export function fightOn(e: Encounter | null): string {
  * On a player's page what they opened also closes when the turn it was opened for passes (opened off turn: when the player's
  * own turn has come and passed), as `Standing` says: one with something unsent tells `passed`, one with a request, a held d20
  * or a damage to roll stays until that is settled, and one with a result closes with no word, by the turn that showed it.
+ * A turn that goes back (an undo) did not pass. A description over a sheet goes with it.
  */
 @Injectable({ providedIn: 'root' })
 export class FightSheets {
@@ -100,25 +113,39 @@ export class FightSheets {
     if (!turn || !untracked(this.open).includes(held)) {
       return;
     }
-    if (standing === 'apart') {
+    if (standing === 'apart' || standing === 'detail') {
       held.turn = null;
       held.over = false;
       return;
     }
     if (!held.turn) {
       held.turn = turn.mine || standing === 'result' ? turn : null;
-    } else if (!held.over) {
+    } else if (sameTurn(held.turn, turn)) {
+      held.over = held.turn.mine && !turn.mine;
       // The latest read of the same turn is kept: a joint turn's members may arrive late.
-      held.over = !sameTurn(held.turn, turn);
       held.turn = held.over ? held.turn : turn;
+    } else {
+      held.over = !turn.back(held.turn);
     }
     if (held.over && standing !== 'waits') {
-      this.drop(held);
-      (this.told.get(held.ref)?.close ?? held.close)();
+      // The descriptions over it go first, so the focus ends where its own closing sends it.
+      const all = untracked(this.open);
+      for (const above of all.slice(all.indexOf(held) + 1)) {
+        if (this.told.get(above.ref)?.standing() !== 'detail') {
+          break;
+        }
+        this.shut(above);
+      }
+      this.shut(held);
       if (standing === 'unsent') {
         this.passed();
       }
     }
+  }
+
+  private shut(held: Held): void {
+    this.drop(held);
+    (this.told.get(held.ref)?.close ?? held.close)();
   }
 
   /** For what is asked now and opens after a read: whether the fight it was asked in is still the one on screen. */
@@ -168,6 +195,17 @@ export class FightSheets {
       over: false,
     };
     this.open.update((all) => [...all, held]);
+    // Closing by itself, it is no longer judged, however long it takes to leave the screen.
+    const leaving = ref as Partial<Record<'close' | 'dismiss', (result?: unknown) => void>>;
+    for (const name of ['close', 'dismiss'] as const) {
+      const real = leaving[name]?.bind(ref);
+      if (real) {
+        leaving[name] = (result) => {
+          this.drop(held);
+          real(result);
+        };
+      }
+    }
     closed?.subscribe({ complete: () => this.drop(held) });
   }
 

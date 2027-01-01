@@ -61,8 +61,7 @@ export class SpellDetails {
   });
 
   constructor() {
-    // Nothing of the turn is in it.
-    sheetStands(() => 'apart');
+    sheetStands(() => 'detail');
     void this.load();
   }
 

@@ -38,22 +38,28 @@ function placeOf(e: Encounter, ids: readonly string[]): number {
 }
 
 /**
- * What says the turn of the reader went back: it is now somebody's earlier in the order. A turn that was ended always goes
- * forward. A turn of the master's that the reader does not see has no place in the order, so only a round that went down
- * says it for certain: in the same round nothing is said.
+ * Whether the turn on screen comes before `before` in the order: an undo, never a turn that was ended. A turn of the
+ * master's that the reader does not see has no place in the order, so only a round that went down says it for certain.
  */
-function backLine(before: Turn, e: Encounter): TurnLeftLine | null {
-  if (e.round > before.round) {
-    return null;
+export function wentBack(before: Turn, e: Encounter): boolean {
+  if (e.round !== before.round) {
+    return e.round < before.round;
   }
-  const earlier = e.round < before.round;
   if (e.masterTurn) {
-    return earlier ? { lead: 'A vez voltou para o mestre.', rest: NEXT } : null;
+    return false;
   }
   const place = placeOf(e, turnSeen(e).ids);
   const own = placeOf(e, before.ids);
-  if (!earlier && (place < 0 || own < 0 || place >= own)) {
+  return place >= 0 && own >= 0 && place < own;
+}
+
+/** What says the turn of the reader went back: it is now somebody's earlier in the order. */
+function backLine(before: Turn, e: Encounter): TurnLeftLine | null {
+  if (!wentBack(before, e)) {
     return null;
+  }
+  if (e.masterTurn) {
+    return { lead: 'A vez voltou para o mestre.', rest: NEXT };
   }
   // Who has the turn; the members as they stand when all of them are down, none when the reader sees nobody.
   const standing = turnsFrom(e)[0] ?? [];
