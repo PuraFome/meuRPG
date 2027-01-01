@@ -16472,7 +16472,8 @@ type TargetInReach struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CombatantId string                 `protobuf:"bytes,1,opt,name=combatant_id,json=combatantId,proto3" json:"combatant_id,omitempty"`
 	Label       string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	// How hurt it is, as a word: never hit points.
+	// How hurt it is, as a word: never hit points. A player's character has one only at 0 hit points: the word
+	// Combatant.state holds for the caller ("Caído", "Estável", and "Morrendo" for the master only).
 	State CombatantState `protobuf:"varint,3,opt,name=state,proto3,enum=meurpg.play.v1.CombatantState" json:"state,omitempty"`
 	// The distance in feet: the squares between the centres, rounded down, times
 	// 5 ft (RN-21), so a diagonal neighbour is 5 ft away. Unset when either of them

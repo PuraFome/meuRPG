@@ -7348,7 +7348,8 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
   label: string;
 
   /**
-   * How hurt it is, as a word: never hit points.
+   * How hurt it is, as a word: never hit points. A player's character has one only at 0 hit points: the word
+   * Combatant.state holds for the caller ("Caído", "Estável", and "Morrendo" for the master only).
    *
    * @generated from field: meurpg.play.v1.CombatantState state = 3;
    */

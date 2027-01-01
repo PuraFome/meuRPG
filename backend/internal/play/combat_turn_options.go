@@ -132,7 +132,50 @@ func (s *Service) fillTurnLists(ctx context.Context, m authz.Membership, res *pl
 	if err != nil {
 		return s.dbError(ctx, "work out the contests of the turn", err)
 	}
+	if err := s.fillTargetStates(ctx, m, res, d, v); err != nil {
+		return err
+	}
 	return s.markUnseenTargets(ctx, m, res, d, v, sight, who)
+}
+
+// pickedTargets are the targets of the attacks, the spells and the resources of the turn options.
+func pickedTargets(res *playv1.GetTurnOptionsResponse) []*playv1.TargetInReach {
+	var out []*playv1.TargetInReach
+	for _, a := range res.GetAttackTargets() {
+		out = append(out, a.GetTargets()...)
+	}
+	for _, sp := range res.GetSpellTargets() {
+		out = append(out, sp.GetTargets()...)
+	}
+	for _, r := range res.GetResourceTargets() {
+		for _, t := range r.GetTargets() {
+			out = append(out, t.GetTarget())
+		}
+	}
+	return out
+}
+
+// fillTargetStates gives every listed target the state word the caller reads in the order (stateWordFor).
+func (s *Service) fillTargetStates(ctx context.Context, m authz.Membership, res *playv1.GetTurnOptionsResponse, d *encounterData, v combatViewer) error {
+	byCharacter, err := s.vitalsByCharacter(ctx, m, d)
+	if err != nil {
+		return err
+	}
+	list := pickedTargets(res)
+	for _, a := range res.GetCreatureActionTargets() {
+		list = append(list, a.GetTargets()...)
+	}
+	for _, f := range res.GetFeatureTargets() {
+		for _, t := range f.GetTargets() {
+			list = append(list, t.GetTarget())
+		}
+	}
+	for _, t := range list {
+		if c, ok := combatantByID(d.cs, t.GetCombatantId()); ok {
+			t.State = stateWordFor(t.State, c, v, byCharacter[c.CharacterID])
+		}
+	}
+	return nil
 }
 
 // listCreatureActionTargets lists, for the master, who each action of an NPC's stat block that has a distance can pick.
@@ -179,23 +222,9 @@ func (s *Service) markUnseenTargets(ctx context.Context, m authz.Membership, res
 	if !v.master || eyes.master {
 		return nil
 	}
-	var lists [][]*playv1.TargetInReach
-	for _, a := range res.GetAttackTargets() {
-		lists = append(lists, a.GetTargets())
-	}
-	for _, sp := range res.GetSpellTargets() {
-		lists = append(lists, sp.GetTargets())
-	}
-	for _, r := range res.GetResourceTargets() {
-		for _, t := range r.GetTargets() {
-			lists = append(lists, []*playv1.TargetInReach{t.GetTarget()})
-		}
-	}
-	for _, list := range lists {
-		for _, t := range list {
-			if c, ok := combatantByID(d.cs, t.GetCombatantId()); ok && !eyes.sees(c) {
-				t.NotSeen, t.Untargetable = true, true
-			}
+	for _, t := range pickedTargets(res) {
+		if c, ok := combatantByID(d.cs, t.GetCombatantId()); ok && !eyes.sees(c) {
+			t.NotSeen, t.Untargetable = true, true
 		}
 	}
 	return nil

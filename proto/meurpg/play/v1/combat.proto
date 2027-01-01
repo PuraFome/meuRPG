@@ -5548,7 +5548,8 @@ message CreatureActionTargets {
 message TargetInReach {
   string combatant_id = 1;
   string label = 2;
-  // How hurt it is, as a word: never hit points.
+  // How hurt it is, as a word: never hit points. A player's character has one only at 0 hit points: the word
+  // Combatant.state holds for the caller ("Caído", "Estável", and "Morrendo" for the master only).
   CombatantState state = 3;
   // The distance in feet: the squares between the centres, rounded down, times
   // 5 ft (RN-21), so a diagonal neighbour is 5 ft away. Unset when either of them
