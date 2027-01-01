@@ -16,7 +16,10 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { type ReactionWindow } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AnswerHeldRollResponse } from '../../../../../gen/meurpg/play/v1/resources_pb';
-import type { EffectSaveResult } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
+import {
+  EffectPhase,
+  type EffectSaveResult,
+} from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { luckyText } from '../../../../core/combat/lucky';
@@ -247,9 +250,20 @@ export class EffectSaveSheet {
   /** One key per answer (how it is rolled): the same tap again is a retry, another way is a new request. */
   private readonly keys = new ActionKey();
 
+  private readonly turnNow = computed(() => {
+    const e = this.data.state.encounter();
+    return `${e?.round}:${e?.currentCombatantId}`;
+  });
+  /** The turn whose end asks this save: the answer lets it pass, so the result stays for the turn that follows. */
+  private readonly turnEnding =
+    this.prompt().phase === EffectPhase.END ? untracked(this.turnNow) : null;
+
   constructor() {
     sheetStands(
-      () => (this.stage() === 'result' && !this.busy() ? 'result' : 'apart'),
+      () =>
+        this.stage() === 'result' && !this.busy() && this.turnNow() !== this.turnEnding
+          ? 'result'
+          : 'apart',
       () => this.close(),
     );
     givesWayWhenSettled(this.sheet, this.data.state, () => this.stage() !== 'ask' && !this.busy());
