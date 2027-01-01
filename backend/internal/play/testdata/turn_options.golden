@@ -1219,6 +1219,7 @@ options as options of Brisa to her player
 + .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].effect = "ROLL_MODE_ADVANTAGE"
 + .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].kind = "ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET"
 + .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].textPt = "Alvo Inconsciente: vantagem"
++ .attackTargets[attack:unarmed-strike].targets[Toren].state = "COMBATANT_STATE_DOWN"
 + .attackTargets[equipment:mace].targets[Toren].criticalOnHit = true
 + .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].effect = "ROLL_MODE_ADVANTAGE"
 + .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].kind = "ADVANTAGE_SOURCE_KIND_PRONE_TARGET"
@@ -1226,6 +1227,9 @@ options as options of Brisa to her player
 + .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].effect = "ROLL_MODE_ADVANTAGE"
 + .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].kind = "ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET"
 + .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].textPt = "Alvo Inconsciente: vantagem"
++ .attackTargets[equipment:mace].targets[Toren].state = "COMBATANT_STATE_DOWN"
++ .spellTargets[0].targets[Toren].state = "COMBATANT_STATE_DOWN"
++ .spellTargets[1].targets[Toren].state = "COMBATANT_STATE_DOWN"
 + .spellTargets[2].targets[Toren].criticalOnHit = true
 + .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].effect = "ROLL_MODE_ADVANTAGE"
 + .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].kind = "ADVANTAGE_SOURCE_KIND_PRONE_TARGET"
@@ -1233,6 +1237,8 @@ options as options of Brisa to her player
 + .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].effect = "ROLL_MODE_ADVANTAGE"
 + .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].kind = "ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET"
 + .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].textPt = "Alvo Inconsciente: vantagem"
++ .spellTargets[2].targets[Toren].state = "COMBATANT_STATE_DOWN"
++ .spellTargets[3].targets[Toren].state = "COMBATANT_STATE_DOWN"
 ~ .attackTargets[attack:unarmed-strike].targets[Toren].rollMode = "ROLL_MODE_ADVANTAGE"
 ~ .attackTargets[equipment:mace].targets[Toren].rollMode = "ROLL_MODE_ADVANTAGE"
 ~ .spellTargets[2].targets[Toren].rollMode = "ROLL_MODE_ADVANTAGE"

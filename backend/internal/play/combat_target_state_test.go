@@ -149,6 +149,9 @@ func TestIssue1939_TheResourceListsSayTheWordOfTheOrder(t *testing.T) {
 func TestIssue1939_TheFeatureListsSayTheWordOfTheOrder(t *testing.T) {
 	t.Parallel()
 	for name, c := range downCases {
+		if c.failures > 0 {
+			continue // a feature's list has nobody with three failures, as before (outOfTheFight)
+		}
 		for table, hidden := range map[string]bool{"saves shown": false, "saves hidden": true} {
 			t.Run(name+", "+table, func(t *testing.T) {
 				t.Parallel()
