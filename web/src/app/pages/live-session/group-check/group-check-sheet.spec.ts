@@ -179,7 +179,7 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
     expect(text()).toContain('O grupo falhou.');
   });
 
-  it('says only that the master closed it when the DC stays with the master', () => {
+  it('says no verdict, and nothing of its own, when the DC stays with the master', () => {
     const closed = groupCheck({
       open: false,
       members: [
@@ -187,7 +187,7 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
       ],
     });
     const { text, el } = setup(closed);
-    expect(text()).toContain('O mestre encerrou o teste.');
+    expect(text()).not.toContain('O mestre encerrou o teste.');
     expect(text()).not.toMatch(/passou|falhou/i);
     expect(el.querySelector('[data-testid="group-wait"]')).toBeNull();
   });
@@ -409,8 +409,7 @@ describe('GroupCheckSheet: what ends it (#1879)', () => {
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
         .find((b) => textOf(b).includes('Rolar no app'))!
         .click();
-    const el = fixture.nativeElement as HTMLElement;
-    return { state, settle, roll, el };
+    return { state, settle, roll };
   }
 
   const answered = () => groupCheck({ youRoll: false, members: [member({ answered: true })] });
@@ -443,8 +442,8 @@ describe('GroupCheckSheet: what ends it (#1879)', () => {
     expect(close).toHaveBeenCalled();
   });
 
-  it('stays and says the check is over when the master ends it without showing the DC', async () => {
-    const { state, settle, roll, el } = setup();
+  it('closes when the master ends the check without showing the DC, on the page that rolled', async () => {
+    const { state, settle, roll } = setup();
     api.group = answered();
     roll();
     await settle();
@@ -452,8 +451,7 @@ describe('GroupCheckSheet: what ends it (#1879)', () => {
     state.apply(groupCheck({ ...answered(), open: false }));
     await settle();
 
-    expect(close).not.toHaveBeenCalled();
-    expect(textOf(el)).toContain('O mestre encerrou o teste.');
+    expect(close).toHaveBeenCalledWith(true);
   });
 
   it('stays while its request is in the air', async () => {

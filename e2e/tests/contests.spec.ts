@@ -327,10 +327,11 @@ test('o teste pedido, respondido numa das duas páginas do jogador, fecha a folh
     await expect(other).toHaveCount(0);
     await expect(sheet.getByText(/Esperando o mestre/)).toBeVisible();
     await open.getByRole('button', { name: 'Encerrar o teste' }).click();
-    // With no DC shown the card has nothing to say: the page that rolled keeps its sheet, which says the check is over.
-    await expect(sheet.getByText('O mestre encerrou o teste.')).toBeVisible();
-    await closeSheet(sheet);
+    // The end closes the sheet of the page that rolled too, and with no DC shown no page gets a card after it.
+    await expect(sheet).toHaveCount(0);
     await expect(open).toBeHidden();
+    await expect(first.getByText('O mestre encerrou o teste.')).toHaveCount(0);
+    await expect(second.getByText('O mestre encerrou o teste.')).toHaveCount(0);
 
     // Nobody answers: the master's end closes both sheets, and each card says why.
     await askStealth();
