@@ -50,6 +50,7 @@ async function open(over: Partial<AttackSheetData> = {}, turn = 't', owed = pend
   }));
   const state = new CombatState();
   let revision = 0;
+  const listed = { now: [owed] };
   const fight = (self: object = {}, current = turn) =>
     state.apply(
       encounter({
@@ -80,7 +81,7 @@ async function open(over: Partial<AttackSheetData> = {}, turn = 't', owed = pend
       {
         provide: CombatClient,
         useValue: fakeCombatClient({
-          turnOptions: async () => ({ pendingDamages: [owed] }),
+          turnOptions: async () => ({ pendingDamages: listed.now }),
           rollDamage,
         }),
       },
@@ -100,7 +101,7 @@ async function open(over: Partial<AttackSheetData> = {}, turn = 't', owed = pend
       .click();
     await draw();
   };
-  return { el, draw, fight, tell, rollDamage, rollInApp };
+  return { el, draw, fight, listed, tell, rollDamage, rollInApp };
 }
 
 describe('AttackSheet: the master undoes', () => {
@@ -221,5 +222,24 @@ describe('AttackSheet: the master undoes', () => {
     s.tell();
     await s.draw();
     expect(textOf(s.el.querySelector('.sheet__done')!)).toBe('Fechar');
+  });
+
+  it.each([
+    ['rolled it', [{ ...pending, status: PendingDamageStatus.ROLLED }]],
+    ['applied or discarded it', []],
+  ])('waits past the turn for a damage only while it does: the master %s', async (_, after) => {
+    const standing = watchStanding();
+    const s = await open({
+      resume: { pending, targetLabel: 'Goblin 1' } as AttackSheetData['resume'],
+    });
+    s.fight({}, 'g');
+    await s.draw();
+    expect(standing()).toBe('waits');
+
+    s.listed.now = after;
+    s.fight({}, 'g');
+    await s.draw();
+
+    expect(standing()).toBe('result');
   });
 });

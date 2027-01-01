@@ -409,7 +409,8 @@ describe('GroupCheckSheet: what ends it (#1879)', () => {
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
         .find((b) => textOf(b).includes('Rolar no app'))!
         .click();
-    return { state, settle, roll };
+    const el = fixture.nativeElement as HTMLElement;
+    return { state, settle, roll, el };
   }
 
   const answered = () => groupCheck({ youRoll: false, members: [member({ answered: true })] });
@@ -429,17 +430,30 @@ describe('GroupCheckSheet: what ends it (#1879)', () => {
     expect(close).toHaveBeenCalled();
   });
 
-  it('keeps the result on the page that rolled until the check ends', async () => {
+  it('keeps the result on the page that rolled until the check ends with a verdict to say', async () => {
     const { state, settle, roll } = setup();
     api.group = answered();
     roll();
     await settle();
     expect(close).not.toHaveBeenCalled();
 
-    state.apply(groupCheck({ ...answered(), open: false }));
+    state.apply(groupCheck({ ...answered(), open: false, verdictKnown: true, groupPassed: true }));
     await settle();
 
     expect(close).toHaveBeenCalled();
+  });
+
+  it('stays and says the check is over when the master ends it without showing the DC', async () => {
+    const { state, settle, roll, el } = setup();
+    api.group = answered();
+    roll();
+    await settle();
+
+    state.apply(groupCheck({ ...answered(), open: false }));
+    await settle();
+
+    expect(close).not.toHaveBeenCalled();
+    expect(textOf(el)).toContain('O mestre encerrou o teste.');
   });
 
   it('stays while its request is in the air', async () => {
