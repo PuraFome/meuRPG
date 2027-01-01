@@ -149,9 +149,10 @@ describe('npc card view', () => {
       hit: false,
     });
     // The class the shield raised, as the log's entry has it, and not the one the d20 was first read against.
-    expect(
-      resultOf(last({ targetArmorClass: 13 }), e, true, 'Escudo Arcano', [], 18),
-    ).toMatchObject({ against: 'contra CA 18 da Brisa' });
+    expect(resultOf(last({ targetArmorClass: 13 }), e, 18, 'Escudo Arcano')).toMatchObject({
+      word: 'Errou: o Escudo Arcano segurou',
+      against: 'contra CA 18 da Brisa',
+    });
     expect(resultOf(last({ heldForReaction: true }), e, false, 'Escudo')).toMatchObject({
       word: 'Esperando a reação',
       held: true,

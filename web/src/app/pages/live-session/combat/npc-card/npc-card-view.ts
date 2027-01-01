@@ -177,12 +177,17 @@ function resultWord(roll: AttackRoll, stopped: boolean, shield: string): string 
 }
 
 /** The armor class the roll was compared with ("contra CA 18 do Toren"), or `''` when the server sent none. */
-function againstText(roll: AttackRoll, target: Combatant | undefined): string {
-  if (roll.targetArmorClass === undefined) {
+function againstText(
+  roll: AttackRoll,
+  target: Combatant | undefined,
+  stopped: boolean | number,
+): string {
+  const ac = typeof stopped === 'number' ? stopped : roll.targetArmorClass;
+  if (ac === undefined) {
     return '';
   }
   const label = target?.label ?? '';
-  return `contra CA ${roll.targetArmorClass} ${article(label) === 'a' ? 'da' : 'do'} ${label}`;
+  return `contra CA ${ac} ${article(label) === 'a' ? 'da' : 'do'} ${label}`;
 }
 
 /** What the duplicates' d20 of the roll says, or `null` for an ordinary attack. */
@@ -219,7 +224,8 @@ function verdictOf(roll: AttackRoll, stopped: boolean, shield: string, destroyed
 export function resultOf(
   last: LastRoll | null,
   e: Encounter,
-  stopped: boolean,
+  /** `false` for a roll nothing stopped; the raised class, or `true`, for one the reaction stopped. */
+  stopped: boolean | number,
   shield: string,
   attacks: readonly Attack[] = [],
 ) {
@@ -232,7 +238,7 @@ export function resultOf(
   const duplicate = duplicateOf(roll);
   return {
     duplicate,
-    ...verdictOf(roll, stopped, shield, !!duplicate?.destroyed),
+    ...verdictOf(roll, !!stopped, shield, !!duplicate?.destroyed),
     held: roll.heldForReaction,
     hit: !roll.heldForReaction && !stopped && isHit(roll.outcome),
     // The head of the block (C7-02): "Cimitarra em Brisa".
@@ -241,7 +247,7 @@ export function resultOf(
     formula: roll.d20 ? rollFormula(roll.d20) : '',
     physical: roll.d20?.physical ?? false,
     // A duplicate's armor class is nobody's to read.
-    against: duplicate?.struck ? '' : againstText(roll, target),
+    against: duplicate?.struck ? '' : againstText(roll, target, stopped),
   };
 }
 

@@ -167,7 +167,7 @@ export class NpcCard {
   /** The card has its own accent frame (the theatre's, in the middle of the page); inside the rail it is bare. */
   readonly framed = input(true);
   /** The newest attack of this one was stopped by the target's Escudo (from the log). */
-  readonly reactionStopped = input(false);
+  readonly reactionStopped = input<boolean | number>(false);
   /** The d6 the server rolled for this creature at the start of its turn (a Recharge action it had spent), from the log. */
   readonly rechargeRolls = input<readonly RechargeRoll[]>([]);
   /** The attacks this one made this round, newest first (from the log: no reaction, no undone one); `null` while the log is not read. */

@@ -118,12 +118,13 @@ export function pendingRollOf(opts: GetTurnOptionsResponse | null, ownId: string
   return opts?.pendingDamages.find((p) => awaitsRoll(p) && p.attackerId === ownId) ?? null;
 }
 
-/** The newest attack of the one on turn was stopped by the target's Escudo (from the log). */
+/** The newest attack of the one on turn was stopped by the target's Escudo (from the log). For the master, who alone
+ * gets it, the answer is the class the Escudo raised, which the attack was judged against. */
 export function stoppedByReaction(rounds: readonly CombatLogRound[], actorId: string | undefined) {
   const entry = rounds
     .flatMap((r) => r.entries)
     .find((x) => x.kind === CombatLogKind.ATTACK && x.actorId === actorId);
-  return !!entry?.stoppedByReaction;
+  return entry?.stoppedByReaction ? (entry.targetArmorClass ?? true) : false;
 }
 
 /** One roll of a Recharge action's d6 at the start of its creature's turn, from the log (the master's and the controller's). */
