@@ -61,6 +61,29 @@ func (r removed) wantRefused(t *testing.T) {
 	wantNoDifference(t, "after the refusal", before, r.w.picture(t))
 }
 
+// wantClosed requires that the master is not offered the undo, that the call answers so and that nothing is written.
+func (r removed) wantClosed(t *testing.T) {
+	t.Helper()
+	if got := r.a.log(t, r.a.master, r.e).GetUndoableEventId(); got != "" {
+		t.Errorf("the log offers the undo of %q, want none", got)
+	}
+	events := r.a.countOf(t, `SELECT count(*) FROM session_events`)
+	before := r.w.picture(t)
+	wantEncounterBlocked(t, r.a.undo(t, r.a.master, r.e, r.id), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO)
+	if n := r.a.countOf(t, `SELECT count(*) FROM session_events`); n != events {
+		t.Errorf("session events = %d, want %d: the refusal wrote", n, events)
+	}
+	wantNoDifference(t, "after the refusal", before, r.w.picture(t))
+}
+
+// write changes a row directly.
+func (r removed) write(t *testing.T, query string, args ...any) {
+	t.Helper()
+	if _, err := r.a.h.pool.Exec(t.Context(), query, args...); err != nil {
+		t.Fatalf("write the row: %v", err)
+	}
+}
+
 // wantPasses requires the undo to work and the fight to be as before the removal.
 func (r removed) wantPasses(t *testing.T) {
 	t.Helper()
@@ -79,15 +102,23 @@ func (a *armed) lower(t *testing.T, c *charactersv1.Character) func(*playv1.Adju
 func TestUndoRemovalRefused_TheCharacterChangedOutsideTheFight(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func(t *testing.T, r removed){
-		"hurt by its player": func(t *testing.T, r removed) {
-			t.Helper()
-			if _, err := r.a.caio.adjust(t, r.a.campaignID, r.a.toren.GetId(), r.a.lower(t, r.a.toren)); err != nil {
-				t.Fatalf("AdjustCharacterVitals(its player) error = %v", err)
-			}
-		},
-		"corrected by the master": func(t *testing.T, r removed) {
+		"its hit points, corrected by the master": func(t *testing.T, r removed) {
 			t.Helper()
 			r.a.correct(t, r.a.toren, r.a.lower(t, r.a.toren))
+		},
+		"its temporary hit points": func(t *testing.T, r removed) {
+			t.Helper()
+			r.a.correct(t, r.a.toren, setTempHP(5))
+		},
+		// Every call that changes these two writes a newer step of the session, which closes the way first: the rows are
+		// written directly, so that the comparison alone refuses.
+		"its exhaustion level": func(t *testing.T, r removed) {
+			t.Helper()
+			r.write(t, `UPDATE character_vitals SET exhaustion_level = 1 WHERE character_id = $1`, r.a.toren.GetId())
+		},
+		"what it holds outside the fight": func(t *testing.T, r removed) {
+			t.Helper()
+			r.write(t, `INSERT INTO character_inspiration (character_id, campaign_id, sides, seconds_left) VALUES ($1, $2, 8, 60)`, r.a.toren.GetId(), r.a.campaignID)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -100,15 +131,17 @@ func TestUndoRemovalRefused_TheCharacterChangedOutsideTheFight(t *testing.T) {
 	}
 }
 
-func TestUndoRemovalRefused_ASpellCastOutsideTheFight(t *testing.T) {
+// A newer step of the session closes the way, as for any undo: a spell cast outside the fight is one.
+func TestUndoRemovalRefused_ASpellCastOutsideTheFightClosesTheWay(t *testing.T) {
 	t.Parallel()
 	a := newBlessParty(t)
 	r := takenOut(t, a, a.closeFight(t), "Brisa")
 	a.mustCastOut(t, a.bia, a.bri, shieldOfFaithKey, slotOfLevel(1), false, []*charactersv1.Character{a.bri})
-	r.wantRefused(t)
+	r.wantClosed(t)
 }
 
-func TestUndoRemovalRefused_AnEffectItTookHomeEndedOutsideTheFight(t *testing.T) {
+// The end of an effect it took home is a newer step of the session too.
+func TestUndoRemovalRefused_AnEffectItTookHomeEndedOutsideTheFightClosesTheWay(t *testing.T) {
 	t.Parallel()
 	a := newBlessParty(t)
 	e := a.closeFight(t)
@@ -127,7 +160,7 @@ func TestUndoRemovalRefused_AnEffectItTookHomeEndedOutsideTheFight(t *testing.T)
 	})); err != nil {
 		t.Fatalf("EndLastingEffect() error = %v", err)
 	}
-	r.wantRefused(t)
+	r.wantClosed(t)
 }
 
 // wolfOut removes Pensantus, whose wolf Presa leaves with him, and returns the wolf's creature ID.
@@ -194,6 +227,30 @@ func TestUndoRemovalRefused_TheFightEnded(t *testing.T) {
 	r := takenOut(t, a, a.closeFight(t), "Toren")
 	a.endCombat(t, r.e)
 	wantEncounterBlocked(t, a.undo(t, a.master, r.e, r.id), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ENDED)
+}
+
+// The copy goes with the account of the player whose character left, and its undo with it.
+func TestUndoRemovalRefused_TheAccountOfThePlayerIsErased(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	r := takenOut(t, a, a.closeFight(t), "Toren")
+	const copies = `SELECT count(*) FROM removed_rows`
+	if n := a.countOf(t, copies); n != 1 {
+		t.Fatalf("copies after the removal = %d, want 1", n)
+	}
+	r.write(t, `DELETE FROM users WHERE id = $1`, a.caio.id) // as the operator erases an account
+	if n := a.countOf(t, copies); n != 0 {
+		t.Errorf("copies after the account was erased = %d, want 0", n)
+	}
+	events := a.countOf(t, `SELECT count(*) FROM session_events`)
+	combatants := a.countOf(t, `SELECT count(*) FROM combatants`)
+	wantEncounterBlocked(t, a.undo(t, a.master, r.e, r.id), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO)
+	if n := a.countOf(t, `SELECT count(*) FROM session_events`); n != events {
+		t.Errorf("session events = %d, want %d: the refusal wrote", n, events)
+	}
+	if n := a.countOf(t, `SELECT count(*) FROM combatants`); n != combatants {
+		t.Errorf("combatants = %d, want %d: the refusal wrote", n, combatants)
+	}
 }
 
 // Whoever came back by "Adicionar combatentes" is a step above the removal: that entry goes first.

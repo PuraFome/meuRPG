@@ -12,10 +12,14 @@ import (
 // The copy of who leaves a running fight (KeepLeavers) and its way back (RestoreLeavers), on both databases (#2087).
 
 // aRowOfEach writes one row of each table that hangs on a combatant, $1 the one who leaves: what the copy must hold.
-// $2 is another combatant, $3 the encounter, $4 the character of $1, $5 the campaign, $6 the session.
+// $2 is another combatant, who rides $1, $3 the encounter, $4 the character of $1, $5 the campaign, $6 the session.
 var aRowOfEach = []string{
+	`UPDATE combatants SET mounted_on_id = $1, airborne = true WHERE id = $2`,
 	`INSERT INTO pending_damages (encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, amount, created_at)
 		VALUES ($3, $2, $1, 'item:club', 'applied', false, 1, 4, 0, 'damage:bludgeoning', 3, now())`,
+	// One the leaver dealt, with a JSON null in a column that takes no NULL.
+	`INSERT INTO pending_damages (encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, amount, part_rolls, created_at)
+		VALUES ($3, $1, $2, 'item:club', 'applied', false, 1, 4, 0, 'damage:bludgeoning', 2, 'null'::jsonb, now())`,
 	`INSERT INTO combatant_states (encounter_id, combatant_id, source_id, ends_combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, player_visible, audience)
 		VALUES ($3, $2, $1, $1, 'effect', 1, now(), gen_random_uuid(), 'spell:bless', 'spell', true, ARRAY['condition:paralyzed'], '[{"a": 1.5}]', 'concentration', true, 'all')`,
 	`INSERT INTO spell_zones (encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, concentration, started_round, created_at)
@@ -79,14 +83,27 @@ func TestTheCopyOfWhoLeavesHoldsARowOfEveryTableAndGivesItBack(t *testing.T) {
 	}
 	var tables []string
 	for table, rows := range kept {
-		if len(rows) != 1 {
-			t.Errorf("the copy holds %d rows of %s, want 1", len(rows), table)
+		want := 1
+		if table == "pending_damages" {
+			want = 2
 		}
-		tables = append(tables, table)
+		if len(rows) != want {
+			t.Errorf("the copy holds %d rows of %s, want %d", len(rows), table, want)
+		}
+		if table != "riders" { // who stays and rode the leaver: no table of its own
+			tables = append(tables, table)
+		}
+	}
+	if len(kept["riders"]) != 1 {
+		t.Errorf("the copy holds %d riders, want 1", len(kept["riders"]))
 	}
 	slices.Sort(tables)
 	a.wantEveryTableOfACombatant(t, tables)
 
+	// The copy keeps the JSON null as an empty list, which is what comes back.
+	if _, err := pool.Exec(ctx, `UPDATE pending_damages SET part_rolls = '[]' WHERE part_rolls = 'null'::jsonb`); err != nil {
+		t.Fatal(err)
+	}
 	before := a.copyRead(t, tables)
 	if _, err := pool.Exec(ctx, `DELETE FROM combatants WHERE id = $1`, leaver); err != nil {
 		t.Fatal(err)
@@ -96,6 +113,13 @@ func TestTheCopyOfWhoLeavesHoldsARowOfEveryTableAndGivesItBack(t *testing.T) {
 	}
 	if err := q.RestoreLeavers(ctx, raw); err != nil {
 		t.Fatalf("RestoreLeavers() error = %v", err)
+	}
+	// The delete emptied the rider's seat; with its flag off too, only SeatRidersBack can set both.
+	if _, err := pool.Exec(ctx, `UPDATE combatants SET airborne = false WHERE id = $1`, other); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.SeatRidersBack(ctx, raw); err != nil {
+		t.Fatalf("SeatRidersBack() error = %v", err)
 	}
 	if diff := undotest.Difference(before, a.copyRead(t, tables)); len(diff) != 0 {
 		t.Errorf("the rows written back differ:\n%v", diff)

@@ -93,6 +93,7 @@ func TestAnEndOfTurnOlderThanARemovalGoesBackAfterIt(t *testing.T) {
 	e := c.zoneFight(t)
 	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(20, 7), nil)
 	c.wantWritten(t, liveAreas)
+	w := newUndoWatch(t, c.armed) // before the removal: its corrections are steps of the session, which close its undo
 	e = c.mustEndTurn(t, c.master, e)
 	older := c.log(t, c.master, e).GetUndoableEventId()
 	if older == "" {
@@ -107,12 +108,12 @@ func TestAnEndOfTurnOlderThanARemovalGoesBackAfterIt(t *testing.T) {
 	if n := c.countOf(t, liveAreas); n != 0 {
 		t.Errorf("areas after their caster left = %d, want none", n)
 	}
-	theEndGoesBack(t, c.armed, e, newUndoWatch(t, c.armed))
+	theEndGoesBack(t, c.armed, e, w)
 	if err := c.undo(t, c.master, e, removal); err != nil {
 		t.Fatalf("the undo of the removal = %v", err)
 	}
 	if n := c.countOf(t, liveAreas); n != 1 {
 		t.Errorf("areas after the removal was undone = %d, want 1", n)
 	}
-	c.armed.wantUndone(t, e, older)
+	c.wantUndone(t, e, older)
 }

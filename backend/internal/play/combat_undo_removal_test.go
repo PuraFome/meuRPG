@@ -1,11 +1,14 @@
 package play
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // The master's "Desfazer" of a removal from a running fight: whoever left is back as it was, with what it held, what
@@ -27,14 +30,20 @@ func (r removalCase) goesBack(t *testing.T) {
 	w := newUndoWatch(t, r.a)
 	first := w.picture(t)
 	r.act(t)
-	w.run(t, "the removal of "+r.label, nil, func() { r.a.mustRemove(t, r.e, r.label) })
+	before := w.picture(t)
+	r.a.mustRemove(t, r.e, r.label)
+	r.a.undoLast(t, r.e)
+	wantNoDifference(t, "after the undo of the removal of "+r.label, before, w.picture(t))
 	r.a.undoLast(t, r.e)
 	wantNoDifference(t, "after the undo of the action before the removal", first, w.picture(t))
 }
 
+// wantNoDifference leaves the tokens out: the removal writes each one on its combatant's square, where the undo leaves it
+// (TestUndoRemoval_TheTokenStaysOnTheSquare).
 func wantNoDifference(t *testing.T, when string, before, after []string) {
 	t.Helper()
-	if d := difference(before, after); len(d) != 0 {
+	d := slices.DeleteFunc(difference(before, after), func(l string) bool { return strings.Contains(l, "db/map_tokens[") })
+	if len(d) != 0 {
 		t.Errorf("%s the combat differs:\n%v", when, d)
 	}
 }
@@ -380,4 +389,72 @@ func wantOneToren(t *testing.T, where string, rows []*playv1.CharacterHighlights
 	if len(dealt) != 1 || dealt[0] != 4 {
 		t.Errorf("%s: Toren's rows dealt %v, want one of 4", where, dealt)
 	}
+}
+
+// wantTokenOn requires Toren's token on the square of the cave.
+func (f *fogCave) wantTokenOn(t *testing.T, when string, sq grid.Square) {
+	t.Helper()
+	var x, y int32
+	if err := f.h.pool.QueryRow(t.Context(), `SELECT x_bp, y_bp FROM map_tokens WHERE map_id = $1 AND character_id = $2`, f.mapID, f.toren.GetId()).Scan(&x, &y); err != nil {
+		t.Fatalf("%s: read the token: %v", when, err)
+	}
+	if wantX, wantY := atBP(sq); x != wantX || y != wantY {
+		t.Errorf("%s the token is at (%d, %d), want (%d, %d), the square of its combatant", when, x, y, wantX, wantY)
+	}
+}
+
+// In a running fight the combatant's square counts, not the token: after the removal and its undo the character sees and is
+// seen from its square, and the end of the fight leaves the token there.
+func TestUndoRemoval_TheTokenStaysOnTheSquare(t *testing.T) {
+	t.Parallel()
+	f := newFogCave(t)
+	f.fight(t)
+	f.stage(t)
+	if _, err := f.move(t, f.caio, "Toren", 8, 7); err != nil {
+		t.Fatalf("MoveCombatant(Toren) error = %v", err)
+	}
+	e := f.get(t, f.master)
+	npcs, seen := npcLabels(f.get(t, f.caio)), f.seesSquare(t, f.ana, 8, 7)
+	f.mustRemove(t, e, "Toren")
+	f.undoLast(t)
+	if got := npcLabels(f.get(t, f.caio)); !slices.Equal(got, npcs) {
+		t.Errorf("Toren's player reads the NPCs %v after the undo, want %v", got, npcs)
+	}
+	if !f.seesSquare(t, f.caio, 8, 7) {
+		t.Error("Toren's player does not see the square the character stands on")
+	}
+	if got := f.seesSquare(t, f.ana, 8, 7); got != seen {
+		t.Errorf("another player sees Toren's square: %v, want %v as before the removal", got, seen)
+	}
+	f.wantTokenOn(t, "after the undo", grid.Square{Col: 8, Row: 7})
+	f.endCombat(t, e)
+	f.wantTokenOn(t, "after the end of the fight", grid.Square{Col: 8, Row: 7})
+}
+
+func TestUndoRemoval_ACharacterWithNoSquareStaysWithNone(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{3},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
+		reveal:   []string{"Goblin"},
+		at:       map[string][2]int32{"Goblin": {4, 3}, "Pensantus": {10, 3}, "Brisa": {4, 4}},
+	})
+	none := func(when string) {
+		t.Helper()
+		var squares, tokens int
+		if err := a.h.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM combatants WHERE character_id = $1 AND grid_col IS NOT NULL), (SELECT count(*) FROM map_tokens WHERE character_id = $1)`, a.toren.GetId()).Scan(&squares, &tokens); err != nil {
+			t.Fatalf("%s: read Toren's square and token: %v", when, err)
+		}
+		if squares != 0 || tokens != 0 {
+			t.Errorf("%s Toren has %d squares and %d tokens, want none", when, squares, tokens)
+		}
+	}
+	none("before the removal")
+	a.mustRemove(t, e, "Toren")
+	none("after the removal")
+	a.undoLast(t, e)
+	byLabel(t, a.get(t, a.master), "Toren")
+	none("after the undo")
 }
