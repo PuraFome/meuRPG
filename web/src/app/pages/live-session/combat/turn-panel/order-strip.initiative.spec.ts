@@ -2,7 +2,11 @@
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 
-import { CombatantKind, CombatantState, NpcGroupSchema } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CombatantKind,
+  CombatantState,
+  NpcGroupSchema,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { OrderStrip } from './order-strip';
 

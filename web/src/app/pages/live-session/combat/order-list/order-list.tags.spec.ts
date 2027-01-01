@@ -52,7 +52,7 @@ describe('OrderList: the conditions of a closed row', () => {
       'Caído',
       'Envenenado',
     ]);
-    expect(row('o').querySelector('.mo-tags')).toBeNull();
+    expect(row('o').querySelector('.mo-tags ul')).toBeNull();
   });
 
   it("are named by the head's description", () => {

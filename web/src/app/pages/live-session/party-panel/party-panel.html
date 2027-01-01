@@ -15,16 +15,7 @@
       aqui.
     </p>
   } @else {
-    @if (passives().length > 0) {
-      <div class="mo-passive">
-        <p><mat-icon aria-hidden="true">visibility</mat-icon><b>Percepção passiva</b> · só você vê</p>
-        <ul aria-label="Percepção passiva de cada personagem">
-          @for (v of passives(); track v.characterId) {
-            <li>{{ v.name }} <b>{{ v.passivePerception }}</b></li>
-          }
-        </ul>
-      </div>
-    }
+    <app-party-passive [party]="party()" />
     <ul class="party__list">
       @for (v of party(); track v.characterId) {
         <li class="member">

@@ -19,7 +19,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 
 import { XpMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import { CombatantSide, CombatantState, type Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type Combatant,
+  CombatantSide,
+  CombatantState,
+  type Encounter,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   XPAwardMode,
   XPBlockedReason,
@@ -48,6 +53,25 @@ import type { CombatantInfo } from '../combat-info';
  * `open` ask for the room of the block, `later` and `given` have settled, and
  * `none` is a campaign that gives no XP for enemies (nothing to draw). */
 export type CombatXpState = 'loading' | 'none' | 'open' | 'later' | 'given';
+
+/** The quiet line under a character of "Quem recebe", when there is something to say. */
+function recipientNote(
+  c: { label: string; state: CombatantState },
+  of: { dead: boolean; fought: boolean; on: boolean },
+): string | undefined {
+  if (of.dead) {
+    return 'Morreu: não recebe XP.';
+  }
+  if (!of.fought) {
+    return 'Não lutou neste combate.';
+  }
+  if (!of.on || !isDown(c as Combatant)) {
+    return undefined;
+  }
+  return article(c.label) === 'a'
+    ? 'Está viva, então recebe a parte dela.'
+    : 'Está vivo, então recebe a parte dele.';
+}
 
 /** The longest reason the server takes. */
 const REASON_MAX = 120;
@@ -231,7 +255,6 @@ export class CombatXp {
     this.people().map(({ c, row, fought }) => {
       const on = this.checked().has(c.characterId);
       const dead = c.state === CombatantState.DEAD || !row;
-      const feminine = article(c.label) === 'a';
       const classLine =
         this.info().get(c.characterId)?.classSummary || (fought ? '' : (row?.sub ?? ''));
       return {
@@ -248,15 +271,7 @@ export class CombatXp {
           : isDown(c)
             ? { label: stateWord(c.state, c.label), icon: 'warning' }
             : undefined,
-        note: dead
-          ? 'Morreu: não recebe XP.'
-          : !fought
-            ? 'Não lutou neste combate.'
-            : on && isDown(c)
-              ? feminine
-                ? 'Está viva, então recebe a parte dela.'
-                : 'Está vivo, então recebe a parte dele.'
-              : undefined,
+        note: recipientNote(c, { dead, fought, on }),
       };
     }),
   );

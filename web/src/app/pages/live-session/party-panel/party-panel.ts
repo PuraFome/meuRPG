@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -12,6 +12,7 @@ import { PartyMemberInfoVm, VitalsVm } from '../../../core/play/live-session.typ
 import { SessionXp } from '../session-xp/session-xp';
 import { initialOf } from '../../../core/play/scene-view';
 import { SlotDots } from '../../../shared/slot-dots/slot-dots';
+import { PartyPassive } from './party-passive';
 import { hitPointsPercent, hitPointsState, slotRowLabel } from '../../../core/play/vitals';
 
 /**
@@ -29,6 +30,7 @@ import { hitPointsPercent, hitPointsState, slotRowLabel } from '../../../core/pl
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
+    PartyPassive,
     SessionXp,
     SlotDots,
   ],
@@ -49,13 +51,6 @@ export class PartyPanel {
 
   /** "Ajustar" on a row. */
   readonly adjust = output<VitalsVm>();
-
-  /** Everyone's passive Perception, from the highest; a copy that carries none is left out. */
-  protected readonly passives = computed(() =>
-    this.party()
-      .filter((v) => (v.passivePerception ?? 0) > 0)
-      .sort((a, b) => (b.passivePerception ?? 0) - (a.passivePerception ?? 0)),
-  );
 
   protected readonly aidTag = aidTagForMaster;
   protected readonly percent = hitPointsPercent;

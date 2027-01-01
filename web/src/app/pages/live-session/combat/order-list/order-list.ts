@@ -46,7 +46,6 @@ import { RowStateLine } from './row-state-line';
 import { RowConcentration, type SendNameSeen } from './row-concentration';
 import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
-import { laterSaid } from '../../../../core/combat/initiative-fix';
 import { RowFoot } from './row-foot';
 import { RowLater } from './row-later';
 import { tieNumbers } from '../../../../core/format/text';
@@ -56,10 +55,8 @@ import { dismissText, heldBy, heldSuffix, loseQuestion, loseText } from './lose-
 import { InitiativeFocus } from './initiative-focus';
 import { canRemove, leaveQuestion } from './remove-words';
 import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
-import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
 import { type Pool, combatPool } from '../../../../core/combat/form-pool';
-import { labelTags } from '../../../../core/effects/effects';
 import { coverMark, coverText } from '../../../../core/combat/cover';
 import { article } from '../../../../core/combat/combat-log';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
@@ -78,16 +75,14 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { squeezedLabel } from '../../../../core/combat/squeezed-label';
-import { stateChip } from '../combatant-tags/state-text';
-import { isDown, isDying, closedLine, rowFacts, rowState, sumShield } from './row-words';
+import { isDown, isDying, closedLine, rowFacts, sumShield } from './row-words';
+import { conditionsSaid, headName, rowTags } from './head-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
 import { OrderGroup } from '../joint-turn/order-group';
 import { OrderPair } from '../turn-panel/order-pair';
 import { RowSurprise } from './row-surprise';
-import { SURPRISED_MARK } from '../../../../core/combat/surprise';
 import { MasterHides } from '../contest-master/master-hides';
 import { PartState } from '../joint-turn/part-state';
 
@@ -316,29 +311,15 @@ export class OrderList {
     this.folded.set(false);
   }
 
-  /** The name of a row's head, and of the folded strip's token ("Goblin 1, 7 de 7 PV, é a vez"), for a screen reader: who, whether it is their turn, their state and hit points. */
+  /** The name of a row's head, and of the folded strip's token, for a screen reader. */
   protected headName(c: Combatant): string {
-    const pool = combatPool(c);
-    const hp = pool ? `${pool.current} de ${pool.max} PV` : '';
-    const waits = this.waits(c) ? 'Falta a iniciativa' : '';
-    const surprised = this.hides.isSurprised(c.id) ? SURPRISED_MARK : '';
-    const later = laterSaid(c);
-    return [c.label, this.current(c) ? 'é a vez' : '', surprised, rowState(c), waits, hp, later]
-      .filter(Boolean)
-      .join(', ');
-  }
-
-  /** What the row's conditions list says, state by state and then condition by condition. */
-  protected conditionsSaid(c: Combatant): string[] {
-    const squeezed = squeezedLabel(c.effectLabels);
-    const names = this.tags(c);
-    const marks = squeezed && !names.includes(squeezed) ? [...names, squeezed] : names;
-    return [...c.states.map((s) => stateChip(s, this.rows()).text), ...marks];
+    const surprised = this.hides.isSurprised(c.id);
+    return headName(c, { current: this.current(c), waits: this.waits(c), surprised });
   }
 
   /** The head's description: its name, and the conditions drawn under it. */
   protected headSaid(c: Combatant): string {
-    return [this.headName(c), ...this.conditionsSaid(c)].join(', ');
+    return [this.headName(c), ...conditionsSaid(c, this.rows())].join(', ');
   }
 
   /** The line under the name of a compact row: "Inic. 14 · CA 15", or the state word first ("Escondido · inic. 7"). */
@@ -387,10 +368,7 @@ export class OrderList {
 
   protected readonly creature = isCreature;
 
-  protected tags(c: Combatant): string[] {
-    // The master's list says the cover in the line under the name; "Aliado" is a side, shown apart.
-    return labelTags(conditionTags(c), c.effectLabels);
-  }
+  protected readonly tags = rowTags;
 
   protected readonly down = isDown;
   protected readonly dying = isDying;

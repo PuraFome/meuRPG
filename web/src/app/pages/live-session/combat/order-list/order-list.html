@@ -155,10 +155,8 @@
       <!-- The head's name is what it shows (WCAG 2.5.3); the state and the hit points in words are its description. -->
       <span class="mr-visually-hidden" [id]="'rowsay-' + c.id">{{ headSaid(c) }}</span>
 
-      @if (conditionsSaid(c).length > 0) {
-        <!-- Outside the head's button, and read without opening the row. A tap opens it; the head does the same for a keyboard. -->
-        <app-combatant-tags class="mo-tags" [names]="tags(c)" [effectLabels]="c.effectLabels" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="rows()" [causes]="isOpen(c)" (click)="openRow(c.id)" />
-      }
+      <!-- Outside the head's button, and read without opening the row. A tap opens it; the head does the same for a keyboard. Nothing is drawn with no condition. -->
+      <app-combatant-tags class="mo-tags" [names]="tags(c)" [effectLabels]="c.effectLabels" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="rows()" [causes]="isOpen(c)" (click)="openRow(c.id)" />
 
       <app-row-held [c]="c" [encounter]="encounter()" [questions]="heldQuestions()" [canType]="heldCanType()" />
 
