@@ -199,9 +199,20 @@ describe('CombatCalls: how long a refusal stays', () => {
     expect(calls.error()).toBe('');
   });
 
-  it('about a damage stays while the page has not read its options, and goes once it reads none waits', async () => {
+  it('about a damage the page never showed stays, or a press would end in silence', async () => {
+    const { calls } = setup();
+    calls.follow(false);
+    await calls.run(pendingDamage);
+    calls.follow(null);
+    calls.follow(false);
+    expect(calls.error()).not.toBe('');
+  });
+
+  it('about a damage stays while the page has not read its options, and goes once one it then showed is over', async () => {
     const { calls } = setup();
     await calls.run(pendingDamage);
+    calls.follow(null);
+    calls.follow(true);
     calls.follow(null);
     expect(calls.error()).not.toBe('');
     calls.follow(false);
