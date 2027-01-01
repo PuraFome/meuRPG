@@ -27,6 +27,7 @@ import { TrapsClient } from '../../core/traps/traps-client';
 import { RollAnimator } from '../../shared/roll-overlay/roll-animator';
 import { SessionNotes } from '../../shell/session-notes/session-notes';
 import { CombatState } from '../../core/combat/combat-state';
+import { ReadMark } from '../../core/system/read-mark';
 import { DarkWatch } from '../../core/maps/dark-watch';
 import { FogView } from '../../core/maps/fog-view';
 import { MapState } from '../../core/maps/map-state';
@@ -79,6 +80,7 @@ export interface LiveSessionServices {
   readonly familiarEyes: FamiliarEyesClient;
   /** Who has the master's Inspiração (RN-43): the page's own copy, read again on the stream's hints. */
   readonly favor: FavorState;
+  readonly readMark: ReadMark;
 }
 
 /** Reads every service of the page; call it in an injection context (a field initializer of the component). */
@@ -120,6 +122,7 @@ export function injectLiveSessionServices(): LiveSessionServices {
     turnAlert: inject(TurnAlert),
     familiarEyes: inject(FamiliarEyesClient),
     favor: inject(FavorState),
+    readMark: inject(ReadMark),
   };
 }
 
@@ -199,6 +202,7 @@ export class LiveSessionParts {
       services.conversationApi,
       () => state.campaignId(),
       services.userId,
+      services.readMark,
     );
     this.puzzles = new PuzzleSessionState(
       services.puzzlesApi,

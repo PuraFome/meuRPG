@@ -41,8 +41,10 @@ describe('ReadMark', () => {
 
   it('puts the mark back after a navigation, `?vista=` too, and keeps the keys of the router', async () => {
     TestBed.inject(ReadMark).keep('c1', line);
+    // The test's router has its own location: the rewrite it makes in a browser is made here by hand.
+    history.replaceState({ navigationId: 2 }, '');
     await TestBed.inject(Router).navigateByUrl('/mesa?vista=grupo');
     expect(history.state.readMark).toEqual({ campaign: 'c1', session: 's1', line: 'l2' });
-    expect(history.state.navigationId).toBeGreaterThan(0);
+    expect(history.state.navigationId).toBe(2);
   });
 });

@@ -36,6 +36,12 @@ const REAL_TIMERS: ConversationTimers = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
+/** Where the last line read is kept over a reload (`ReadMark`). */
+export interface ReadMarks {
+  read(campaignId: string): { session: string; line: string } | null;
+  keep(campaignId: string, line: SessionMessage): void;
+}
+
 /** The server answers more than one `SignalMasterTyping` per 2 s with nothing; the client does not even ask. */
 export const TYPING_THROTTLE_MS = 2000;
 
@@ -162,6 +168,7 @@ export class ConversationState {
     private readonly campaignId: () => string,
     /** The reader's account, to tell their own lines from others'. */
     private readonly selfUserId: () => string,
+    private readonly marks: ReadMarks = { read: () => null, keep: () => undefined },
     private readonly timers: ConversationTimers = REAL_TIMERS,
   ) {}
 
@@ -179,6 +186,27 @@ export class ConversationState {
 
   markRead(): void {
     this.unread.set(0);
+    this.keepRead();
+  }
+
+  /** The newest line on screen is the last one read; not before the first page, which is compared with the mark. */
+  private keepRead(): void {
+    const last = this.lines().at(-1);
+    if (this.loaded() && last) {
+      this.marks.keep(this.campaignId(), last);
+    }
+  }
+
+  /** The first page after a reload: the lines of others after the mark are unread (all of them when it is older). */
+  private countFromMark(): void {
+    const lines = this.lines();
+    const mark = this.marks.read(this.campaignId());
+    if (this.visible || !mark || mark.session !== lines.at(-1)?.gameSessionId) {
+      this.keepRead();
+      return;
+    }
+    this.unread.set(0);
+    this.countUnread(lines.slice(lines.findIndex((m) => m.id === mark.line) + 1));
   }
 
   /** Called on every `ready` of the stream: the first one reads the newest page, a reconnection reads the gap. */
@@ -198,11 +226,15 @@ export class ConversationState {
       if (generation !== this.generation) {
         return;
       }
+      const first = !this.loaded();
       this.lines.update((known) => union(known, page.messages));
       this.hasOlder.set(page.hasOlder);
       this.voiceEnabled.set(page.voiceEnabled);
       this.loaded.set(true);
       this.error.set('');
+      if (first) {
+        this.countFromMark();
+      }
     } catch (err) {
       if (generation === this.generation) {
         this.error.set(signedOut(err) ? '' : readErrorMessage(err));
@@ -320,6 +352,7 @@ export class ConversationState {
 
   private countUnread(news: readonly SessionMessage[]): void {
     if (this.visible) {
+      this.keepRead();
       return;
     }
     const self = this.selfUserId();
