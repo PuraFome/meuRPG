@@ -134,16 +134,15 @@ func TestBuildLogShieldJoinsTheOtherHitsLines(t *testing.T) {
 		shield.Seq = 4
 		events := []playdb.ListEncounterEventsRow{hit("a1", 1, "p1"), hit("a2", 2, "p2"), hit("a3", 3, "p3"), shield}
 		for _, v := range []combatViewer{{master: true}, {userID: "u"}} {
+			want := []int64{4, 4, 4}
+			if secret && !v.master {
+				want = []int64{1, 2, 3}
+			}
 			entries := buildLog(events)
 			stampSeqs(entries, events, v)
-			for i, e := range entries[:3] {
-				want := int64(4)
-				if secret && !v.master {
-					want = int64(i + 1)
-				}
-				if e.seq != want || !e.undoes("r") {
-					t.Errorf("secret %v, master %v, line %s: seq %d, undo %v; want %d and true", secret, v.master, e.id, e.seq, e.undoes("r"), want)
-				}
+			got := []int64{entries[0].seq, entries[1].seq, entries[2].seq}
+			if lacks := slices.ContainsFunc(entries[:3], func(e *logEntry) bool { return !e.undoes("r") }); lacks || !slices.Equal(got, want) {
+				t.Errorf("secret %v, master %v: seqs %v, a line without the undo %v; want %v and false", secret, v.master, got, lacks, want)
 			}
 		}
 	}
