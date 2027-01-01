@@ -1184,7 +1184,7 @@ async function expectChipIconWhole(m: Page): Promise<void> {
   expect((await icon.boundingBox())!.width).toBeGreaterThanOrEqual(13.5);
 }
 
-/** "Esperando X · passa sozinho em 1 min 48 s" takes at most two lines of 18px in the phone bar's chip (with its padding and border). */
+/** "Pensantus rola o dado · passa sozinho em 1 min 48 s" takes at most two lines of 18px in the phone bar's chip (with its padding and border). */
 async function expectChipInTwoLines(m: Page): Promise<void> {
   const chip = m.locator('.phone__bar > .mr-tag');
   await expect(chip).toContainText('passa sozinho em');
@@ -1223,6 +1223,12 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
     if (width === 390) {
       await expectChipIconWhole(m);
     }
+    if (width === 390) {
+      // The sentence of the player's roll: the band breaks it in two lines.
+      await expect(m.locator('.phone__bar > .mr-tag')).toContainText('Pensantus rola o dado');
+      await expectChipInTwoLines(m);
+      await expectTurnButtonInside(m, width);
+    }
     await scan(m, 'mestre-rolando', 'a linha do mestre enquanto o jogador rola');
     await prompt.getByRole('button', { name: 'Voltar' }).click();
     await expect(queue.getByTestId('readied-wait')).not.toContainText('rola o dado');
@@ -1239,9 +1245,9 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
       await expect(chip).toContainText('Você responde por Pensantus');
       await expect(chip).not.toContainText('passa sozinho');
       await expectTurnButtonInside(m, width);
-      // With the step closed the bar's long wait is back: it breaks in lines and leaves the turn button whole inside the screen.
+      // With the step closed the bar says the time again and leaves the turn button whole inside the screen.
       await step.getByRole('button', { name: 'Voltar' }).click();
-      await expectChipInTwoLines(m);
+      await expect(chip).toContainText('passa sozinho em');
       await expectTurnButtonInside(m, width);
       await openMasterStep(queue);
       await step.scrollIntoViewIfNeeded();
