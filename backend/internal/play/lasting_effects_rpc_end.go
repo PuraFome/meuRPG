@@ -17,20 +17,34 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// endedPublisher tells the table that effects ended: the combat, the log and the turn. A hidden end that wrote no line a
-// player reads, on nobody of the party, and passed no turn is told to the master alone (RN-10).
+// toldEnd runs a master's end and adds to c.released who reads the difference it made, worked out as its undo does.
+func (s *Service) toldEnd(ctx context.Context, c *combatTx, end func() (any, error)) (any, error) {
+	readers, err := s.undoReaders(ctx, c, eventLastingEnded, actionEvent{}) // before the first write
+	if err != nil {
+		return nil, err
+	}
+	ev, err := end()
+	if err != nil {
+		return nil, err
+	}
+	read, err := readers()
+	c.released.add(read)
+	return ev, err
+}
+
+// endedPublisher tells the table of a master's end: the combat, the log and the turn. A secret one is told to who reads
+// the difference it made, to everybody when the turn passed (RN-10), and of the log when a line of it is not secret.
 func (s *Service) endedPublisher(campaignID string, res combatResult) func(ctx context.Context, d *encounterData) {
 	return func(ctx context.Context, d *encounterData) {
-		read := func(l actionEvent) bool { // a player reads the line, or is on it
-			return !l.Secret && (!l.Fogged || len(l.SeenBy) > 0) || l.Lasting != nil && slices.ContainsFunc(targetsOf(d.cs, l.Lasting.Targets), inParty)
-		}
-		if ev := res.event; ev != nil && ev.Secret && ev.Lasting != nil && !res.released.all && !slices.ContainsFunc(res.lines, read) {
-			s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
-			s.publishLogChanged(ctx, campaignID, d.enc.ID, false)
+		secret := res.event != nil && res.event.Secret
+		lines := secret && slices.ContainsFunc(res.lines, func(l actionEvent) bool { return !l.Secret })
+		if secret && !res.released.all { // a turn that passed is everyone's (releaseHeldTurn)
+			s.publishReaders(ctx, campaignID, d, res.released)
+			s.publishLogChanged(ctx, campaignID, d.enc.ID, lines)
 			return
 		}
 		s.publishEncounterChanged(ctx, campaignID, d.enc)
-		s.publishLogChanged(ctx, campaignID, d.enc.ID, false)
+		s.publishLogChanged(ctx, campaignID, d.enc.ID, lines)
 		s.publishTurnChanged(ctx, campaignID, d)
 	}
 }
@@ -62,7 +76,7 @@ func (s *Service) EndLastingEffect(
 	var ended int32
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventLastingEnded, encounterID: encID}, func(c *combatTx) (any, error) {
 		ended = 0
-		return s.endEffectTx(ctx, c, req.Msg.GetEffectId(), scope, &ended)
+		return s.toldEnd(ctx, c, func() (any, error) { return s.endEffectTx(ctx, c, req.Msg.GetEffectId(), scope, &ended) })
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "end an effect", err)
@@ -215,7 +229,7 @@ func (s *Service) RemoveEffectTarget(
 		return nil, errEffectNotFound()
 	}
 	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventLastingEnded, encounterID: call.encID}, func(c *combatTx) (any, error) {
-		return s.removeTargetTx(ctx, c, call.effID, combID)
+		return s.toldEnd(ctx, c, func() (any, error) { return s.removeTargetTx(ctx, c, call.effID, combID) })
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "take a target off an effect", err)

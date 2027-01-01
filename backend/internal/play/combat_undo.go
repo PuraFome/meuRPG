@@ -540,7 +540,7 @@ type undoRun struct {
 	rider      *actionEvent              // the answer to a feature's offer that was taken back, for who is told
 	back       []playdb.Combatant        // who a removal that was taken back brought back, the removed one first
 	turnMoved  bool                      // whether the turn or the round went back, with them or with a master's end
-	quiet      bool                      // a master's end kept from the players was taken back
+	quiet      bool                      // a master's secret end was taken back
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -667,10 +667,10 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 }
 
 // notePushes remembers the creatures the action pushed and, of the answer to a hit's offer, the answer itself. It also
-// notes whether a turn goes back, and a master's end of something hidden: told to the readers of its difference (RN-10).
+// notes whether a turn goes back, and a master's secret end: told to the readers of its difference (RN-10).
 func (u *undoRun) notePushes(enc playdb.Encounter, kind string, ev *actionEvent) {
 	u.turnMoved = u.turnMoved || turnEnd(kind) || kind == eventLastingEnded && ev.Turn.movedFrom(enc)
-	u.quiet = kind == eventLastingEnded && ev.Secret && ev.Lasting != nil
+	u.quiet = kind == eventLastingEnded && ev.Secret
 	u.unpushed = pushesOf(ev.Hits)
 	if kind == eventHitRider {
 		u.rider = ev
@@ -917,7 +917,7 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 }
 
 // publishUndone tells the combat changed after an undo: the readers of the difference it makes (read) and those who were
-// told of the action (but for a master's end of something hidden, quiet), everyone where the event is not one of a map
+// told of the action (but for a master's secret end, quiet), everyone where the event is not one of a map
 // with the fog, and there only those the event keeps as having seen it and the owners of the player characters and
 // creatures in it, whose own sheet it changes (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, read endReaders, quiet bool) {

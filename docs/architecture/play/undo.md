@@ -211,10 +211,10 @@ An end is no step, and closes the chain, when its event has no mark:
 
 - one made in setup;
 - one whose event was too large to keep the mark (`combat_event_budget.go`);
-- an "Encerrar zona" on an area of a spell the catalog no longer has, whose row is deleted;
-- one that let a waiting action or hit go on (`combatTx.ranHeld`).
+- an "Encerrar zona" on an area of a spell the catalog no longer has, whose row is deleted.
 
-"Desfazer" is the master's alone, and the undo of a hidden end is told only to who reads a difference it makes (RN-10).
+"Desfazer" is the master's alone.
+A secret end, and its undo, are told to who reads a difference it makes, and to everybody when the turn or the round moved (RN-10).
 
 ### A question let pass
 
