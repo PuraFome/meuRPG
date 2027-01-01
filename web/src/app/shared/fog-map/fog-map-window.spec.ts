@@ -1,7 +1,9 @@
+import { create as protoCreate } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it } from 'vitest';
 
+import { MapPointKind, MapPointSchema } from '../../../gen/meurpg/maps/v1/maps_pb';
 import { textOf } from '../../core/format/text-testing';
 import { mapToken } from '../../core/maps/maps-testing';
 import { decodeVision, type Vision } from '../../core/maps/vision';
@@ -20,14 +22,31 @@ interface World {
 const CORNER: World = { columns: 5, rows: 4, col: 0, row: 0 };
 const MIDDLE: World = { columns: 40, rows: 30, col: 17, row: 11 };
 
-function seen(world: World, wide = 3): Vision {
+function seen(world: World, wide = 3, tall = 2): Vision {
   const rows = Array.from({ length: world.rows }, (_, r) =>
     Array.from({ length: world.columns }, (_, c) =>
-      r >= world.row && r < world.row + 2 && c >= world.col && c < world.col + wide ? 'B' : '.',
+      r >= world.row && r < world.row + tall && c >= world.col && c < world.col + wide ? 'B' : '.',
     ).join(''),
   );
   return decodeVision(visionResponse(rows));
 }
+
+/** Marks near each side of what was seen. */
+const marks = (world: World) =>
+  [
+    [0, 0],
+    [2, 0],
+    [1, 1],
+  ].map(([dc, dr], n) =>
+    protoCreate(MapPointSchema, {
+      id: `m${n}`,
+      name: `Marco ${n}`,
+      kind: MapPointKind.SCENE,
+      revealed: true,
+      xBp: Math.round(((world.col + dc + 0.5) / world.columns) * 10000),
+      yBp: Math.round(((world.row + dr + 0.5) / world.rows) * 10000),
+    }),
+  );
 
 /** Pensantus on the square `dc`, `dr` of what was seen. */
 const token = (world: World, dc = 0, dr = 0) =>
@@ -78,6 +97,15 @@ function create(world: World, inputs: Record<string, unknown> = {}) {
       textOf(b),
       b.disabled,
     ]);
+  const see = (vision: Vision) => {
+    fixture.componentRef.setInput('vision', vision);
+    fixture.detectChanges();
+  };
+  const wheel = (deltaY: number) => {
+    el.querySelector('.mv')!.dispatchEvent(new WheelEvent('wheel', { deltaY }));
+    fixture.detectChanges();
+  };
+  const off = (name: string) => button(name).disabled;
   const press = (name: string) => {
     button(name).click();
     fixture.detectChanges();
@@ -118,13 +146,13 @@ function create(world: World, inputs: Record<string, unknown> = {}) {
     }
     fixture.detectChanges();
   };
-  return { fixture, el, view, size, place, tools, press, drag, tap };
+  return { fixture, el, view, size, place, tools, press, drag, tap, see, wheel, off };
 }
 
 describe("FogMap, a player's map with fog", () => {
   /** Everything a player can read of the frame, the limits and the zoom, in one world. */
   function walk(world: World) {
-    const map = create(world);
+    const map = create(world, { points: marks(world) });
     map.size(600, 440);
     const steps: unknown[] = [[map.place(), map.tools()]];
     for (let n = 0; n < 12; n++) {
@@ -141,11 +169,17 @@ describe("FogMap, a player's map with fog", () => {
       e.getAttribute('aria-label'),
     );
     const frame = map.el.querySelector<HTMLElement>('.fm__stage')!.getAttribute('style');
-    return { steps, labels, frame, text: textOf(map.el) };
+    const sides = Array.from(map.el.querySelectorAll('.lbl'), (l) => l.getAttribute('data-side'));
+    return { steps, labels, sides, frame, text: textOf(map.el) };
   }
 
   it('has the same frame, limits, zoom steps and words whatever the size of the map', () => {
     expect(walk(CORNER)).toEqual(walk(MIDDLE));
+  });
+
+  it('names "Não visto" for a map all of which was seen, which the window shows black around', () => {
+    const all = create({ columns: 3, rows: 2, col: 0, row: 0 });
+    expect(textOf(all.el)).toContain('Não visto');
   });
 
   it('opens two squares past what was seen, and lets no square be larger than 88 px', () => {
@@ -192,39 +226,114 @@ describe("FogMap, a player's map with fog", () => {
     }
   });
 
-  it('counts a drag, the wheel and "Centrar" on a character as touching the view', () => {
-    const fit = 'Ajustar ao que você já viu';
-    const off = (map: ReturnType<typeof create>) => map.tools()[2][2];
+  const FIT = 'Ajustar ao que você já viu';
+
+  it('counts the wheel and "Centrar" on a character as touching the view, and a drag of it', () => {
     const map = create(MIDDLE);
     map.size(600, 440);
-    expect(off(map)).toBe(true);
-    map.drag(30, 0);
-    expect(off(map)).toBe(false);
-    map.press(fit);
-    map.el.querySelector('.mv')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }));
-    map.fixture.detectChanges();
-    expect(off(map)).toBe(false);
-    map.press(fit);
+    map.wheel(-100);
+    expect(map.off(FIT)).toBe(false);
+    map.press(FIT);
     map.fixture.componentInstance['goTo'](token(MIDDLE));
     map.fixture.detectChanges();
-    expect(off(map)).toBe(false);
+    expect(map.off(FIT)).toBe(false);
+    const held = map.place();
+    map.drag(-30, 0);
+    expect(map.place()).not.toEqual(held);
   });
 
-  it('tells a drop on a square not seen, and its arrows do not touch the view', () => {
+  it('keeps following through what leaves the view as it was', () => {
+    const wider = { ...MIDDLE, columns: 40 };
+    const map = create(wider);
+    map.size(600, 440);
+    map.drag(30, 20);
+    map.wheel(100);
+    expect(map.off(FIT)).toBe(true);
+    const before = map.place();
+    map.see(seen(wider, 9));
+    expect(map.place()).not.toEqual(before);
+
+    // 700 x 600 with 3 x 2 seen: the fitted squares are 88 px already, so "Centrar" has nowhere to go.
+    const most = create(MIDDLE);
+    most.size(704, 600);
+    most.fixture.componentInstance['goTo'](token(MIDDLE));
+    most.fixture.detectChanges();
+    expect(most.off(FIT)).toBe(true);
+  });
+
+  it('turns "Ampliar" and "Reduzir" off at their ends, whatever the float noise', () => {
+    const map = create(CORNER, { vision: seen(CORNER, 0), tokens: [] });
+    map.size(444, 440);
+    expect(map.off('Ampliar')).toBe(true);
+
+    const back = create(MIDDLE);
+    back.size(450, 440);
+    back.press('Ampliar');
+    back.press('Reduzir');
+    back.fixture.componentRef.setInput('tokens', [token(MIDDLE)]);
+    back.fixture.detectChanges();
+    expect(back.off('Reduzir')).toBe(true);
+  });
+
+  /** What each side of the window gains, and the drag that takes the view to that side's limit. */
+  const SIDES = [
+    ['west', [5000, 0], seen({ ...MIDDLE, col: MIDDLE.col - 6 }, 9)],
+    ['east', [-5000, 0], seen(MIDDLE, 9)],
+    ['north', [0, 5000], seen({ ...MIDDLE, row: MIDDLE.row - 5 }, 3, 7)],
+    ['south', [0, -5000], seen(MIDDLE, 3, 7)],
+  ] as const;
+  const same = (a: number[], b: number[]) => a.forEach((n, i) => expect(n).toBeCloseTo(b[i], 0));
+
+  for (const [side, , grown] of SIDES) {
+    for (const zoom of ['at scale 1', 'at a limit of the pan']) {
+      it(`keeps every square in place when the window grows ${side}, the view touched ${zoom}`, () => {
+        const limits = zoom === 'at scale 1' ? [null] : SIDES.map(([, drag]) => drag);
+        for (const limit of limits) {
+          const map = create(MIDDLE);
+          map.size(600, 440);
+          map.press('Ampliar');
+          if (limit) {
+            map.press('Ampliar');
+            map.press('Ampliar');
+            map.drag(limit[0], limit[1]);
+          } else {
+            map.press('Reduzir');
+          }
+          const held = map.place();
+          map.see(grown);
+          same(map.place(), held);
+
+          map.press(FIT);
+          const fresh = create(MIDDLE, { vision: grown });
+          fresh.size(600, 440);
+          same(map.place(), fresh.place());
+          TestBed.resetTestingModule();
+        }
+      });
+    }
+  }
+
+  it('moves a token by a quarter of a square with an arrow, a whole one with Shift, without touching the view', () => {
     for (const world of [CORNER, MIDDLE]) {
       const map = create(world, { onlyToken: 'p' });
       map.size(600, 440);
       const moves: MapMove[] = [];
       map.fixture.componentInstance.moved.subscribe((m) => moves.push(m));
-      for (const type of ['keydown', 'keyup']) {
-        map.el
-          .querySelector('[data-item="token:p"]')!
-          .dispatchEvent(new KeyboardEvent(type, { key: 'ArrowUp', bubbles: true }));
+      for (const shiftKey of [false, true]) {
+        for (const type of ['keydown', 'keyup']) {
+          map.el
+            .querySelector('[data-item="token:p"]')!
+            .dispatchEvent(new KeyboardEvent(type, { key: 'ArrowDown', shiftKey, bubbles: true }));
+          map.fixture.detectChanges();
+        }
+        // The parent has not answered: the next key starts from the token it still holds.
+        map.fixture.componentRef.setInput('tokens', [token(world)]);
         map.fixture.detectChanges();
       }
       const { xBp, yBp } = token(world);
-      expect(moves.map((m) => [m.xBp, m.yBp])).toEqual([[xBp, yBp - 50]]);
-      expect(map.tools()[2][2]).toBe(true);
+      const down = (squares: number) => [xBp, Math.round(yBp + (squares * 10000) / world.rows)];
+      expect(moves.map((m) => [m.xBp, m.yBp])).toEqual([down(0.25), down(1)]);
+      expect(map.off(FIT)).toBe(true);
     }
   });
 
@@ -285,9 +394,11 @@ describe("FogMap, a player's map with fog", () => {
     expect(map.tools()[2][2]).toBe(false);
   });
 
-  it('leaves the master, "Ver como", the table screen and a map without fog as the picture is', () => {
+  it('leaves the master, "Ver como", the table screen, "Mover" and a map without fog as the picture is', () => {
     const noFog = { vision: { ...seen(CORNER), fogEnabled: false } };
-    for (const inputs of [{ isMaster: true }, { forCharacter: 'p' }, { tools: false }, noFog]) {
+    const moving = { chipsAndCaption: false };
+    const others = [{ isMaster: true }, { forCharacter: 'p' }, { tools: false }, moving, noFog];
+    for (const inputs of others) {
       const map = create(CORNER, inputs);
       map.size(600, 440);
       const frame = map.el.querySelector<HTMLElement>('.fm__stage')!;
@@ -295,6 +406,12 @@ describe("FogMap, a player's map with fog", () => {
       expect(map.el.querySelector<HTMLElement>('.mv')!.style.aspectRatio).toBe('200 / 160');
       expect(map.el.querySelector<HTMLElement>('.mv__board')?.style.width ?? '').toBe('');
       expect(map.el.querySelector('[aria-label="Ajustar ao que você já viu"]')).toBeNull();
+      if (!('tools' in inputs)) {
+        map.press('Ampliar');
+        expect(map.off('Ajustar à tela')).toBe(false);
+        map.press('Ajustar à tela');
+        expect(map.off('Reduzir')).toBe(true);
+      }
     }
   });
 });

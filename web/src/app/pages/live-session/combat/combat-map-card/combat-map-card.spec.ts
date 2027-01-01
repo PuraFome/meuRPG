@@ -219,6 +219,15 @@ describe('CombatMapCard, a player on a fog map', () => {
     expect(shown(8, 6)[0]).toEqual(['10', '8', '10 / 8']);
   });
 
+  it('names "Não visto" in the window of a map all of which was seen', () => {
+    const { el } = mount({
+      isMaster: false,
+      encounter: encounter({ gridColumns: 4, gridRows: 3, combatants: standing.combatants }),
+      fog: decodeVision(visionResponse(Array.from({ length: 3 }, () => 'BBBB'))),
+    });
+    expect(el.querySelector('app-map-layers-legend')?.textContent).toContain('Não');
+  });
+
   it('shows the whole map to the master, and on a map without fog', () => {
     const master = mount({
       isMaster: true,
