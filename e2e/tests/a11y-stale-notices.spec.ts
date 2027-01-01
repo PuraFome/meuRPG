@@ -2,11 +2,11 @@ import { type Browser, type Page, expect } from '@playwright/test';
 
 import { shootRPC } from './a11y-riders-support';
 import { expectScreenPasses, sizeOf } from './a11y-support';
-import { beginAttackCombatRPC, combatRPC, getEncounterRPC, startEncounterRPC, tableForCombat, toren, withPushTrait } from './combat-support';
+import { beginAttackCombatRPC, combatRPC, getEncounterRPC, startEncounterRPC, tableForCombat, toren, torenSheet, withPushTrait } from './combat-support';
 import { test } from './diagnostics';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
-import { authStatePath, boxOf } from './support';
+import { authStatePath, boxOf, openActionTab } from './support';
 
 // A notice goes when the page has caught up or its turn is long past (#1918).
 
@@ -126,4 +126,64 @@ async function lateRefusal(browser: Browser): Promise<void> {
 test('a recusa numa tela que outra já passou à frente sai quando o turno muda', { tag: ['@MR-013', '@RN-19'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   await lateRefusal(browser);
+});
+
+/** One player with two tabs on Toren's turn: the first tab's "Desengajar" arrives after the second tab's and is refused, and
+ * the refusal leaves when the first tab's next action succeeds, in the same turn. */
+async function refusalThenSuccess(browser: Browser): Promise<void> {
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste') });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste') });
+  const m = await master.newPage();
+  const first = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await first.goto('/');
+    const table = await tableForCombat(m, first, `Recusa antes do acerto ${Date.now()}`, true, false, {
+      before: async () => toren,
+      sheet: torenSheet,
+    });
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { Toren: 20, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
+    const second = await player.newPage();
+    await openSessionPage(first, campaignId);
+    await openSessionPage(second, campaignId);
+    await openActionTab(first, 'Outras');
+    await openActionTab(second, 'Outras');
+
+    const call = '**/*CombatService/TakeAction';
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await first.route(call, async (route) => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await first.getByRole('button', { name: 'Desengajar' }).click();
+      const taken = second.waitForResponse((r) => r.url().includes('CombatService/TakeAction'));
+      await second.getByRole('button', { name: 'Desengajar' }).click();
+      await taken;
+    } finally {
+      release();
+    }
+    const refusal = first.getByRole('alert').filter({ hasText: 'Sua ação já foi usada neste turno.' });
+    await expect(refusal).toHaveCount(1);
+    await first.unroute(call);
+
+    await openActionTab(first, 'Guerreiro');
+    await first.getByRole('button', { name: 'Usar Surto de Ação' }).click();
+    await expect(first.getByText('Surto de Ação: você tem outra ação.')).toBeVisible();
+    await expect(refusal).toHaveCount(0);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('a recusa sai quando a ação seguinte dá certo, no mesmo turno', { tag: ['@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await refusalThenSuccess(browser);
 });
