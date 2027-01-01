@@ -598,7 +598,7 @@ func (s *Service) endCasting(ctx context.Context, c *combatTx, cs []playdb.Comba
 	}
 	line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, actionEvent{
 		Round: c.enc.Round, Secret: hidden, Actor: conv.OrZero(first.SourceID), Target: targets[0],
-		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll || reason == endLeftArea, Unused: unused, MarkCaster: markCaster(k.rows)}, // who left, of the party, is told to its player alone
+		Lasting: &lastingEvent{Key: k.key, Change: "ended", Targets: targets, Reason: reason, Effects: ids, OwnerOnly: first.Audience != audienceAll || reason == endLeftArea, Unused: unused, MarkCaster: markCaster(k.rows...)}, // who left, of the party, is told to its player alone
 	})
 	if err != nil {
 		return err

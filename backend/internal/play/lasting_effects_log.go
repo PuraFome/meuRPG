@@ -3,7 +3,6 @@ package play
 import (
 	"context"
 	"slices"
-	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
@@ -140,7 +139,7 @@ func readableTargets(ev actionEvent, v combatViewer, byID map[string]playdb.Comb
 // forViewer is the entry as the viewer reads it: for a line on several creatures, the line as if its
 // targets were only the ones the viewer may read, and false when there is none.
 func (e *logEntry) forViewer(v combatViewer, byID map[string]playdb.Combatant) (*logEntry, bool) {
-	if v.master || e.ev.Lasting == nil || len(e.ev.Lasting.Targets) < 2 || e.kind != playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT {
+	if v.master || e.ev.Lasting == nil || len(e.ev.Lasting.Targets) < 2 && e.ev.Lasting.MarkCaster == "" || e.kind != playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT {
 		return e, true
 	}
 	ids := readableTargets(e.ev, v, byID)
@@ -149,9 +148,7 @@ func (e *logEntry) forViewer(v combatViewer, byID map[string]playdb.Combatant) (
 	}
 	cp, l := *e, *e.ev.Lasting
 	l.Targets, l.Seen = ids, nil
-	if l.MarkCaster != "" && !slices.Contains(ids, l.MarkCaster) { // the web takes a sole caster from these reasons' targets
-		l.Unused, l.Reason = false, strings.TrimSuffix(l.Reason, "_replaced")
-	}
+	l.Unused = l.Unused && (l.MarkCaster == "" || slices.Contains(ids, l.MarkCaster)) // the web takes a sole caster from these targets
 	cp.ev.Lasting = &l
 	if cp.ev.Target != "" && !slices.Contains(ids, cp.ev.Target) {
 		cp.ev.Target = ids[0]
