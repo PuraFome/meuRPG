@@ -87,7 +87,10 @@ for (const [page, readOnly] of [
       expect(plain(el.querySelector('.legend__zone .legend__name')?.textContent)).toBe(
         'Raio Lunar',
       );
-      expect(legend().join(' ')).toContain('Zona A: Raio Lunar');
+      expect(el.querySelector('.legend__zone [role="img"]')?.getAttribute('aria-label')).toBe(
+        'Zona A',
+      );
+      expect(legend()).toContain('A: Raio Lunar');
     });
 
     it('draws the last area for the master only, with its two legend rows', () => {

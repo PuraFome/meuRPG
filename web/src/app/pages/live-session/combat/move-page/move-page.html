@@ -53,12 +53,30 @@
             [cellPx]="wide() ? null : cell()"
             (choose)="choose($event)"
             (confirm)="go()"
-          />
+          >
+            @if (zones().length) {
+              <app-zone-layer [columns]="encounter().gridColumns" [rows]="encounter().gridRows" [zones]="zones()" />
+            }
+            @if (lastArea(); as area) {
+              <app-area-overlay [columns]="encounter().gridColumns" [rows]="encounter().gridRows" [squares]="area.squares" [origin]="area.origin" />
+            }
+          </app-combat-map>
         </div>
       </div>
 
+      <ng-template #areaRows>
+        @if (lastArea()) {
+          <li><span class="mr-swatch sw-area" aria-hidden="true"></span>Área da última magia</li>
+          <li><span class="sw-diamond" aria-hidden="true"></span>Ponto de origem</li>
+        }
+        @for (item of zoneLegend(); track item.key) {
+          <li class="legend__zone">@for (l of item.letters; track $index) {<app-zone-letter [letter]="l" />@if (!$last) {<span class="mr-visually-hidden">, </span>}}<span class="mr-visually-hidden">: </span><app-zone-swatch [pattern]="item.pattern" [near]="!!item.near" [dashed]="item.masterOnly" /><span class="legend__name">{{ item.name }}{{ item.masterOnly ? ' só você vê' : '' }}</span></li>
+        }
+      </ng-template>
+
       @if (readOnly()) {
         <app-map-layers-legend [layers]="layers()">
+          <ng-container *ngTemplateOutlet="areaRows" />
           @if (own(); as me) {
             <li><span class="legend__sq legend__sq--mine" aria-hidden="true"></span>{{ me.label }} (você)</li>
             <li><span class="legend__sq" aria-hidden="true"></span>Os outros</li>
@@ -70,6 +88,7 @@
         <!-- The zoom sits beside the legend under the map, never over it. -->
         <div class="move__below">
         <app-map-layers-legend class="move__legend" [layers]="layers()">
+          <ng-container *ngTemplateOutlet="areaRows" />
           <!-- The master's release page names the mover (857-07); a name agrees with no gender. -->
           <li><span class="mr-swatch mr-swatch--reach" aria-hidden="true"></span>{{ jumping() ? 'Alcance do salto' : (release()?.master ? (own()?.label ?? 'Quem se move') + ' alcança' : (who() || 'Você') + ' alcança') }}</li>
           @if (jumping() || !ways_.unread()) {
