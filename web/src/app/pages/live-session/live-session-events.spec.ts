@@ -507,7 +507,7 @@ describe('LiveSessionEvents: the one read of a walk', () => {
       await vi.advanceTimersByTimeAsync(1000);
       return loader.loadCombat.mock.calls;
     };
-    return { events, square, offer, reads };
+    return { events, square, offer, reads, loader };
   }
 
   it('reads nothing once the page is left', async () => {
@@ -544,6 +544,15 @@ describe('LiveSessionEvents: the one read of a walk', () => {
     const { square, offer, reads } = onTurn();
     offer();
     await vi.advanceTimersByTimeAsync(0);
+    square();
+    expect(await reads()).toHaveLength(2);
+  });
+
+  it('reads after a walk 2 s past a hint’s read that has not answered', async () => {
+    const { square, offer, reads, loader } = onTurn();
+    loader.loadCombat.mockReturnValueOnce(new Promise(() => undefined));
+    offer();
+    await vi.advanceTimersByTimeAsync(2000);
     square();
     expect(await reads()).toHaveLength(2);
   });

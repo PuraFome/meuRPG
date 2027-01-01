@@ -226,11 +226,12 @@ describe('OpportunitySheet', () => {
     await vi.advanceTimersByTimeAsync(5_000);
     fixture.detectChanges();
     expect(buttonsOf(el)).toEqual(['Não atacar', 'Tentar de novo']);
-    // Once the sentence is up, coming back is a press of "Tentar de novo".
+    // Once the sentence is up, coming back reads behind it: only a press starts the 10 s again.
     state.touchLog();
     fixture.detectChanges();
     expect(answers).toHaveLength(3);
-    expect(plain(el.textContent)).toContain('Lendo os seus ataques…');
+    expect(plain(el.textContent)).toContain('Não deu para ler os seus ataques.');
+    expect(buttonsOf(el)).toEqual(['Não atacar', 'Tentar de novo']);
     answers[1]('Adaga');
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
@@ -238,6 +239,46 @@ describe('OpportunitySheet', () => {
     state.touchLog();
     fixture.detectChanges();
     expect(answers).toHaveLength(3);
+  });
+
+  /** The sheet past its 10 s, with `focused` of its stacked buttons focused when the attacks come. */
+  async function answeredWithFocusOn(focused: number) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { answers, load } = hanging();
+    const { fixture, el } = setup({ load });
+    await vi.advanceTimersByTimeAsync(10_000);
+    fixture.detectChanges();
+    el.querySelectorAll<HTMLButtonElement>('.stack .btn')[focused].focus();
+    answers[0]('Adaga');
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return { el, focus: () => plain(document.activeElement?.textContent) };
+  }
+
+  it('moves the focus to "Não atacar" when the list takes the focused "Tentar de novo" off', async () => {
+    const { el, focus } = await answeredWithFocusOn(1);
+    expect(document.activeElement).toBe(el.querySelector('[data-initial-focus]'));
+    expect(focus()).toBe('Não atacar');
+  });
+
+  it('leaves the focus where it is when the list comes and it was elsewhere', async () => {
+    const outside = document.body.appendChild(document.createElement('button'));
+    try {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const { answers, load } = hanging();
+      const { fixture } = setup({ load });
+      await vi.advanceTimersByTimeAsync(10_000);
+      fixture.detectChanges();
+      outside.focus();
+      answers[0]('Adaga');
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
   });
 
   it('reads nothing when the connection comes back after the offer is gone', () => {
