@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import {
   AreaPlacement,
   CombatantKind,
+  CombatantSide,
   CoverDegree,
   CoverSource,
   DartsAtSlotSchema,
@@ -512,4 +513,35 @@ describe('TargetFlow and the bar: a target out of the rules', () => {
       expect(drawn.confirm.getAttribute('aria-disabled')).toBe('true');
     });
   }
+});
+
+describe("TargetFlow: the attacker's side (#1925)", () => {
+  const party = (id: string) => combatant({ id, label: id, side: CombatantSide.PARTY });
+  const combatants = () => [party('me'), party('2'), combatant({ id: '1', label: '1' })];
+
+  it('marks its own, and a spell attack that lists its caster still aims at an enemy', () => {
+    const { flow: f, mode } = flow({ combatants });
+    f.attack(
+      () => ({ ...attackData([who('1'), who('2'), who('me')]), attackerId: 'me' }),
+      () => '',
+      vi.fn(),
+    );
+    expect(mode.marks()?.map((m) => m.side ?? '')).toEqual(['', 'do seu lado', 'do seu lado']);
+    expect(mode.words()?.hint).toBe('Toque num inimigo com anel. Aliados ficam sem anel.');
+  });
+
+  it('marks nothing on what helps, which the order of the list says', () => {
+    const { flow: f, mode } = flow({ combatants });
+    f.cast(
+      () =>
+        castData({
+          targets: create(SpellTargetsSchema, { targets: [who('me'), who('2'), who('1')] }),
+        }),
+      () => '',
+      'heal',
+      vi.fn(),
+    );
+    expect(mode.marks()?.some((m) => m.side)).toBe(false);
+    expect(mode.words()?.hint).toBe('Toque numa criatura com anel.');
+  });
 });

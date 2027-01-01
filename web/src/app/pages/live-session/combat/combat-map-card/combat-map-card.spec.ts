@@ -842,3 +842,16 @@ describe('CombatMapCard: how a drag of the master’s map moves', () => {
     expect(rules({ forcedSwitch: false }).walks).toBe(true);
   });
 });
+
+describe("CombatMapCard: the marks of the master's map (#1925)", () => {
+  it('names them in the legend, and nothing without them', () => {
+    const { fixture, el } = mount();
+    expect(plain(el.textContent)).not.toContain('Alvo');
+    const aim = { ring: new Set(['p']), dim: new Set<string>(), legend: 'Alvo do Ogro' };
+    fixture.componentRef.setInput('aim', aim);
+    fixture.detectChanges();
+    expect(plain(el.textContent)).toContain('Alvo do Ogro');
+    const map = fixture.debugElement.query(By.directive(CombatMap)).componentInstance as CombatMap;
+    expect(map.aim()).toBe(aim);
+  });
+});

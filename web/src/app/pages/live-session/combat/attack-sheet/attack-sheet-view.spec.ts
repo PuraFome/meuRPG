@@ -38,7 +38,7 @@ import {
   outcomeOf,
   rollRefusal,
   signedBonus,
-  withAllies,
+  sheetTargetRows,
 } from './attack-sheet-view';
 import { spentText } from './attack-spent';
 
@@ -74,22 +74,6 @@ const brutal = pending({
   bonus: -2,
   extraDiceCount: 1,
   extraDiceNamePt: 'Crítico Brutal',
-});
-
-describe('withAllies', () => {
-  const rows = targetRows([reach('b'), reach('g'), reach('ghost')], 5);
-
-  it('tags a player or a party member with the gender of its name, and no one else', () => {
-    const party = combatant({ id: 'b', label: 'Brisa', side: CombatantSide.PARTY });
-    const dwarf = combatant({ id: 'g', label: 'Gimli', side: CombatantSide.PARTY });
-    const tagged = withAllies(rows, [party, dwarf, combatant({ id: 'x', label: 'X' })]);
-    expect(plain(tagged[0].sub)).toContain('Aliada');
-    expect(plain(tagged[1].sub)).toContain('Aliado');
-    expect(tagged[2].sub).not.toContain('Aliad');
-    expect(withAllies(rows, [combatant({ id: 'b', label: 'Brisa' })])[0].sub).not.toContain(
-      'Aliad',
-    );
-  });
 });
 
 describe('attackTargetRows', () => {
@@ -471,23 +455,31 @@ describe('signedBonus', () => {
 });
 
 describe('the caster as a target of its own spell attack', () => {
-  it('says "você" in the sub-line, with no distance and no "Aliado" tag', () => {
-    const rows = withAllies(
-      attackTargetRows({
-        opportunity: undefined,
-        thrown: false,
-        asReaction: false,
-        targets: [reach('n', { distanceFt: 0, label: 'Nael' }), reach('b', { distanceFt: 10 })],
-        attack: { rangeFt: 120, longRangeFt: 0 },
-        casterId: 'n',
-      }),
-      [
-        combatant({ id: 'n', label: 'Nael' }),
-        combatant({ id: 'b', label: 'Brisa', side: CombatantSide.PARTY }),
-      ],
-      'n',
+  it('says "você" in the sub-line, and its side comes after the other, with a heading', () => {
+    const combatants = [
+      combatant({ id: 'n', label: 'Nael', side: CombatantSide.PARTY }),
+      combatant({ id: 'b', label: 'Brisa', side: CombatantSide.PARTY }),
+      combatant({ id: 'g', label: 'Goblin 1' }),
+    ];
+    const rows = sheetTargetRows(
+      {
+        attackerId: 'n',
+        targets: [
+          reach('b', { distanceFt: 10 }),
+          reach('n', { distanceFt: 0, label: 'Nael' }),
+          reach('g'),
+        ],
+        state: { encounter: () => ({ combatants }) },
+      } as never,
+      false,
+      { rangeFt: 120, longRangeFt: 0 },
     );
-    expect(rows[0].sub).toBe('você');
-    expect(plain(rows[1].sub)).toContain('Aliada');
+    expect(rows.map((r) => [r.id, r.head ?? '', r.side ?? ''])).toEqual([
+      ['g', '', ''],
+      ['b', 'Do seu lado', 'do seu lado'],
+      ['n', '', 'do seu lado'],
+    ]);
+    expect(rows[2].sub).toBe('você');
+    expect(plain(rows[1].sub)).not.toContain('Aliad');
   });
 });

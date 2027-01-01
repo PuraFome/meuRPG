@@ -248,11 +248,11 @@ beforeEach(() => {
 });
 
 describe('AttackSheet: the list of targets', () => {
-  it('tags an ally, and not a creature the combat does not know', async () => {
+  it('says the side of an ally, and not of a creature the combat does not know', async () => {
     const { sheet } = await open({ data: { targets: [reach('b'), reach('ghost')] } });
     const rows = sheet.rows();
-    expect(plain(rows.find((r: { id: string }) => r.id === 'b').sub)).toContain('Aliada');
-    expect(rows.find((r: { id: string }) => r.id === 'ghost').sub).not.toContain('Aliad');
+    expect(rows.find((r: { id: string }) => r.id === 'b').side).toBe('do seu lado');
+    expect(rows.find((r: { id: string }) => r.id === 'ghost').side).toBeUndefined();
     expect(sheet.target()).toBeNull();
     expect(sheet.reach()).toBeNull();
   });

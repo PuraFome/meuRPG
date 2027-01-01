@@ -284,3 +284,36 @@ describe('TargetBar while the options are read', () => {
     t.el.remove();
   });
 });
+
+describe('TargetBar with an ally among the targets', () => {
+  it('says the allies have no ring, and then that the one picked is of the own side', () => {
+    const mode = new TargetMode((run) => run());
+    mode.begin({
+      key: 'a',
+      origin: null,
+      open: vi.fn(),
+      reading: () => '',
+      live: () => ({
+        name: 'Raio de Fogo',
+        rows: [
+          { id: 'g1', label: 'Goblin 1', reason: '', note: '' },
+          { id: 'b', label: 'Brisa', reason: '', note: '', side: 'do seu lado' },
+        ],
+        rule: { kind: 'single', max: 1, min: 1 },
+        detail: '+6 para acertar',
+        foe: true,
+      }),
+    });
+    const fixture = TestBed.createComponent(TargetBar);
+    fixture.componentRef.setInput('mode', mode);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const hint = () => el.querySelector('.head__hint')!.textContent!.replace(/\s+/g, ' ');
+    expect(hint()).toContain('Toque num inimigo com anel. Aliados ficam sem anel.');
+    mode.tap('b');
+    fixture.detectChanges();
+    expect(el.querySelector('.head__hint b')?.textContent).toBe('Brisa está do seu lado.');
+    expect(hint()).toContain('toque em outro alvo para trocar');
+    expect(mode.status()).toBe('Brisa é o alvo, do seu lado');
+  });
+});

@@ -116,6 +116,9 @@ describe('NpcGrappleSheet, a creature grapples or shoves', () => {
     fixture.detectChanges();
     const options = Array.from(el.querySelectorAll('#npc-grapple-target option'));
     expect(options.map((o) => textOf(o))).toEqual(['Brisa · Morrendo', 'Cobra']);
+    const group = el.querySelector('#npc-grapple-target optgroup')!;
+    expect(group.getAttribute('label')).toBe('Do lado do Hobgoblin');
+    expect(textOf(group.querySelector('option')!)).toBe('Cobra');
   });
 
   it('lists the creatures that attack and everyone else as the target, never the defeated', () => {

@@ -499,7 +499,7 @@ describe('ReadySheet, who the trigger names', () => {
     state,
   });
   const people = [
-    who('tor', 'Tor', CombatantSide.PARTY),
+    { ...who('tor', 'Tor', CombatantSide.PARTY), mine: true },
     who('b', 'Brisa', CombatantSide.PARTY, CombatantState.DOWN),
     who('z', 'Zumbi', CombatantSide.ENEMY),
   ] as never;
@@ -540,6 +540,7 @@ describe('ReadySheet, who the trigger names', () => {
     const fixture = TestBed.createComponent(ReadySheet);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
+    const group = () => el.querySelector('#ready-target optgroup')?.getAttribute('label') ?? '';
     const named = () => Array.from(el.querySelectorAll('#ready-target option')).map(flat).slice(1);
     const kind = (label: string) => {
       Array.from(el.querySelectorAll('button'))
@@ -547,7 +548,7 @@ describe('ReadySheet, who the trigger names', () => {
         .click();
       fixture.detectChanges();
     };
-    return { named, kind };
+    return { named, kind, group };
   }
 
   const harmsFirst = ['Zumbi', 'Brisa · Caída'];
@@ -560,6 +561,13 @@ describe('ReadySheet, who the trigger names', () => {
     expect(named()).toEqual(ownFirst);
     expect(open(options(), attackList('b')).named()).toEqual(ownFirst);
     expect(open(options()).named()).toEqual(harmsFirst);
+  });
+
+  it("groups the readier's own side under its heading, and only for what harms", () => {
+    const { group, kind } = open(options(), attackList('z'));
+    expect(group()).toBe('Do seu lado');
+    kind('Outra');
+    expect(group()).toBe('');
   });
 
   it('takes the order of a readied spell from its list, and the own side with none', () => {
