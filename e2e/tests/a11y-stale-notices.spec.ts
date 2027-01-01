@@ -100,7 +100,7 @@ async function turnTakesSheet(browser: Browser, colorScheme: 'light' | 'dark', w
     const next = await combatRPC(m, 'EndTurn', { campaignId, encounterId: enc.id, expectedCombatantId: enc.currentCombatantId });
     await waitForEncounterRevision(p, next);
     await expect(sheet).toHaveCount(0);
-    const notice = p.getByTestId('reaction-closed');
+    const notice = p.getByTestId('rider-gone');
     await expect(notice).toContainText('A vez passou.');
     await expectScreenPasses(p, `Jogador, a vez passou e a folha fechou ${where}`);
     await notice.getByRole('button', { name: 'Entendi' }).click();

@@ -392,7 +392,7 @@ test('a folha de ataque fecha quando o mestre passa a vez: sem rolar a página d
     await openSessionPage(p, campaignId);
     const attack = p.getByRole('button', { name: 'Atacar com Raio de Fogo' });
     const sheet = p.getByRole('dialog', { name: 'Atacar com Raio de Fogo' });
-    const notice = p.getByTestId('reaction-closed');
+    const notice = p.getByTestId('rider-gone');
 
     // At the roll, nothing sent: the sheet goes with the turn and the page says why.
     await attack.click();
