@@ -63,6 +63,7 @@ export function ownHitSentence(hit: OwnHit, temporaryLeft: number): string {
   const { amount = 0, temporaryTaken = 0 } = hit;
   const words = temporaryTakenWords(amount, temporaryTaken);
   const all = words !== '' && temporaryTaken >= amount;
-  const left = all && temporaryLeft > 0 ? ` (restam ${temporaryLeft})` : '';
+  const rest = temporaryLeft === 1 ? 'resta 1' : `restam ${temporaryLeft}`;
+  const left = all && temporaryLeft > 0 ? ` (${rest})` : '';
   return `${hit.text.slice(0, -1)}${words}${left}.`;
 }

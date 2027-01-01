@@ -33,6 +33,7 @@ import { isPlayer } from '../../../../core/combat/combat-view';
 import { goneError } from '../../../../core/combat/gone-errors';
 import { damageFormula } from '../../../../core/combat/combat-dice';
 import { newKey } from '../../../../core/connect/idempotency';
+import { temporaryTakenWords } from '../../../../core/combat/own-hit';
 import { trapErrorMessage } from '../../../../core/traps/trap-errors';
 import { TrapsClient } from '../../../../core/traps/traps-client';
 import { joinDots } from '../../../../core/format/text';
@@ -232,6 +233,7 @@ export class TrapDamages {
     await this.run(d, async () => {
       let asked: { dc: number; castId: string } | undefined;
       let landed = amount;
+      let temporaryWords = ''; // what the temporary hit points took, which the combat's answer says
       if (d.encounterId) {
         const res = await this.combatApi.attacks.applyDamage(
           this.campaignId(),
@@ -241,6 +243,7 @@ export class TrapDamages {
           this.keyFor(scope, d.id),
         );
         this.combat()?.apply(res.encounter);
+        temporaryWords = temporaryTakenWords(amount, res.pending?.temporaryTaken ?? 0);
       } else {
         const res = await this.traps.applyDamage(
           this.campaignId(),
@@ -251,7 +254,7 @@ export class TrapDamages {
         asked = { dc: res.concentrationDc, castId: res.concentrationCastId };
         landed = res.damage?.appliedAmount ?? amount;
       }
-      this.done.set(`Dano de ${landed} aplicado a ${d.characterName}.`);
+      this.done.set(`Dano de ${landed} aplicado a ${d.characterName}${temporaryWords}.`);
       this.settled.emit(d.id);
       // A DC with no cast id is a concentration the running combat holds.
       if (asked && asked.dc > 0 && !asked.castId) {
