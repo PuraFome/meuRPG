@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -633,8 +634,17 @@ func discardHit(ctx context.Context, c *combatTx, p playdb.PendingDamage) ([]str
 	return windows, nil
 }
 
+// attackTotalOf is the roll behind each damage a spell attack opens, a miss's half too; nil for any other spell.
+func attackTotalOf(sp link.Spell, hit *castHit) *int32 {
+	if sp.AttackType == "" {
+		return nil
+	}
+	return &hit.Total
+}
+
 // hitFor is what the target's player hears of the blow: who hit (nobody by name when the attacker is hidden or nobody
-// rolled an attack), how much landed, of what type and what the temporary hit points took of it. The log line of a secret hit is the master's alone, so the sheet reads this instead.
+// rolled an attack), how much landed, of what type and what the temporary hit points took of it. The log line of a secret
+// hit is the master's alone, so the sheet reads this instead.
 func (f *applyDamageFlow) hitFor() *attackHit {
 	user := f.now.GetPlayerUserId()
 	if user == "" {
@@ -656,7 +666,14 @@ func (s *Service) publishAttackHit(campaignID string, hit *attackHit) {
 	s.send(campaignID, live.Event{
 		Audience: live.Audience{UserID: hit.playerUserID},
 		Message: &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_AttackHit_{
-			AttackHit: &playv1.WatchGameSessionResponse_AttackHit{Id: hit.pendingID, ActorLabel: hit.actor, Amount: hit.amount, DamageTypePt: hit.typePT, NoAttackRoll: hit.noAttackRoll, TemporaryTaken: hit.temporaryTaken},
+			AttackHit: &playv1.WatchGameSessionResponse_AttackHit{
+				Id:             hit.pendingID,
+				ActorLabel:     hit.actor,
+				Amount:         hit.amount,
+				DamageTypePt:   hit.typePT,
+				NoAttackRoll:   hit.noAttackRoll,
+				TemporaryTaken: hit.temporaryTaken,
+			},
 		}},
 	})
 }

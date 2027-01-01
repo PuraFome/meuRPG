@@ -325,11 +325,9 @@ type actionEvent struct {
 	// answered: the line is the reactor's player's and the master's alone, even after a
 	// reveal, or it would tell the others a hidden NPC attacked (RN-10).
 	AttackerHidden bool `json:"attacker_hidden,omitempty"`
-	// Fogged says the event happened on a map with the fog of war on, with an NPC
-	// in it, and SeenBy lists the players (user IDs) who saw every NPC in it when it
-	// happened: the log gives the line to them and to nobody else, and never works it
-	// out again from what is seen later (MR-036, combat_fog_stamp.go). An event without
-	// Fogged follows the older rule alone.
+	// Fogged says the event happened on a map with the fog of war on, with an NPC in it, and SeenBy lists the players (user
+	// IDs) who saw every NPC in it when it happened: the log gives the line to them and to nobody else, and never works it out
+	// again from what is seen later (MR-036, combat_fog_stamp.go). An event without Fogged follows the older rule alone.
 	Fogged bool     `json:"fogged,omitempty"`
 	SeenBy []string `json:"seen_by,omitempty"`
 	// Actor is who did it (attacker, mover, the one that took the action or
@@ -581,12 +579,11 @@ type actionEvent struct {
 
 	// A death save, or damage at 0 hit points: the counts before and after,
 	// the outcome and the failures the damage caused.
-	Death         *deathState `json:"death,omitempty"`
-	DeathBefore   *deathState `json:"death_before,omitempty"`
-	DeathOutcome  string      `json:"death_outcome,omitempty"`
-	FailuresAdded int32       `json:"failures_added,omitempty"`
-	// TemporaryTaken is what the temporary hit points took of an applied damage.
-	TemporaryTaken int32 `json:"temporary_taken,omitempty"`
+	Death          *deathState `json:"death,omitempty"`
+	DeathBefore    *deathState `json:"death_before,omitempty"`
+	DeathOutcome   string      `json:"death_outcome,omitempty"`
+	FailuresAdded  int32       `json:"failures_added,omitempty"`
+	TemporaryTaken int32       `json:"temporary_taken,omitempty"` // what the temporary hit points took of an applied damage
 	// DeathHidden says the table hid the death saves when this event was written
 	// (RN-24): the owner and the master read its rolls and failures, nobody else, and
 	// a later change of the rule never rewrites it, as the fog's SeenBy does not.
@@ -748,15 +745,12 @@ type actionEvent struct {
 	// under the same key says it again.
 	LockedDoor bool `json:"locked_door,omitempty"`
 
-	// Opportunity attacks (MR-034, RN-21). MoveID is set on a move that made
-	// offers (they share it: the undo of the move deletes them). OfferID is the
-	// offer an event is about: opportunity_offered (Actor the mover, Target the
-	// reactor, Col and Row the square the mover left the reach at), the
-	// opportunity attack (attack_rolled) and its answer without an attack
-	// (reaction_declined, Skipped when it was the master's "Seguir sem esperar").
-	// ReturnedFrom is where the mover stood when an opportunity attack's damage
-	// dropped it to 0 hit points and it went back to the square it left the reach
-	// at: the undo puts it there again.
+	// Opportunity attacks (MR-034, RN-21). MoveID is set on a move that made offers (they share it: the undo of the move
+	// deletes them). OfferID is the offer an event is about: opportunity_offered (Actor the mover, Target the reactor, Col and
+	// Row the square the mover left the reach at), the opportunity attack (attack_rolled) and its answer without an attack
+	// (reaction_declined, Skipped when it was the master's "Seguir sem esperar"). ReturnedFrom is where the mover stood when an
+	// opportunity attack's damage dropped it to 0 hit points and it went back to the square it left the reach at: the undo puts
+	// it there again.
 	MoveID string `json:"move_id,omitempty"`
 	// FeatureWindows are the FEATURE windows a move opened (feature_window.go): the undo of the move takes the ones nobody answered away.
 	FeatureWindows []string   `json:"feature_windows,omitempty"`
@@ -831,12 +825,10 @@ type actionEvent struct {
 	Ritual         bool       `json:"ritual,omitempty"`
 	Reason         string     `json:"reason,omitempty"`
 
-	// Wild Shape and the familiar's eyes (MR-037, MR-036): the beast's key, the damage
-	// the beast's fall carried over to the character, the form before a change an
-	// undo puts back (ShapeBefore, with ShapeSet true even when it was the
-	// character's own shape), the creature the player looks through and "start" or
-	// "stop", the conditions the sight gave, and the combat the change was made in
-	// (empty outside one). IDs, keys and numbers only.
+	// Wild Shape and the familiar's eyes (MR-037, MR-036): the beast's key, the damage the beast's fall carried over to the
+	// character, the form before a change an undo puts back (ShapeBefore, with ShapeSet true even when it was the character's
+	// own shape), the creature the player looks through and "start" or "stop", the conditions the sight gave, and the combat
+	// the change was made in (empty outside one). IDs, keys and numbers only.
 	Beast       string      `json:"beast,omitempty"`
 	Carried     int32       `json:"carried_damage,omitempty"`
 	ShapeSet    bool        `json:"shape_set,omitempty"`
@@ -869,14 +861,12 @@ type actionEvent struct {
 	// SaveSources are the circumstances of a death save's mode (RollMode), D20B its other d20.
 	SaveSources []sourceRec `json:"save_sources,omitempty"`
 
-	// The mode of a d20 roll (combat_advantage.go, combat_rollmode.go). Counted is the
-	// index (0 or 1) of the die that counts among the two, in the order they were
-	// rolled; RollMode the mode the roll had and SuggestedMode the server's suggestion
-	// ("normal", "advantage" or "disadvantage"; empty is normal). A mode that is not the
-	// suggestion keeps its reason apart (ReasonID, a combat_reasons row, or RequestID,
-	// the answered request): free text never goes in an event. Requested is the mode a
-	// player asked the master for; Canceled says the request was taken back.
-	// CriticalOnHit says a hit was a critical hit by the target's condition.
+	// The mode of a d20 roll (combat_advantage.go, combat_rollmode.go). Counted is the index (0 or 1) of the die that counts
+	// among the two, in the order they were rolled; RollMode the mode the roll had and SuggestedMode the server's suggestion
+	// ("normal", "advantage" or "disadvantage"; empty is normal). A mode that is not the suggestion keeps its reason apart
+	// (ReasonID, a combat_reasons row, or RequestID, the answered request): free text never goes in an event. Requested is the
+	// mode a player asked the master for; Canceled says the request was taken back. CriticalOnHit says a hit was a critical hit
+	// by the target's condition.
 	Counted       int32  `json:"counted,omitempty"`
 	RollMode      string `json:"roll_mode,omitempty"`
 	SuggestedMode string `json:"suggested_mode,omitempty"`
