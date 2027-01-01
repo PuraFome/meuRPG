@@ -1,0 +1,142 @@
+-- The copy of who "Remover do combate" takes out of a running fight, and its way back (combat_undo_removal.go).
+
+-- name: KeepLeavers :one
+-- The rows that leave or change with the combatants ids, whole, by table: the ones the foreign keys delete, what they put on
+-- others, the open windows, and what their characters hold outside the fight.
+SELECT jsonb_build_object(
+    'combatants', (SELECT jsonb_agg(to_jsonb(t)) FROM combatants AS t WHERE t.id = ANY(sqlc.arg(ids)::UUID[])),
+    'combatant_states', (SELECT jsonb_agg(to_jsonb(t)) FROM combatant_states AS t WHERE t.combatant_id = ANY(sqlc.arg(ids)::UUID[]) OR t.source_id = ANY(sqlc.arg(ids)::UUID[]) OR t.ends_combatant_id = ANY(sqlc.arg(ids)::UUID[])),
+    'spell_zones', (SELECT jsonb_agg(to_jsonb(t)) FROM spell_zones AS t WHERE t.owner_id = ANY(sqlc.arg(ids)::UUID[])),
+    'pending_damages', (SELECT jsonb_agg(to_jsonb(t)) FROM pending_damages AS t WHERE t.attacker_id = ANY(sqlc.arg(ids)::UUID[]) OR t.target_id = ANY(sqlc.arg(ids)::UUID[])),
+    'readied_actions', (SELECT jsonb_agg(to_jsonb(t)) FROM readied_actions AS t WHERE t.combatant_id = ANY(sqlc.arg(ids)::UUID[]) OR t.target_id = ANY(sqlc.arg(ids)::UUID[])),
+    'combat_holds', (SELECT jsonb_agg(to_jsonb(t)) FROM combat_holds AS t WHERE t.grappled_id = ANY(sqlc.arg(ids)::UUID[]) OR t.grappler_id = ANY(sqlc.arg(ids)::UUID[])),
+    'combat_hiding', (SELECT jsonb_agg(to_jsonb(t)) FROM combat_hiding AS t WHERE t.hider_id = ANY(sqlc.arg(ids)::UUID[]) OR t.observer_id = ANY(sqlc.arg(ids)::UUID[])),
+    'combat_hide_attempts', (SELECT jsonb_agg(to_jsonb(t)) FROM combat_hide_attempts AS t WHERE t.hider_id = ANY(sqlc.arg(ids)::UUID[])),
+    'hidden_reveals', (SELECT jsonb_agg(to_jsonb(t)) FROM hidden_reveals AS t WHERE t.caster_id = ANY(sqlc.arg(ids)::UUID[])),
+    'combat_helps', (SELECT jsonb_agg(to_jsonb(t)) FROM combat_helps AS t WHERE t.helper_combatant_id = ANY(sqlc.arg(ids)::UUID[]) OR t.ally_combatant_id = ANY(sqlc.arg(ids)::UUID[]) OR t.target_id = ANY(sqlc.arg(ids)::UUID[])),
+    'combat_surprised', (SELECT jsonb_agg(to_jsonb(t)) FROM combat_surprised AS t WHERE t.combatant_id = ANY(sqlc.arg(ids)::UUID[])),
+    'combat_contests', (SELECT jsonb_agg(to_jsonb(t)) FROM combat_contests AS t WHERE t.initiator_id = ANY(sqlc.arg(ids)::UUID[]) OR t.defender_id = ANY(sqlc.arg(ids)::UUID[])),
+    'hit_riders', (SELECT jsonb_agg(to_jsonb(t)) FROM hit_riders AS t WHERE t.attacker_id = ANY(sqlc.arg(ids)::UUID[]) OR t.target_id = ANY(sqlc.arg(ids)::UUID[])),
+    'roll_holds', (SELECT jsonb_agg(to_jsonb(t)) FROM roll_holds AS t WHERE t.combatant_id = ANY(sqlc.arg(ids)::UUID[])),
+    'roll_mode_requests', (SELECT jsonb_agg(to_jsonb(t)) FROM roll_mode_requests AS t WHERE t.combatant_id = ANY(sqlc.arg(ids)::UUID[]) OR t.target_id = ANY(sqlc.arg(ids)::UUID[])),
+    'opportunity_offers', (SELECT jsonb_agg(to_jsonb(t)) FROM opportunity_offers AS t WHERE t.mover_id = ANY(sqlc.arg(ids)::UUID[]) OR t.reactor_id = ANY(sqlc.arg(ids)::UUID[]) OR t.attack_pending_id IN (SELECT d.id FROM pending_damages AS d WHERE d.attacker_id = ANY(sqlc.arg(ids)::UUID[]) OR d.target_id = ANY(sqlc.arg(ids)::UUID[]))),
+    'reaction_windows', (SELECT jsonb_agg(to_jsonb(t)) FROM reaction_windows AS t WHERE t.encounter_id = sqlc.arg(encounter)::UUID AND (t.status = 'open' OR t.reactor_id = ANY(sqlc.arg(ids)::UUID[]) OR t.pending_damage_id IN (SELECT d.id FROM pending_damages AS d WHERE d.attacker_id = ANY(sqlc.arg(ids)::UUID[]) OR d.target_id = ANY(sqlc.arg(ids)::UUID[])))),
+    'reaction_holds', (SELECT jsonb_agg(to_jsonb(t)) FROM reaction_holds AS t WHERE t.encounter_id = sqlc.arg(encounter)::UUID AND (t.state = 'held' OR t.actor_id = ANY(sqlc.arg(ids)::UUID[]))),
+    'character_effects', (SELECT jsonb_agg(to_jsonb(t)) FROM character_effects AS t WHERE t.character_id = ANY(sqlc.arg(characters)::UUID[]) OR t.source_character_id = ANY(sqlc.arg(characters)::UUID[])),
+    'character_inspiration', (SELECT jsonb_agg(to_jsonb(t)) FROM character_inspiration AS t WHERE t.character_id = ANY(sqlc.arg(characters)::UUID[])),
+    'spell_casts', (SELECT jsonb_agg(to_jsonb(t)) FROM spell_casts AS t WHERE t.caster_id = ANY(sqlc.arg(characters)::UUID[]) AND t.status IN ('casting', 'active'))
+)::jsonb AS kept;
+
+-- name: ReadHomes :one
+-- What the characters hold outside the fight, in one order: kept as a removal left it, and compared before its undo.
+SELECT jsonb_build_object(
+    'character_effects', (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM character_effects AS t WHERE t.character_id = ANY(sqlc.arg(characters)::UUID[]) OR t.source_character_id = ANY(sqlc.arg(characters)::UUID[])),
+    'character_inspiration', (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.character_id) FROM character_inspiration AS t WHERE t.character_id = ANY(sqlc.arg(characters)::UUID[])),
+    'spell_casts', (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM spell_casts AS t WHERE t.caster_id = ANY(sqlc.arg(characters)::UUID[]) AND t.status IN ('casting', 'active'))
+)::jsonb AS home;
+
+-- name: InsertRemovedRows :one
+INSERT INTO removed_rows (encounter_id, kept, home) VALUES ($1, $2, $3)
+RETURNING id;
+
+-- name: TakeRemovedRows :one
+-- The one query that reads a copy: the undo's, which takes it away.
+DELETE FROM removed_rows WHERE id = $1 AND encounter_id = $2
+RETURNING kept, home;
+
+-- name: DeleteRemovedRowsOfEncounter :exec
+DELETE FROM removed_rows WHERE encounter_id = $1;
+
+-- name: ClearForLeavers :exec
+-- Before RestoreLeavers: what is still there of the rows it writes, and what the removal gave the characters.
+WITH k AS (SELECT sqlc.arg(kept)::jsonb AS j),
+combatant_states_gone AS (
+    DELETE FROM combatant_states AS t WHERE t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combatant_states', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
+),
+readied_actions_gone AS (
+    DELETE FROM readied_actions AS t WHERE t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'readied_actions', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
+),
+opportunity_offers_gone AS (
+    DELETE FROM opportunity_offers AS t WHERE t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'opportunity_offers', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
+),
+reaction_windows_gone AS (
+    DELETE FROM reaction_windows AS t WHERE t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'reaction_windows', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
+),
+reaction_holds_gone AS (
+    DELETE FROM reaction_holds AS t WHERE t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'reaction_holds', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
+),
+character_effects_gone AS (
+    DELETE FROM character_effects AS t WHERE t.character_id = ANY(sqlc.arg(characters)::UUID[]) OR t.source_character_id = ANY(sqlc.arg(characters)::UUID[]) RETURNING t.character_id
+),
+character_inspiration_gone AS (
+    DELETE FROM character_inspiration AS t WHERE t.character_id = ANY(sqlc.arg(characters)::UUID[]) RETURNING t.character_id
+),
+spell_casts_gone AS (
+    DELETE FROM spell_casts AS t WHERE (t.caster_id = ANY(sqlc.arg(characters)::UUID[]) AND t.status IN ('casting', 'active')) OR t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'spell_casts', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
+)
+SELECT 1;
+
+-- name: RestoreLeavers :exec
+-- Writes the rows KeepLeavers kept, with their ids.
+WITH k AS (SELECT sqlc.arg(kept)::jsonb AS j),
+combatants_back AS (
+    INSERT INTO combatants SELECT (jsonb_populate_record(NULL::combatants, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combatants', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+combatant_states_back AS (
+    INSERT INTO combatant_states SELECT (jsonb_populate_record(NULL::combatant_states, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combatant_states', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+spell_zones_back AS (
+    INSERT INTO spell_zones SELECT (jsonb_populate_record(NULL::spell_zones, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'spell_zones', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+pending_damages_back AS (
+    INSERT INTO pending_damages SELECT (jsonb_populate_record(NULL::pending_damages, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'pending_damages', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+readied_actions_back AS (
+    INSERT INTO readied_actions SELECT (jsonb_populate_record(NULL::readied_actions, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'readied_actions', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+combat_holds_back AS (
+    INSERT INTO combat_holds SELECT (jsonb_populate_record(NULL::combat_holds, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combat_holds', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+combat_hiding_back AS (
+    INSERT INTO combat_hiding SELECT (jsonb_populate_record(NULL::combat_hiding, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combat_hiding', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+combat_hide_attempts_back AS (
+    INSERT INTO combat_hide_attempts SELECT (jsonb_populate_record(NULL::combat_hide_attempts, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combat_hide_attempts', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+hidden_reveals_back AS (
+    INSERT INTO hidden_reveals SELECT (jsonb_populate_record(NULL::hidden_reveals, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'hidden_reveals', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+combat_helps_back AS (
+    INSERT INTO combat_helps SELECT (jsonb_populate_record(NULL::combat_helps, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combat_helps', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+combat_surprised_back AS (
+    INSERT INTO combat_surprised SELECT (jsonb_populate_record(NULL::combat_surprised, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combat_surprised', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+combat_contests_back AS (
+    INSERT INTO combat_contests SELECT (jsonb_populate_record(NULL::combat_contests, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combat_contests', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+hit_riders_back AS (
+    INSERT INTO hit_riders SELECT (jsonb_populate_record(NULL::hit_riders, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'hit_riders', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+roll_holds_back AS (
+    INSERT INTO roll_holds SELECT (jsonb_populate_record(NULL::roll_holds, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'roll_holds', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+roll_mode_requests_back AS (
+    INSERT INTO roll_mode_requests SELECT (jsonb_populate_record(NULL::roll_mode_requests, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'roll_mode_requests', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+opportunity_offers_back AS (
+    INSERT INTO opportunity_offers SELECT (jsonb_populate_record(NULL::opportunity_offers, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'opportunity_offers', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+reaction_windows_back AS (
+    INSERT INTO reaction_windows SELECT (jsonb_populate_record(NULL::reaction_windows, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'reaction_windows', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+reaction_holds_back AS (
+    INSERT INTO reaction_holds SELECT (jsonb_populate_record(NULL::reaction_holds, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'reaction_holds', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+character_effects_back AS (
+    INSERT INTO character_effects SELECT (jsonb_populate_record(NULL::character_effects, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'character_effects', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+),
+character_inspiration_back AS (
+    INSERT INTO character_inspiration SELECT (jsonb_populate_record(NULL::character_inspiration, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'character_inspiration', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+)
+INSERT INTO spell_casts SELECT (jsonb_populate_record(NULL::spell_casts, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'spell_casts', 'null'::jsonb), '[]'::jsonb)) AS x;
