@@ -6,8 +6,8 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The armor class on the master's line of an attack that Shield turned into a miss is the raised one it was compared
-// with; no player's line has a class (RN-20). These tests need the database (MEURPG_TEST_DATABASE_URL).
+// The armor class on the master's line of an attack Shield answered is the raised one it was compared with, whether
+// or not it stopped the hit; no player's line has a class (RN-20). These tests need the database (MEURPG_TEST_DATABASE_URL).
 
 // attackClasses are the armor classes of the attack lines the master reads, latest first; players must read none.
 func (a *armed) attackClasses(t *testing.T, e *playv1.Encounter) []int32 {
@@ -33,7 +33,7 @@ func TestRN20_TheMastersLineHasTheArmorClassShieldRaised(t *testing.T) {
 		raise int32
 	}{
 		"Shield stops the hit":    {face: 9, raise: 5},
-		"Shield does not stop it": {face: 19},
+		"Shield does not stop it": {face: 19, raise: 5},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -48,7 +48,7 @@ func TestRN20_TheMastersLineHasTheArmorClassShieldRaised(t *testing.T) {
 			if err != nil {
 				t.Fatalf("UseReaction() error = %v", err)
 			}
-			if stopped := res.GetOutcome() == playv1.ReactionOutcome_REACTION_OUTCOME_STOPPED; stopped != (tc.raise != 0) {
+			if stopped := res.GetOutcome() == playv1.ReactionOutcome_REACTION_OUTCOME_STOPPED; stopped != (tc.face == 9) {
 				t.Fatalf("outcome = %v", res.GetOutcome())
 			}
 			if after := a.attackClasses(t, e); len(after) != 1 || after[0] != before[0]+tc.raise {
@@ -78,6 +78,33 @@ func TestRN20_TheOtherHitShieldStoppedHasTheRaisedArmorClass(t *testing.T) {
 	}
 	if got := a.pendingStatus(t, first.GetId()); got != "discarded" {
 		t.Fatalf("the first hit is %q, want discarded", got)
+	}
+	after := a.attackClasses(t, e)
+	if len(after) != 2 || after[0] != before[0]+5 || after[1] != before[1]+5 {
+		t.Errorf("the master reads the classes %v, want both %d", after, before[0]+5)
+	}
+}
+
+// A hit that still waits when Shield goes up is compared with the raised class and stands: its line has that class.
+func TestRN20_TheOtherHitShieldDidNotStopHasTheRaisedArmorClass(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.castersFightNPCFirst(t)
+	first := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(19)).GetPendingDamage()
+	if _, err := a.declineReaction(t, a.ana, e, first.GetId()); err != nil {
+		t.Fatalf("DeclineReaction() error = %v", err)
+	}
+	a.execSQL(t, `UPDATE combatants SET action_used = false, attacks_made = 0 WHERE id = $1`, a.id(t, "Capitão Goblin"))
+	second := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9)).GetPendingDamage()
+	before := a.attackClasses(t, e)
+	if len(before) != 2 || before[0] != before[1] {
+		t.Fatalf("the master reads the classes %v, want two alike", before)
+	}
+	if _, err := a.useReaction(t, a.ana, e, second.GetId(), slotOfLevel(1)); err != nil {
+		t.Fatalf("UseReaction() error = %v", err)
+	}
+	if got := a.pendingStatus(t, first.GetId()); got != "awaiting_roll" {
+		t.Fatalf("the first hit is %q, want awaiting_roll", got)
 	}
 	after := a.attackClasses(t, e)
 	if len(after) != 2 || after[0] != before[0]+5 || after[1] != before[1]+5 {

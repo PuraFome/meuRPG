@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -88,14 +89,23 @@ func TestRN10_ThePublicMarkOfACurseIsOnTheCursedCreatureAlone(t *testing.T) {
 	}
 }
 
-// The caster's row is not read by another player; the line of the spell's end still is.
+// The caster's row is not read by another player: their line of the spell's end names the marked creature alone.
 func TestRN10_TheTableReadsTheEndOfAMarkOnItsLine(t *testing.T) {
 	t.Parallel()
 	a, e := markedGoblin(t)
 	a.dropConcentration(t, e)
-	for who, u := range map[string]*user{"the master": a.master, "Ana": a.ana, "Caio": a.caio} {
-		if a.endedLine(t, u, e) == nil {
+	both := []string{"Goblin", "Pensantus"}
+	for who, tc := range map[string]struct {
+		u    *user
+		want []string
+	}{"the master": {a.master, both}, "Ana": {a.ana, both}, "Caio": {a.caio, both[:1]}, "Bia": {a.bia, both[:1]}} {
+		line := a.endedLine(t, tc.u, e)
+		if line == nil {
 			t.Errorf("%s reads no ending line", who)
+			continue
+		}
+		if got := slices.Sorted(slices.Values(line.GetEffect().GetTargetLabels())); !slices.Equal(got, tc.want) {
+			t.Errorf("%s reads the end of the mark on %v, want %v", who, got, tc.want)
 		}
 	}
 }
