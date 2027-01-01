@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -126,5 +127,47 @@ func TestAHitWithNoAttackRollIsTheSameFromASeenAndAHiddenCaster(t *testing.T) {
 	}
 	if !seen[0].GetNoAttackRoll() || seen[0].GetActorLabel() != "" {
 		t.Errorf("the hit = %v, want nobody's name and no attack roll", seen[0])
+	}
+}
+
+// fogBlowOnToren has the bandit hit Toren on the map with fog and, before the master applies the damage, stay next to him
+// or go to the guard room, which no character sees: it returns what Caio's stream sent of the hit, and the bandit's name.
+func fogBlowOnToren(t *testing.T, outOfSight bool) (hits []*playv1.WatchGameSessionResponse_AttackHit, name string) {
+	t.Helper()
+	w := newWorld(t)
+	toren, bandit := w.banditsTurn()
+	id := w.banditsBlow(toren, bandit)
+	if outOfSight {
+		w.placeForced(w.master, w.encounter.GetId(), placement{bandit.GetId(), 22, 2})
+	}
+	now := must(w.caio.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+	if reads := slices.ContainsFunc(now.GetCombatants(), func(c *playv1.Combatant) bool { return c.GetId() == bandit.GetId() }); reads == outOfSight {
+		t.Fatalf("Caio reads the bandit: %v, with it out of sight: %v", reads, outOfSight)
+	}
+	caio := w.watchStream(w.caio)
+	w.settle(caio)
+	from := caio.count()
+	w.applyBlow(id, 11)
+	w.settle(caio)
+	return hitsOf(caio, from), bandit.GetLabel()
+}
+
+// The hit's sentence names the attacker only when the reader sees it: on a map with fog, the target's player hears the
+// same hit from an attacker in their sight and from one out of it, and only the first has the name.
+func TestAHitNamesTheAttackerOnlyWhenItsReaderSeesIt(t *testing.T) {
+	seen, name := fogBlowOnToren(t, false)
+	unseen, _ := fogBlowOnToren(t, true)
+	if len(seen) != 1 || len(unseen) != 1 {
+		t.Fatalf("Caio hears %v and %v, want one hit in each", seen, unseen)
+	}
+	if got := seen[0].GetActorLabel(); got != name {
+		t.Errorf("the attacker in sight is named %q, want %q", got, name)
+	}
+	if got := unseen[0].GetActorLabel(); got != "" {
+		t.Errorf("the attacker out of sight is named %q, want no name", got)
+	}
+	seen[0].ActorLabel, unseen[0].ActorLabel = "", ""
+	if !proto.Equal(seen[0], unseen[0]) {
+		t.Errorf("but for the name, the hit of the seen attacker = %v, of the unseen one = %v", seen[0], unseen[0])
 	}
 }
