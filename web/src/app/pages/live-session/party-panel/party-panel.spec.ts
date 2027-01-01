@@ -198,7 +198,7 @@ describe("PartyPanel: everyone's passive Perception, for the master", () => {
       pensantusVitals({ characterId: 'b', name: 'Vela', passivePerception: 17 }),
     ]);
     const line = el.querySelector('.mo-passive')!;
-    expect(flat(line.querySelector('p'))).toBe('visibility Percepção passiva · só você vê');
+    expect(flat(line.querySelector('p'))).toBe('visibilityPercepção passiva · só você vê');
     expect(Array.from(line.querySelectorAll('li'), flat)).toEqual(['Vela 17', 'Bren 12']);
     expect(line.querySelector('li b')?.textContent).toBe('17');
     // Over the rows.

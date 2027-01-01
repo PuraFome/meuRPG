@@ -28,6 +28,7 @@ export function toVitalsVm(v: CharacterVitals): VitalsVm {
     hitPointsTemporary: v.hitPointsTemporary,
     hitPointsMaxBonus: v.hitPointsMaxBonus,
     exhaustionLevel: v.exhaustionLevel,
+    passivePerception: v.passivePerception,
     attunementOpen: v.attunementOpen,
     prepareOpen: v.prepareOpen,
     armorClassBase: v.armorClassBase,

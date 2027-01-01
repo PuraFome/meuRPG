@@ -213,6 +213,7 @@ Only player characters have a row; an NPC's combat HP lives on `combatants`.
 **Without a row the character is whole**: full HP, nothing used.
 The row is born at the master's first correction.
 The name is "vitals" because a character's *state* already means the lifecycle.
+The maximums that travel with them, and the passive Perception, are derived from the sheet on every read: they are no column.
 
 | Column | Meaning |
 | --- | --- |

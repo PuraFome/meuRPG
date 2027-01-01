@@ -35,6 +35,8 @@ export interface VitalsVm {
   readonly hitPointsMaxBonus?: number;
   /** The level of exhaustion, 0 to 6 (the master sets it); from level 4 `hitPointsMax` is already half the sheet's. Absent as 0. */
   readonly exhaustionLevel?: number;
+  /** The passive Perception on the sheet, as the master's "Grupo" lists it; absent or 0 for an older copy. */
+  readonly passivePerception?: number;
   /** The base armor class an effect that lasts gives (Armadura Arcana: 13 + Destreza); absent or 0 without one. */
   readonly armorClassBase?: number;
   /** The floor an effect puts under the armor class (Pele de Árvore: 16); absent or 0 without one. */

@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -49,6 +49,13 @@ export class PartyPanel {
 
   /** "Ajustar" on a row. */
   readonly adjust = output<VitalsVm>();
+
+  /** Everyone's passive Perception, from the highest; a copy that carries none is left out. */
+  protected readonly passives = computed(() =>
+    this.party()
+      .filter((v) => (v.passivePerception ?? 0) > 0)
+      .sort((a, b) => (b.passivePerception ?? 0) - (a.passivePerception ?? 0)),
+  );
 
   protected readonly aidTag = aidTagForMaster;
   protected readonly percent = hitPointsPercent;

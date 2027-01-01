@@ -1913,9 +1913,14 @@ type CharacterVitals struct {
 	// character whose class prepares, and the player's save (with the same list too) spends it
 	// (SRD 5.1). A short rest neither opens nor closes it. The master needs no window. Only the
 	// master and the character's player read it.
-	PrepareOpen   bool `protobuf:"varint,107,opt,name=prepare_open,json=prepareOpen,proto3" json:"prepare_open,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PrepareOpen bool `protobuf:"varint,107,opt,name=prepare_open,json=prepareOpen,proto3" json:"prepare_open,omitempty"`
+	// The passive Perception on the character's sheet (DerivedSheet.passive_perception):
+	// the sheet's own number, with nothing of the light where the character stands.
+	// Read as the rest of the vitals: by the master, whose "Grupo" panel lists
+	// everyone's, and by the character's own player.
+	PassivePerception int32 `protobuf:"varint,110,opt,name=passive_perception,json=passivePerception,proto3" json:"passive_perception,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CharacterVitals) Reset() {
@@ -2128,6 +2133,13 @@ func (x *CharacterVitals) GetPrepareOpen() bool {
 		return x.PrepareOpen
 	}
 	return false
+}
+
+func (x *CharacterVitals) GetPassivePerception() int32 {
+	if x != nil {
+		return x.PassivePerception
+	}
+	return 0
 }
 
 // ActiveState is a temporary state that is on for a character. The numbers about the
@@ -6635,8 +6647,7 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\baudience\x18\a \x01(\v2\x1d.meurpg.play.v1.ImageAudienceR\baudience\"a\n" +
 	"\rImageAudience\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.meurpg.play.v1.ImageAudienceKindR\x04kind\x12\x19\n" +
-	"\buser_ids\x18\x02 \x03(\tR\auserIds\"\xf2\n" +
-	"\n" +
+	"\buser_ids\x18\x02 \x03(\tR\auserIds\"\xa1\v\n" +
 	"\x0fCharacterVitals\x12!\n" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12$\n" +
@@ -6668,7 +6679,8 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\x1anatural_recovery_allowance\x18h \x01(\x05R\x18naturalRecoveryAllowance\x12'\n" +
 	"\x0fattunement_open\x18i \x01(\bR\x0eattunementOpen\x12&\n" +
 	"\x0farmor_class_min\x18j \x01(\x05R\rarmorClassMin\x12!\n" +
-	"\fprepare_open\x18k \x01(\bR\vprepareOpen\x1aC\n" +
+	"\fprepare_open\x18k \x01(\bR\vprepareOpen\x12-\n" +
+	"\x12passive_perception\x18n \x01(\x05R\x11passivePerception\x1aC\n" +
 	"\x15HitDiceUsedByDieEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xb4\x01\n" +
