@@ -296,33 +296,27 @@ describe("FogMap, a player's map with fog", () => {
   ] as const;
   const same = (a: number[], b: number[]) => a.forEach((n, i) => expect(n).toBeCloseTo(b[i], 0));
 
+  // At scale 1 and in place the view is untouched (it follows), so a touched view is a zoomed one.
   for (const [side, , grown] of SIDES) {
-    for (const zoom of ['at scale 1', 'at a limit of the pan']) {
-      it(`keeps every square in place when the window grows ${side}, the view touched ${zoom}`, () => {
-        const limits = zoom === 'at scale 1' ? [null] : SIDES.map(([, drag]) => drag);
-        for (const limit of limits) {
-          const map = create(MIDDLE);
-          map.size(600, 440);
-          map.press('Ampliar');
-          if (limit) {
-            map.press('Ampliar');
-            map.press('Ampliar');
-            map.drag(limit[0], limit[1]);
-          } else {
-            map.press('Reduzir');
-          }
-          const held = map.place();
-          map.see(grown);
-          same(map.place(), held);
+    it(`keeps every square in place when the window grows ${side}, the view at a limit of the pan`, () => {
+      for (const [, limit] of SIDES) {
+        const map = create(MIDDLE);
+        map.size(600, 440);
+        map.press('Ampliar');
+        map.press('Ampliar');
+        map.press('Ampliar');
+        map.drag(limit[0], limit[1]);
+        const held = map.place();
+        map.see(grown);
+        same(map.place(), held);
 
-          map.press(FIT);
-          const fresh = create(MIDDLE, { vision: grown });
-          fresh.size(600, 440);
-          same(map.place(), fresh.place());
-          TestBed.resetTestingModule();
-        }
-      });
-    }
+        map.press(FIT);
+        const fresh = create(MIDDLE, { vision: grown });
+        fresh.size(600, 440);
+        same(map.place(), fresh.place());
+        TestBed.resetTestingModule();
+      }
+    });
   }
 
   it('moves a token by a quarter of a square with an arrow, a whole one with Shift, without touching the view', () => {
