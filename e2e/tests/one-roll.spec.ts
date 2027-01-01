@@ -21,7 +21,8 @@ for (const width of [390, 1280]) {
       await card.getByRole('button', { name: 'Rolar dano' }).press('Enter');
       await expect(card.getByRole('button', { name: 'Aplicar nos 2' })).toBeVisible();
       await expect(card).toContainText(/Resistência a fogo/);
-      const rows = card.getByRole('listitem');
+      // One per target: a row's own steps are a list inside it.
+      const rows = card.getByRole('list', { name: 'Quem foi pego' }).locator('> li');
       await expect(rows).toHaveCount(2);
       const names = (await card.getByRole('button', { name: /^Mais ações para / }).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')!))).map((label) =>
         label.replace('Mais ações para ', ''),
