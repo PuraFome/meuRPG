@@ -3,6 +3,8 @@ package leaktest
 import (
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -11,7 +13,8 @@ import (
 // nothing of what another player or the table screen reads (RN-20).
 
 // passiveRead gives Ana's character the skill and reads what everyone is told, with the number the master reads for
-// her character beside it.
+// her character beside it. Then the master changes her vitals, and Caio's live session and stream are read too: the
+// vitals, the passive number among them, travel in both.
 func passiveRead(t *testing.T, skill string) (map[string]string, int32) {
 	t.Helper()
 	q := newQuietSaveTable(t, false)
@@ -36,7 +39,41 @@ func passiveRead(t *testing.T, skill string) (map[string]string, int32) {
 	}
 	reads := q.reads(t)
 	delete(reads, "Ana") // her own character's number is hers to read
+	reads["Caio's session"], reads["Caio's stream"] = othersVitals(t, w, id)
 	return reads, passive
+}
+
+// othersVitals has the master change the character's hit points and returns Caio's live session and the kinds of the
+// events on his stream, neither of which may carry the character's vitals.
+func othersVitals(t *testing.T, w *world, characterID string) (session, stream string) {
+	t.Helper()
+	ctx := t.Context()
+	master, other := w.watchStream(w.master), w.watchStream(w.caio)
+	must(w.master.play.AdjustCharacterVitals(ctx, rq(&playv1.AdjustCharacterVitalsRequest{
+		CampaignId: w.campaign, CharacterId: characterID, IdempotencyKey: newKey(), ExpectedRevision: w.master.revisionOf(w, characterID), HitPointsCurrent: proto.Int32(5),
+	})))
+	w.settle(master, other)
+	told := func(sw *streamWatcher) bool {
+		for _, ev := range sw.since(0) {
+			if ev.GetVitalsChanged().GetVitals().GetCharacterId() == characterID {
+				return true
+			}
+		}
+		return false
+	}
+	if !told(master) {
+		t.Error("the master's stream never carried the change: the control is missing")
+	}
+	if told(other) {
+		t.Error("another player's stream carries the character's vitals")
+	}
+	res := must(w.caio.play.GetLiveSession(ctx, rq(&playv1.GetLiveSessionRequest{CampaignId: w.campaign})))
+	for _, v := range res.GetVitals() {
+		if v.GetCharacterId() == characterID {
+			t.Errorf("another player's live session carries the character's vitals: passive Perception %d", v.GetPassivePerception())
+		}
+	}
+	return normalizeRead(readRevision.ReplaceAllString(jsonOf(res), `"revision":0`)), gameHints(other.since(0))
 }
 
 func TestRN20_APassivePerceptionChangesNothingAnotherPlayerReads(t *testing.T) {
