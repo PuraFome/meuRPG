@@ -9,7 +9,7 @@ import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { EffectsClient } from '../../../../core/effects/effects-client';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
-import { settle } from '../../../../../test-settle';
+import { nextTurn, settle } from '../../../../../test-settle';
 import { ParryOffer } from './parry-offer';
 import { ReactionQueue } from './reaction-queue';
 import { MasterReleases } from './master-releases';
@@ -213,7 +213,7 @@ describe("the master's offers in the queue (#557)", () => {
 
   it('focuses the first offer, not a card below it', async () => {
     const { el } = setup([resistance(), dragonSave(ReactionKind.CONCENTRATION_SAVE)]);
-    await new Promise((done) => setTimeout(done));
+    await nextTurn();
     expect(el.querySelector('.card')).not.toBeNull();
     const offer = el.querySelector('[data-testid="resistance-offer"]')!;
     expect(offer.contains(document.activeElement)).toBe(true);
