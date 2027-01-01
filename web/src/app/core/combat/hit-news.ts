@@ -27,8 +27,6 @@ export class HitNews {
   ) {
     const show = (hurt: Hurt) => {
       this.left = TOAST_MS;
-      // A new time for the same words: the count below starts over.
-      shown.set(null);
       shown.set(hurt);
       this.version.update((n) => n + 1);
     };

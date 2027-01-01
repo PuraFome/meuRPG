@@ -29,11 +29,7 @@ export interface OwnHitPoints {
  */
 @Component({
   selector: 'app-own-numbers',
-  // Only what changed is read, so the line is not news again when a hit leaves.
   host: {
-    // The player's card only: the master's line is no live region.
-    '[attr.role]': "player() ? 'status' : null",
-    '[attr.aria-atomic]': "player() ? 'false' : null",
     '[class.block]': 'block()',
     '[class.hurt]': '!!hit()',
   },
@@ -88,8 +84,6 @@ export class OwnNumbers {
   readonly hit = input('');
   /** Its short form, which the one row shows. */
   readonly hitShort = input('');
-  /** The player's own card: what changes is said. */
-  readonly player = input(false);
   /** The card's own block off the turn: the hit points large, the rest beside them, one height in every state. */
   readonly block = input(false);
 

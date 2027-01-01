@@ -115,7 +115,7 @@
     <app-joint-pill [text]="text" />
   }
   @if (blockOwn(); as me) {
-    <app-own-numbers [block]="true" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" [hit]="hit()" [hitShort]="short()" [player]="true" />
+    <app-own-numbers role="status" aria-atomic="false" [block]="true" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" [hit]="hit()" [hitShort]="short()" />
   }
 
   @if (gone(); as g) {
@@ -128,7 +128,7 @@
     } @else {
     <ng-container *ngTemplateOutlet="notes" />
     <app-rage-status class="turn__rage" [subject]="me" [busy]="busy()" (endRage)="endRage.emit(me.id)" />
-    <app-own-numbers class="turn__numbers" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" [hit]="hit()" [hitShort]="short()" [player]="true" />
+    <app-own-numbers class="turn__numbers" role="status" aria-atomic="false" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" [hit]="hit()" [hitShort]="short()" />
     @if (banner().joint) {
       <div class="turn__end">
         <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" />
