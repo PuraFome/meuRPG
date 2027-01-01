@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -20,6 +21,7 @@ func takeOutLeft(t *testing.T, who string, log *playv1.ListCombatLogResponse, na
 				return false
 			}
 			alone := &playv1.CombatLogEntry{Id: e.GetId(), Kind: e.GetKind(), At: e.GetAt(), Round: e.GetRound(), ActorLabel: e.GetActorLabel(), Seq: e.GetSeq()} // Seq: the master's copy numbers its lines
+			alone.Undoable = e.GetUndoable() && strings.HasSuffix(who, "master")                                                                                  // "Desfazer" takes the removal back (#2087), for the master alone
 			if !proto.Equal(e, alone) {
 				t.Errorf("%s: the line of who left says more than the name: %v", who, e)
 			}
