@@ -78,7 +78,7 @@ export function zoneMoveList(
   const owner = combatants.find((c) => c.id === zone.ownerCombatantId);
   const playerEyes = mover === 'actFor' && !!owner && isPlayer(owner);
   const listed = targetOrder(combatants, zone.ownerCombatantId, true, true).filter(
-    (c) => !c.defeated && !(playerEyes && c.hidden && c.id !== owner?.id),
+    (c) => !(playerEyes && c.hidden && c.id !== owner?.id),
   );
   const spared = new Set(zone.sparedIds ?? []);
   const rows = listed.map((c) =>

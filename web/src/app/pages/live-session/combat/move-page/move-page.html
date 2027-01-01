@@ -151,7 +151,7 @@
           </div>
         } @else {
           <app-move-status
-            [layers]="isMaster() || jumping() ? null : layers()"
+            [layers]="isMaster() || jumping() || lockedDoor() ? null : layers()"
             [options]="options()"
             [summary]="summary()"
             [canDisengage]="canDisengage()"

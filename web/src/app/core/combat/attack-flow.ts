@@ -176,7 +176,7 @@ export function targetOrder<T extends Pick<Combatant, 'id' | 'side' | 'defeated'
   const who = list.find((c) => c.id === actorId);
   const later = (c: T) => Number(isHostile(who!.side, c.side) !== harms);
   const listed = (c: T) => !c.defeated && (keep || c !== who);
-  return who ? list.filter(listed).sort((a, b) => later(a) - later(b)) : list;
+  return list.filter(listed).sort((a, b) => (who ? later(a) - later(b) : 0));
 }
 
 /** A creature that is out of the fight or at 0 hit points: it does not stand. */

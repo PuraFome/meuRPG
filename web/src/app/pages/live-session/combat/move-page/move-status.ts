@@ -36,9 +36,9 @@ export interface MoveSummary {
   imports: [MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (door()) {
-      <p class="status__text" role="status">{{ hint }}</p>
-    }
+    <div role="status" data-testid="door-hint" [class]="door() ? 'status' : 'mr-visually-hidden'">
+      <p [class.status__text]="door()">{{ door() ? hint : '' }}</p>
+    </div>
     @switch (summary().kind) {
       @case ('ok') {
         <div class="status" role="status">

@@ -62,7 +62,7 @@ export class MoveRow {
     () =>
       !this.reading() &&
       this.line().canMove &&
-      closedDoorBeside(this.layers(), heldSquares(this.own())),
+      closedDoorBeside(this.layers(), this.own().placed ? heldSquares(this.own()) : []),
   );
   /** The wait is the master's: the turn card says it once, so the row does not. */
   protected readonly masterWait = computed(() => isMasterWait(this.locked()));
