@@ -99,7 +99,7 @@ export class CastBefore {
   }
 
   /** The copy of the key last sent; `reply` only with a page that had no combat. */
-  of(reply: Encounter): Encounter {
+  of<R extends Encounter | null>(reply: R): Encounter | R {
     return this.copy ?? reply;
   }
 }
