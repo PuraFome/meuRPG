@@ -15,9 +15,14 @@ import type { Vision } from '../../core/maps/vision';
 import { metersFixed, metersText } from '../../core/units';
 import { CombatMap, type Chosen, type CombatMapImage, type Reach } from '../combat-map/combat-map';
 import { ZoneSwatch } from '../combat-map/zone-layer/zone-swatch';
+import { clampSquare, holdsToken } from './area-moves';
 import { nearPaths } from './area-near';
+import { AreaNudge } from './area-nudge';
 import { AreaOverlay } from './area-overlay';
+import { AreaWindow } from './area-window';
 import { NearOverlay } from './near-overlay';
+
+let nextId = 0;
 
 /**
  * Where a spell zone that moves goes ("Mover o Raio Lunar"), picked on the battle map the way a teleport square is: the zone's
@@ -25,6 +30,7 @@ import { NearOverlay } from './near-overlay';
  * (open floor: a wall does not cut it here, the server cuts it on commit; the sphere is drawn where the server's `answer` says
  * it stops), and the dashed ring is the range of the caster's move. A `rangeFt` of 0 holds nobody (the master's own move); with `warnsBeyond` a square past the ring can be picked.
  *
+ * - **Phone:** the map is the window of `app-area-window`; a square with a creature is picked too, framed, its diamond in the corner.
  * - **Pointer:** a click on a square picks it; one the range refuses is drawn as such and says why.
  * - **Keyboard:** the map is one focus stop; the arrows move the square (the first one starts from the zone's origin), Enter
  *   confirms. Every pick is spoken in the live region.
@@ -34,9 +40,22 @@ import { NearOverlay } from './near-overlay';
 @Component({
   selector: 'app-zone-move-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AreaOverlay, CombatMap, MatIconModule, NearOverlay, ZoneSwatch],
+  imports: [AreaNudge, AreaOverlay, AreaWindow, CombatMap, MatIconModule, NearOverlay, ZoneSwatch],
   template: `
+    <p class="hint" [id]="id" [class.mr-visually-hidden]="!win.touch()">
+      {{ win.touch() ? 'Toque para escolher o ponto; arraste para mover o mapa.' : '' }}
+      <span class="mr-visually-hidden">As setas movem o quadrado.</span>
+    </p>
+    <app-area-window
+      #win
+      [columns]="columns()"
+      [focus]="picked() ?? zone().origin ?? null"
+      [off]="!win.phone()"
+    >
     <app-combat-map
+      [cellPx]="win.cell()"
+      [squarePicker]="{ hintId: id, sides: win.phone() }"
+      (keydown)="keepKeyed($event, win)"
       [image]="image()"
       [mapName]="mapName()"
       [columns]="columns()"
@@ -58,6 +77,7 @@ import { NearOverlay } from './near-overlay';
         [rows]="rows()"
         [squares]="zone().squares"
         [origin]="zone().origin ?? null"
+        [corner]="win.phone() && taken(zone().origin)"
       />
       @if (sphere()) {
         @if (stop(); as stop) {
@@ -72,6 +92,7 @@ import { NearOverlay } from './near-overlay';
             [rows]="rows()"
             [squares]="[stop]"
             [origin]="stop"
+            [corner]="win.phone() && taken(stop)"
           />
         }
       } @else if (preview(); as p) {
@@ -80,16 +101,23 @@ import { NearOverlay } from './near-overlay';
           [rows]="rows()"
           [squares]="p.squares"
           [origin]="picked()"
+          [corner]="win.phone() && taken(picked())"
         />
       }
     </app-combat-map>
-    <ul class="mr-legend" aria-label="Legenda do mapa">
+    <ul legend class="mr-legend" aria-label="Legenda do mapa">
       <li><span class="zm__sw zm__sw--new" aria-hidden="true"></span>Nova posição</li>
       <li><span class="zm__sw zm__sw--now" aria-hidden="true"></span>Ponto atual</li>
       @if (sphere()) {
         <li class="zm__near"><app-zone-swatch [pattern]="0" [near]="true" />A até {{ nearText }}</li>
       }
     </ul>
+    </app-area-window>
+    <app-area-nudge
+      [shown]="win.phone() && win.small() && !!picked()"
+      [labelId]="id + '-nudge'"
+      (step)="nudge($event, win)"
+    />
     @if (refusal(); as text) {
       <div class="mr-notice mr-notice--danger" role="alert">
         <mat-icon aria-hidden="true">block</mat-icon>
@@ -104,6 +132,16 @@ import { NearOverlay } from './near-overlay';
       flex-direction: column;
       gap: var(--mr-space-3);
       min-width: 0;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: var(--mr-font-15);
+      line-height: 20px;
+    }
+
+    .mr-legend {
+      margin: 0;
     }
 
     .zm__near app-zone-swatch {
@@ -167,7 +205,10 @@ export class ZoneMoveMap {
   /** Enter on the map. */
   readonly confirm = output<void>();
 
+  protected readonly id = `zone-move-map-${nextId++}`;
   protected readonly spoken = signal('');
+  /** The last square picked, before the sheet hands it back in `picked`. */
+  private last: Square | null = null;
   protected readonly nearText = metersText(NEAR_FT);
   /** Where the sphere would stand, as the server says. */
   protected readonly stop = computed<Square | null>(() => {
@@ -209,7 +250,30 @@ export class ZoneMoveMap {
     return p?.refused ? zoneRangeText(p, this.rangeFt(), subject) : '';
   });
 
+  protected taken(at: Square | null | undefined): boolean {
+    return holdsToken(at ?? null, this);
+  }
+
+  /** "Ajustar o ponto": a square over, past the edge too for a player on a map with fog, who is not told where it is. */
+  protected nudge(by: Square, win: AreaWindow): void {
+    const at = this.picked();
+    if (at) {
+      const edge = !this.master() && this.fog() ? -1 : this.columns();
+      const to = { col: at.col + by.col, row: at.row + by.row };
+      const square = clampSquare(to, edge, this.rows());
+      this.choose(square);
+      win.keep({ kind: 'point', square });
+    }
+  }
+
+  protected keepKeyed(event: KeyboardEvent, win: AreaWindow): void {
+    if (event.key.startsWith('Arrow') && this.last) {
+      win.keep({ kind: 'point', square: this.last });
+    }
+  }
+
   protected choose(square: Square): void {
+    this.last = square;
     this.spoken.set(zoneSquareSpoken(square, this.previewOf(square)));
     this.pick.emit(square);
   }

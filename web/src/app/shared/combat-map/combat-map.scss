@@ -216,6 +216,11 @@
   touch-action: none;
 }
 
+// A square picker drags no token: a finger that starts on one pans the map.
+.cm--squares .cm__tk {
+  touch-action: pan-x pan-y;
+}
+
 .cm__tk--movable {
   cursor: grab;
 }

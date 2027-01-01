@@ -5,12 +5,14 @@
   [style.width.px]="widthPx()"
   [class.cm--scroll]="cellPx() !== null"
   [class.cm--pick]="!!pick()"
+  [class.cm--squares]="!!squarePicker()"
 >
   <div
     #surface
     class="cm__surface"
     role="group"
     [attr.tabindex]="canMove() ? 0 : null"
+    [attr.aria-describedby]="squarePicker()?.hintId"
     [attr.aria-label]="'Mapa de batalha ' + mapName() + ', com a grade de quadrados de 1,5 m'"
     [style.aspect-ratio]="aspect()"
     [class.cm--moves]="canMove()"

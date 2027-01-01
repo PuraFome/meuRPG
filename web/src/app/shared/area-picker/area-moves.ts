@@ -258,26 +258,28 @@ export function templateOf(
 }
 
 /** What the map draws of who stands where: a creature the players do not see counts for the master alone. */
-interface Standing {
+export interface Standing {
   combatants(): readonly Combatant[];
   master(): boolean;
   columns(): number;
   rows(): number;
 }
 
+/** The tokens drawn on the map that hold any of the squares. */
+export function tokensOn(squares: readonly Square[], on: Standing): readonly Combatant[] {
+  return on
+    .combatants()
+    .filter(
+      (c) =>
+        c.placed &&
+        (on.master() || !c.hidden) &&
+        standingSquares(c, null, on.columns(), on.rows()).some((s) =>
+          squares.some((at) => s.col === at.col && s.row === at.row),
+        ),
+    );
+}
+
 /** A token drawn on the map holds the square. */
 export function holdsToken(at: Square | null, on: Standing): boolean {
-  return (
-    !!at &&
-    on
-      .combatants()
-      .some(
-        (c) =>
-          c.placed &&
-          (on.master() || !c.hidden) &&
-          standingSquares(c, null, on.columns(), on.rows()).some(
-            (s) => s.col === at.col && s.row === at.row,
-          ),
-      )
-  );
+  return !!at && tokensOn([at], on).length > 0;
 }

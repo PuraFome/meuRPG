@@ -80,6 +80,10 @@ const HALF = 0.5;
       gap: var(--mr-space-2);
     }
 
+    .below:has(> .below__legend:empty:only-child) {
+      display: none;
+    }
+
     .below__legend {
       flex: 1;
       min-width: 0;

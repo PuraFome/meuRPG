@@ -14,6 +14,8 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
+import { AreaPlacement } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { seenText } from '../../../../core/combat/area-text';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import type { Square } from '../../../../core/combat/combat-grid';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -35,8 +37,11 @@ import {
   zoneRangeText,
 } from '../../../../core/combat/zone-move';
 import type { ZoneMoveTarget } from '../../../../core/combat/zone-move-target';
+import { NEAR_FT } from '../../../../core/combat/zone-pattern';
 import { metersText } from '../../../../core/units';
+import { tokensOn } from '../../../../shared/area-picker/area-moves';
 import { ZoneMoveMap } from '../../../../shared/area-picker/zone-move-map';
+import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -110,13 +115,10 @@ export class ZoneMoveSheet {
     const zone = this.zone();
     const of = zone?.ownerLabel ? ` de ${zone.ownerLabel}` : '';
     const cost = zone && zoneMoveCost(zone) === 'bonus' ? 'a ação bônus' : 'a ação';
-    if (!this.data.map) {
-      return `Até ${metersText(this.rangeFt())} do ponto atual. Gasta ${cost}${of}.`;
+    if (this.data.map && this.data.mover === 'master') {
+      return `Sem limite de alcance e sem gastar ${cost}${of}.`;
     }
-    if (this.data.mover === 'master') {
-      return `Para onde? Sem limite de alcance e sem gastar ${cost}${of}. As setas movem o quadrado.`;
-    }
-    return `Para onde? Até ${metersText(this.rangeFt())} do ponto atual. Gasta ${cost}${of}. As setas movem o quadrado.`;
+    return `Até ${metersText(this.rangeFt())} do ponto atual. Gasta ${cost}${of}.`;
   });
   private readonly preview = computed(() => {
     const zone = this.zone();
@@ -162,6 +164,24 @@ export class ZoneMoveSheet {
           warnsBeyond: this.warnsBeyond,
         })
       : null;
+  });
+  protected readonly phone = mediaQuery(PHONE_QUERY);
+  /** The line over the buttons of a phone: who the reader sees where the server's preview puts the area, or near the sphere. */
+  protected readonly seen = computed(() => {
+    const answer = this.rolls.answer();
+    const m = this.data.map;
+    const near = this.sphere();
+    const targets =
+      answer &&
+      m &&
+      tokensOn(near ? answer.nearSquares : answer.squares, {
+        combatants: () => this.combatants().filter((c) => !c.defeated),
+        master: () => this.master,
+        columns: () => m.columns,
+        rows: () => m.rows,
+      });
+    const words = targets && { targets };
+    return seenText(words, this.rolls.asking(), AreaPlacement.POINT, near ? NEAR_FT : 0);
   });
   /** A square other than where the zone already is, and one the range allows; for the sphere, one it moves to or hits. */
   protected readonly ready = computed(() => {
@@ -231,7 +251,7 @@ export class ZoneMoveSheet {
   /** A square picked on the map. The sphere asks the server, unless there is nothing to ask about. */
   protected pick(square: Square): void {
     this.picked.set(square);
-    if (this.sphere()) {
+    if (this.asks()) {
       this.error.set('');
       this.askRoll(square);
     }
@@ -244,9 +264,14 @@ export class ZoneMoveSheet {
 
   private askAgain(): void {
     const at = this.picked();
-    if (at && this.sphere() && !this.busy()) {
+    if (at && this.asks() && !this.busy()) {
       this.askRoll(at);
     }
+  }
+
+  /** The sphere always asks where it stops; another area only for a phone's line. */
+  private asks(): boolean {
+    return this.sphere() || this.phone();
   }
 
   protected toggle(id: string): void {

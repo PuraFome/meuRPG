@@ -9,6 +9,8 @@ export class SphereMovePreview {
   readonly answer = signal<PreviewSpellZoneMoveResponse | null>(null);
   /** The server's refusal of the preview, until another square is picked. */
   readonly error = signal('');
+  /** An answer is on its way. */
+  readonly asking = signal(false);
 
   private seq = 0;
 
@@ -22,6 +24,7 @@ export class SphereMovePreview {
     const seq = ++this.seq;
     this.answer.set(null);
     this.error.set('');
+    this.asking.set(!!to);
     if (!to) {
       return;
     }
@@ -34,6 +37,9 @@ export class SphereMovePreview {
       if (seq === this.seq) {
         this.error.set(zoneMoveError(err, this.rangeFt(), 'a esfera'));
       }
+    }
+    if (seq === this.seq) {
+      this.asking.set(false);
     }
   }
 }

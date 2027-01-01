@@ -106,7 +106,7 @@ describe('ZoneMoveMap on a phone', () => {
       await t.pick(25, 14);
       const html = t.el.querySelector('app-combat-map')!.innerHTML;
       TestBed.resetTestingModule();
-      return html.replace(/_ng\w+-\w+(="")?/g, '');
+      return html.replace(/zone-move-map-\d+/g, 'id');
     };
     expect(await draw([goblin, unseen])).toBe(await draw([goblin]));
   });
@@ -134,7 +134,8 @@ describe('ZoneMoveMap on a phone', () => {
   });
 
   it('steps past the edge only for a player on a map with fog', async () => {
-    const fog = { fogEnabled: true, states: new Uint8Array(48).fill(1) } as unknown as Vision;
+    const states = new Uint8Array(2400).fill(1);
+    const fog = { fogEnabled: true, states, tiles: [] } as unknown as Vision;
     const edge = async (over: Parameters<typeof setup>[0]) => {
       const t = await setup({ columns: 60, rows: 40, ...over });
       await t.press('Afastar o mapa');

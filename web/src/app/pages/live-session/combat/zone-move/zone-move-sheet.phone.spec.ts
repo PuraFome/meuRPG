@@ -151,10 +151,9 @@ describe('ZoneMoveSheet on a phone', () => {
 });
 
 describe('ZoneMoveSheet with a mouse', () => {
-  it('asks the server nothing for an area that is no sphere, and holds no height', async () => {
+  it('asks the server nothing for an area that is no sphere', async () => {
     const t = await open({ phone: false });
     await t.pick(7);
     expect(t.preview).not.toHaveBeenCalled();
-    expect(t.el.querySelector<HTMLElement>('.frame')!.style.height).toBe('');
   });
 });

@@ -19,6 +19,7 @@ import {
   stepSquare,
 } from '../../core/combat/combat-grid';
 import { clampCorner, spaceSide } from '../../core/combat/space';
+import { areaLine } from '../area-picker/area-moves';
 import { type Chosen, ChosenFrame } from './chosen-frame';
 import type { DoorSquare, MapLayers } from '../../core/maps/layers';
 import { conditionTags } from '../../core/combat/conditions';
@@ -150,6 +151,9 @@ export class CombatMap {
   readonly doorPicks = input(false);
   /** The "Vez" word above the one on turn: left out where the page is about one mover (the "Mover" page). */
   readonly showTurn = input(true);
+  /** A square picker's map: a tap on any token chooses its square, `hintId` describes the map, and with `sides` the line runs
+   * from side to side of the two squares. */
+  readonly squarePicker = input<{ readonly hintId: string; readonly sides: boolean } | null>(null);
 
   /** A drop the server refused for want of room: the outline stays where it was let go. */
   readonly refused = input<RefusedSpace | null>(null);
@@ -256,9 +260,8 @@ export class CombatMap {
     if (!frame || !token) {
       return null;
     }
-    const from = squareCenter(token, this.columns(), this.rows());
-    const to = squareCenter(frame.square, this.columns(), this.rows());
-    return { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+    const sides = this.squarePicker()?.sides;
+    return areaLine(token, frame.square, this.columns(), this.rows(), sides);
   });
 
   /** A forced drag in progress: the square the token left, and the line from it to where it is now. */
@@ -453,7 +456,8 @@ export class CombatMap {
   protected onClick(event: MouseEvent): void {
     // The mover's own token is its square (a creature in the air lands on it); another token is not a choice.
     const token = (event.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset['id'];
-    if (!this.pickSquares() || (token && token !== this.ownMoveId())) {
+    const taken = !this.squarePicker() && !!token && token !== this.ownMoveId();
+    if (!this.pickSquares() || taken) {
       return;
     }
     this.choose.emit(this.squareUnder(event));
