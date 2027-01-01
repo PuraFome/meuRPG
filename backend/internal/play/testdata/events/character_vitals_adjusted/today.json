@@ -30,5 +30,6 @@
     "wild_shape_hp": 2
   },
   "concentration_dc": 1,
-  "cast_id": "1"
+  "cast_id": "1",
+  "corrected": true
 }

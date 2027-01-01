@@ -63,6 +63,7 @@ func numbersOf(v *playv1.CharacterVitals) Numbers {
 // before and after, so the history can tell what the master changed and,
 // later, undo it, and what the change asked of a concentration.
 func Payload(before, after *playv1.CharacterVitals, asked Asked) ([]byte, error) {
+	asked.Corrected = Corrected(before, after)
 	b, err := json.Marshal(struct {
 		Before Numbers `json:"before"`
 		After  Numbers `json:"after"`
@@ -72,6 +73,11 @@ func Payload(before, after *playv1.CharacterVitals, asked Asked) ([]byte, error)
 		return nil, fmt.Errorf("encode the event payload: %w", err)
 	}
 	return b, nil
+}
+
+// Corrected says whether the hit points are not the same: current, temporary, maximum or a beast form's.
+func Corrected(a, b *playv1.CharacterVitals) bool {
+	return DamageTaken(a, b) > 0 || DamageTaken(b, a) > 0 || a.GetHitPointsMax() != b.GetHitPointsMax()
 }
 
 // HealRequest is the change of a player's character's vitals that a heal of amount makes, and the hit points it regains: up to
@@ -157,8 +163,9 @@ func SaveDC(taken int32) int32 {
 // Asked is what a change of hit points asked of a concentration, as its event keeps it, so that a retry of the change
 // answers the same DC: the DC and, for a spell cast outside a combat, its cast.
 type Asked struct {
-	DC     int32  `json:"concentration_dc,omitempty"`
-	CastID string `json:"cast_id,omitempty"`
+	DC        int32  `json:"concentration_dc,omitempty"`
+	CastID    string `json:"cast_id,omitempty"`
+	Corrected bool   `json:"corrected,omitempty"` // set by Payload, for a retry to say it again
 }
 
 // IsDown says whether the vitals are of a character at 0 hit points.

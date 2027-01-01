@@ -29,13 +29,13 @@ type adjustCall struct {
 
 // adjustRun is what the transaction of AdjustCharacterVitals leaves for after the commit.
 type adjustRun struct {
-	after        *playv1.CharacterVitals
-	repeated     bool
-	touched      *playdb.Encounter
-	check        concentrationCheck // what the damage asks of a spell the character concentrates on
-	visionMap    string             // the map whose fog the change touches
-	zonesEnded   bool               // a zone that changes what is seen ended with a concentration
-	shapeChanged bool
+	after               *playv1.CharacterVitals
+	repeated, corrected bool
+	touched             *playdb.Encounter
+	check               concentrationCheck // what the damage asks of a spell the character concentrates on
+	visionMap           string             // the map whose fog the change touches
+	zonesEnded          bool               // a zone that changes what is seen ended with a concentration
+	shapeChanged        bool
 }
 
 // readAdjustCall reads and checks the request. The refusals come in the order of the checks below.
@@ -174,7 +174,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if run.check.dc == 0 { // a combatant of the open combat: no cast outside it holds the concentration
 		run.check.dc = asked.dc
 	}
-	run.after = adjusted
+	run.after, run.corrected = adjusted, vitalsdiff.Corrected(before, adjusted)
 	s.tellAdjusted(h, call.m.CampaignID, *run)
 	return nil
 }
@@ -187,7 +187,7 @@ func (s *Service) adjustAgain(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if run.check, err = askedAgain(ctx, s.queries.WithTx(tx), call.charText, done.Payload); err != nil {
 		return err
 	}
-	return s.tellAdjustedAgain(ctx, tx, h, session, call)
+	return s.tellAdjustedAgain(ctx, tx, h, session, call, run.check.corrected)
 }
 
 // appendAdjustment writes the event of a correction, with what it asks of a concentration (concentrationAsked).
@@ -262,7 +262,7 @@ func (s *Service) leaveBeastForm(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 // tellAdjusted collects what the correction changed, for the streams and the fog once it is committed: the vitals, the combat
 // that shows them, and the fog when the beast's senses went away or a cloud did (MR-036).
 func (s *Service) tellAdjusted(h *hints, campaignID string, run adjustRun) {
-	h.tell(campaignID, vitalsHint(run.after))
+	h.tell(campaignID, vitalsHint(run.after, run.corrected))
 	if run.touched != nil {
 		s.tellEncounterRowAfter(h, campaignID, *run.touched)
 	}
@@ -277,7 +277,7 @@ func (s *Service) tellAdjusted(h *hints, campaignID string, run adjustRun) {
 // vitals as they stand and, at 0 hit points, creatures_changed (to the master and its player), the casts to the master only (a concentration that ended told the
 // players when its cast was public: that is not recovered), the combat that has the character as a player's combatant and the
 // fog of the map the correction touched.
-func (s *Service) tellAdjustedAgain(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call adjustCall) error {
+func (s *Service) tellAdjustedAgain(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call adjustCall, corrected bool) error {
 	h.replay()
 	q := s.queries.WithTx(tx)
 	campaignID := call.m.CampaignID
@@ -285,7 +285,7 @@ func (s *Service) tellAdjustedAgain(ctx context.Context, tx pgx.Tx, h *hints, se
 	if err != nil {
 		return err
 	}
-	h.tell(campaignID, vitalsHint(v))
+	h.tell(campaignID, vitalsHint(v, corrected))
 	if v.GetHitPointsCurrent() == 0 { // a concentration lost at 0 hit points sends creatures away
 		h.tell(campaignID, creaturesChangedEvent(v.GetPlayerUserId()))
 	}

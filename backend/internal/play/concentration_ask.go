@@ -74,7 +74,7 @@ func askedAgain(ctx context.Context, q *playdb.Queries, characterID string, payl
 	if err := json.Unmarshal(payload, &was); err != nil {
 		return concentrationCheck{}, fmt.Errorf("read the event payload: %w", err)
 	}
-	out := concentrationCheck{dc: was.DC}
+	out := concentrationCheck{dc: was.DC, corrected: was.Corrected}
 	if was.CastID == "" {
 		return out, nil
 	}
