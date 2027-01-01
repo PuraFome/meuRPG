@@ -485,7 +485,7 @@ describe('LiveSessionEvents: the one read of a walk', () => {
 
   /** The master's page in a combat at revision 3, with Brisa on turn; `square` is one square of her walk. */
   function onTurn() {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const combat = new CombatState();
     combat.apply(
       encounter({
@@ -555,5 +555,32 @@ describe('LiveSessionEvents: the one read of a walk', () => {
     await vi.advanceTimersByTimeAsync(2000);
     square();
     expect(await reads()).toHaveLength(2);
+  });
+
+  it('reads a walk made while a hint’s read hangs once that read is 2 s old', async () => {
+    const { square, offer, loader } = onTurn();
+    loader.loadCombat.mockReturnValueOnce(new Promise(() => undefined));
+    offer();
+    await vi.advanceTimersByTimeAsync(500);
+    square();
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(loader.loadCombat.mock.calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(loader.loadCombat.mock.calls).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(loader.loadCombat.mock.calls).toHaveLength(2);
+  });
+
+  it('reads nothing for a walk when the hint’s read answers in time', async () => {
+    const { square, offer, loader } = onTurn();
+    let answer!: () => void;
+    loader.loadCombat.mockReturnValueOnce(new Promise<void>((resolve) => (answer = resolve)));
+    offer();
+    await vi.advanceTimersByTimeAsync(500);
+    square();
+    await vi.advanceTimersByTimeAsync(500);
+    answer();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(loader.loadCombat.mock.calls).toHaveLength(1);
   });
 });
