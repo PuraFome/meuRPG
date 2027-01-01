@@ -346,10 +346,11 @@ describe('CombatView, the contests of the player (W7-X)', () => {
       windows: [shield],
       contests: contestState({ contests: [defending()] }),
     });
-    // Both sheets are closed without an answer, whichever opens first.
+    // Both sheets are closed without an answer, whichever opens first: each with what its sheet closes with.
     for (let i = 0; i < 2; i++) {
       await settle(fixture);
-      closes[i]?.next(null);
+      const answering = opened[i]?.component === ContestAnswerSheet;
+      closes[i]?.next(answering ? { contestId: 'ct1' } : undefined);
       closes[i]?.complete();
     }
     await settle(fixture);
