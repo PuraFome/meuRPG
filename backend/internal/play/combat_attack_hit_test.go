@@ -186,7 +186,7 @@ func brisaCasterFight(t *testing.T) (*armed, *playv1.Encounter) {
 	id := a.master.bossCaster(t, a.campaignID, "Mago Sombrio", 7, []string{fireBolt}, spells, spells)
 	e := a.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: id}}, npcRolls: []int{20}, reveal: []string{"Mago Sombrio"},
-		at:      map[string][2]int32{"Mago Sombrio": {2, 5}, "Pensantus": {12, 12}, "Toren": {12, 14}, "Brisa": {5, 5}},
+		at:      map[string][2]int32{"Mago Sombrio": {2, 5}, "Pensantus": {16, 3}, "Toren": {18, 3}, "Brisa": {5, 5}},
 		players: map[string]int32{"Pensantus": 10, "Toren": 9, "Brisa": 8},
 	})
 	return a, e
