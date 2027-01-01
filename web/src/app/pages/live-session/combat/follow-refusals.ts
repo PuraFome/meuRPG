@@ -15,18 +15,21 @@ export interface RefusalsContext {
   readonly creatureOptions: () => ReadonlyMap<string, GetTurnOptionsResponse>;
   /** The player's own roll of damage that waits. */
   readonly ownPendingRoll: () => unknown;
+  /** The turn's options are read: a damage they do not show does not wait. */
+  readonly optionsRead: () => boolean;
   /** The copies of a refusal: the initiative card's and the "Mover" page's. */
   readonly cardRefusal: WritableSignal<string>;
   readonly moveError: Signal<string> & { set(value: string): void };
 }
 
-/** Some damage waits on this page: the master's bar says it, or the player's notices and "Rolar dano". */
-function damageWaits(ctx: RefusalsContext): boolean {
+/** Some damage waits on this page: the master's bar says it, or the player's notices and "Rolar dano". `null`: unknown. */
+function damageWaits(ctx: RefusalsContext): boolean | null {
   const e = ctx.encounter();
-  if (!e || ctx.isMaster()) {
-    return !!ctx.due();
-  }
-  return owedDamages(e, ctx.options(), ctx.creatureOptions()).length > 0 || !!ctx.ownPendingRoll();
+  const waits =
+    !e || ctx.isMaster()
+      ? !!ctx.due()
+      : owedDamages(e, ctx.options(), ctx.creatureOptions()).length > 0 || !!ctx.ownPendingRoll();
+  return waits || (ctx.optionsRead() ? false : null);
 }
 
 /** A refusal of the past leaves the page (`CombatCalls.follow`), with its copies. Call it in an injection context. */

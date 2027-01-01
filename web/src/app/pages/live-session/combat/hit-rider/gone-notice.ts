@@ -1,8 +1,10 @@
 import { computed, signal } from '@angular/core';
 
+import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { sameTurn, turnSeen } from '../../../../core/combat/turn-left';
+
 /** An offer that left without this page's answer: "Onda de Choque em Goblin 1", and whether the turn took it. */
 interface Lapse {
-  readonly id: string;
   readonly what: string;
   readonly passed: boolean;
 }
@@ -13,22 +15,26 @@ const BUDGET = 72;
 /** The turns after the one it was raised in that the notice does not survive. */
 const TURNS = 2;
 
-/** The sentences with the first `named` lapses; the rest are counted. */
+/** The sentences with the first `named` lapses; the rest are counted, each kind in its own words. */
 function sentence(passed: readonly Lapse[], dead: readonly Lapse[], named: number): string {
   const said: string[] = [];
   if (passed.length > 0) {
     const verb = passed.length > 1 ? 'Ficaram' : 'Ficou';
     const names = passed.slice(0, named).map((l) => l.what);
-    said.push(`A vez passou. ${verb} sem resposta: ${names.join(', ')}`);
+    const more = passed.length - names.length;
+    const rest = more > 0 ? ` e mais ${more}` : '';
+    said.push(`A vez passou. ${verb} sem resposta: ${names.join(', ')}${rest}`);
   }
-  for (const l of dead.slice(0, Math.max(0, named - passed.length))) {
-    said.push(`${l.what} não vale mais`);
+  const told = dead
+    .slice(0, Math.max(0, named - passed.length))
+    .map((l) => `${l.what} não vale mais`);
+  const more = dead.length - told.length;
+  if (more > 0 && told.length > 0) {
+    told[told.length - 1] += `, e mais ${more}`;
+  } else if (more > 0) {
+    told.push(more > 1 ? `Outras ${more} não valem mais` : 'Outra não vale mais');
   }
-  const more = passed.length + dead.length - named;
-  // After a sentence "não vale mais" a comma sets the count apart; after the list of names it reads on.
-  const join = named > passed.length ? ', e mais' : ' e mais';
-  const text = said.join('. ');
-  return more > 0 ? `${text}${join} ${more}.` : `${text}.`;
+  return `${[...said, ...told].join('. ')}.`;
 }
 
 /** The longest sentence that fits the budget, always naming one. */
@@ -50,17 +56,20 @@ export class GoneNotice {
   private readonly lapses = signal<readonly Lapse[]>([]);
   readonly text = computed(() => fitted(this.lapses()));
   private turns = 0;
+  private seen: ReturnType<typeof turnSeen> | null = null;
 
-  add(id: string, what: string, passed: boolean): void {
+  add(what: string, passed: boolean): void {
     this.turns = 0;
-    this.lapses.update((all) => [...all, { id, what, passed }]);
+    this.lapses.update((all) => [...all, { what, passed }]);
   }
 
-  /** The turn on screen changed. */
-  turned(): void {
-    if (++this.turns >= TURNS) {
+  /** The combat on screen: another turn counts, and neither the group of a joint turn arriving late nor a part ending is one. */
+  follow(e: Encounter): void {
+    const now = turnSeen(e);
+    if (this.seen && !sameTurn(this.seen, now) && ++this.turns >= TURNS) {
       this.clear();
     }
+    this.seen = now;
   }
 
   clear(): void {

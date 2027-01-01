@@ -21,7 +21,7 @@ interface Turn {
   readonly mine: boolean;
 }
 
-function turnOf(e: Encounter): Turn {
+export function turnSeen(e: Encounter): Turn {
   const ids = [e.currentCombatantId, ...e.turnGroupIds].filter((id) => !!id);
   return {
     encounterId: e.id,
@@ -50,7 +50,7 @@ function backLine(before: Turn, e: Encounter): TurnLeftLine | null {
   if (e.masterTurn) {
     return earlier ? { lead: 'A vez voltou para o mestre.', rest: NEXT } : null;
   }
-  const place = placeOf(e, turnOf(e).ids);
+  const place = placeOf(e, turnSeen(e).ids);
   const own = placeOf(e, before.ids);
   if (!earlier && (place < 0 || own < 0 || place >= own)) {
     return null;
@@ -67,7 +67,7 @@ function backLine(before: Turn, e: Encounter): TurnLeftLine | null {
  * Whether two reads are of one turn. A named combatant may change inside its joint turn (one member ends their part);
  * with none named (the master's turn, a group of NPCs) the turn is its members.
  */
-function sameTurn(before: Turn, now: Turn): boolean {
+export function sameTurn(before: Turn, now: Turn): boolean {
   if (before.round !== now.round) {
     return false;
   }
@@ -88,7 +88,7 @@ export class TurnLeft {
       return;
     }
     const before = this.seen;
-    const now = turnOf(e);
+    const now = turnSeen(e);
     this.seen = now;
     if (!before || before.encounterId !== now.encounterId || now.mine) {
       this.line.set(null);

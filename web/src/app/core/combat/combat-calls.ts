@@ -31,9 +31,8 @@ interface Said {
   readonly text: string;
   /** The turn the page shows once the refusal's own read of the combat is over; `null` until then. */
   turn: string | null;
-  /** It is about a damage that waits, and that damage was on the page. */
+  /** About a damage that waits. */
   readonly damage: boolean;
-  sawDamage: boolean;
 }
 
 /** The fight, whether it runs, and whose turn it is. */
@@ -51,26 +50,25 @@ export class CombatCalls {
   private said: Said | null = null;
   /** The calls that had answered when the refusal was said. */
   private answers = 0;
-  /** The last word of `follow` on whether a damage waits. */
-  private damageWaits = false;
+  /** Bumped once a refusal has its turn, for `follow` to look again. */
+  private readonly dated = signal(0);
 
   constructor(private readonly ctx: CombatCallsContext) {}
 
   /**
    * Takes the refusal off the page when it is of the past: another call answered, the turn passed (or the fight ended,
    * or is another), or the damage it was about no longer waits, whoever applied it. To be called in an effect.
-   * The text that went (`''` with none), or `null` when nothing changed.
+   * The text that went (`''` with none), or `null` when nothing changed. `damageWaits` is `null` while the page cannot tell.
    */
-  follow(damageWaits = false): string | null {
+  follow(damageWaits: boolean | null = null): string | null {
+    this.dated();
     const answers = this.ctx.state().answers();
     const turn = turnKeyOf(this.ctx.encounter());
     const said = this.said;
     let over = answers !== this.answers;
     this.answers = answers;
-    this.damageWaits = damageWaits;
     if (said && said.turn !== null) {
-      over ||= said.turn !== turn || (said.damage && said.sawDamage && !damageWaits);
-      said.sawDamage ||= damageWaits;
+      over ||= said.turn !== turn || (said.damage && damageWaits === false);
     }
     if (!over) {
       return null;
@@ -101,28 +99,30 @@ export class CombatCalls {
       this.ctx.state().apply(answer);
       return true;
     } catch (err) {
-      await this.refuse(err, words);
+      await this.say(words?.(err) || combatErrorMessage(err), err);
       return false;
     } finally {
       this.busy.set(false);
     }
   }
 
-  /** Says a refusal at once and reads the combat again if stale; its turn is the one shown after that read. */
-  private async refuse(err: unknown, words?: (err: unknown) => string): Promise<void> {
-    const text = words?.(err) || combatErrorMessage(err);
-    const said: Said = {
-      text,
-      turn: null,
-      damage: encounterBlocked(err)?.reason === EncounterBlockedReason.PENDING_DAMAGE,
-      sawDamage: false,
-    };
-    this.said = said;
-    this.answers = this.ctx.state().answers();
-    this.error.set(text);
-    await this.refreshAfter(err);
-    said.turn = turnKeyOf(this.ctx.encounter());
-    said.sawDamage = this.damageWaits;
+  /** Says every sentence of `error`, and reads the combat again if `err` means the screen is stale: its turn is the one
+   * shown after that read. An empty text says nothing. */
+  async say(text: string, err?: unknown): Promise<void> {
+    const damage = !!err && encounterBlocked(err)?.reason === EncounterBlockedReason.PENDING_DAMAGE;
+    const said: Said | null = text ? { text, turn: null, damage } : null;
+    if (said) {
+      this.said = said;
+      this.answers = this.ctx.state().answers();
+      this.error.set(text);
+    }
+    if (err !== undefined) {
+      await this.refreshAfter(err);
+    }
+    if (said) {
+      said.turn = turnKeyOf(this.ctx.encounter());
+      this.dated.update((n) => n + 1);
+    }
   }
 
   /** Runs a call whose refusal the caller says where it was asked: applies the answer, or reads the combat again when stale and

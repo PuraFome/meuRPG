@@ -367,6 +367,13 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
       this.turnOf();
       untracked(() => this.items.forgetNotice());
     });
+    // A notice that leaves by itself with the focus in it sends it where "Entendi" does. This runs before the DOM drops it.
+    effect(() => {
+      const left = !this.featureRiders.gone.text();
+      if (left && document.activeElement?.closest('[data-testid="rider-gone"]')) {
+        untracked(() => this.dismissGone());
+      }
+    });
     // A refusal of the past leaves the page, with the copies of it beside the initiative card and on the "Mover" page.
     followRefusals({
       calls: this.calls,
@@ -376,6 +383,10 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
       options: () => this.options(),
       creatureOptions: () => this.creatureOptions.data(),
       ownPendingRoll: () => this.ownPendingRoll(),
+      optionsRead: () =>
+        !!this.turn.data() &&
+        !this.turn.settling() &&
+        this.turn.revision() >= (this.encounter()?.revision ?? 0),
       cardRefusal: this.initiative.refused,
       moveError: this.moves.moveError,
     });

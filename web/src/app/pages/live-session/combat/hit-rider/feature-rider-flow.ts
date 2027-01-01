@@ -124,13 +124,13 @@ export class FeatureRiderFlow {
     if (turnKey !== this.turnKey) {
       this.turnKey = turnKey;
       this.note.set('');
-      this.gone.turned();
       this.dropOldErrors();
     }
     this.justRefused = '';
     if (!active) {
       return;
     }
+    this.gone.follow(active);
     const open = features(active);
     for (const o of open) {
       if (!this.seen.has(o.id)) {
@@ -207,7 +207,7 @@ export class FeatureRiderFlow {
 
   private tellGone(seen: Seen, turnKey: string): void {
     const what = `${seen.offer.actionNamePt} em ${seen.target}`;
-    this.gone.add(seen.offer.id, what, seen.turnKey !== turnKey);
+    this.gone.add(what, seen.turnKey !== turnKey);
   }
 
   /**
