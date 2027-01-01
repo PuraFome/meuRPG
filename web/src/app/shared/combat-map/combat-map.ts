@@ -31,7 +31,7 @@ import { FogBase } from '../fog-map/fog-base';
 import { DoorPicks } from '../map-layers/door-picks';
 import { MapLayersOverlay } from '../map-layers/map-layers';
 import { gridPath, watchUnit } from './measure-unit';
-import { type PickMark, type PickNote, PickLayer } from './pick-layer';
+import { type MapAim, type PickMark, type PickNote, PickLayer } from './pick-layer';
 import { pillSide } from './pill-side';
 import { centreOf, drawnSide, hitBoxes, standingSquares, tokenBox } from './space-box';
 import { type DragRules, type RefusedSpace, SpaceHold, type SpaceHeld } from './space-hold';
@@ -148,6 +148,7 @@ export class CombatMap {
   readonly pickSquares = input(false);
   /** The player chooses a target on the map (C7-04): the creatures offered are ringed buttons, the ones that cannot be chosen dimmed. */
   readonly pick = input<readonly PickMark[] | null>(null);
+  readonly aim = input<MapAim | null>(null);
   /** Why the creature the player tapped cannot be the target, as a chip over the map. */
   readonly pickNote = input<PickNote | null>(null);
   /** Side of one square in pixels; `null` fits the map to its container. */
@@ -468,8 +469,7 @@ export class CombatMap {
   protected onClick(event: MouseEvent): void {
     // The mover's own token is its square; another creature's is a choice only for a square picker.
     const token = (event.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset['id'];
-    const taken = !this.squarePicker() && !!token && token !== this.ownMoveId();
-    if (!this.pickSquares() || taken) {
+    if (!this.pickSquares() || (!this.squarePicker() && token && token !== this.ownMoveId())) {
       return;
     }
     this.choose.emit(this.squareUnder(event));

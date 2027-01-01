@@ -85,12 +85,7 @@
         <app-condition-picker [asks]="asksCondition()" [chosen]="conditionKey()" (pick)="conditionKey.set($event)" />
         <div class="field">
           <label class="field__label" for="ready-target">Em quem (opcional)</label>
-          <select id="ready-target" class="field__control" [value]="targetId()" [disabled]="busy()" (change)="pickTarget($event)">
-            <option value="">Ninguém em especial</option>
-            @for (t of targets(); track t.id) {
-              <option [value]="t.id" [selected]="t.id === targetId()">{{ t.label }}</option>
-            }
-          </select>
+          <select appSideSelect id="ready-target" class="field__control" none="Ninguém em especial" [rows]="targets()" [chosen]="targetId()" [value]="targetId()" [disabled]="busy()" (change)="pickTarget($event)"></select>
         </div>
         <div class="field" [class.field--bad]="!!trigger().error">
           <label class="field__label" for="ready-trigger">Quando dispara, nas suas palavras</label>

@@ -6,7 +6,7 @@ import {
   TargetInReachSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { combatant } from './combat-testing';
-import { mapAim, sided, targetSide } from './target-side';
+import { mapAim, toldSide } from './target-side';
 
 const PARTY = CombatantSide.PARTY;
 const hero = (id: string, label: string) =>
@@ -21,38 +21,47 @@ const rows = (...ids: string[]) => ids.map((id) => ({ id }));
 
 describe('the side of who attacks', () => {
   it('puts the other side first, and says whose the rest is', () => {
-    const side = targetSide(ALL, 'p', ['g1', 'p', 'b'], false);
-    expect(sided(rows('p', 'g1', 'b'), side)).toEqual([
-      { id: 'g1' },
-      { id: 'p', side: 'do seu lado', head: 'Do seu lado' },
-      { id: 'b', side: 'do seu lado' },
-    ]);
+    expect(toldSide(rows('p', 'g1', 'b'), ALL, 'p', false, true)).toEqual({
+      rows: [
+        { id: 'g1' },
+        { id: 'p', ofSide: 'do seu lado', head: 'Do seu lado' },
+        { id: 'b', ofSide: 'do seu lado' },
+      ],
+      foe: true,
+    });
   });
 
   it("is the attacker's, with the article of a creature's name only", () => {
-    const head = (who: string) => targetSide(ALL, who, ['b', 'a'], true, true)?.heading;
-    expect([head('g1'), head('a'), head('b')]).toEqual([
+    const told = (who: string) => toldSide(rows('b', 'a'), ALL, who, true, true).rows;
+    expect([told('g1'), told('a'), told('b')].map((r) => r.find((x) => x.head)?.head)).toEqual([
       'Do lado do Goblin 1',
       'Do lado da Aranha',
       'Do lado de Brisa',
     ]);
-    expect([...targetSide(ALL, 'g1', ['b', 'a'], true, true)!.own]).toEqual(['a']);
+    expect(told('g1').map((r) => [r.id, !!r.ofSide])).toEqual([
+      ['b', false],
+      ['a', true],
+    ]);
   });
 
   it('is nothing for what helps, which the order of the list says', () => {
-    expect(targetSide(ALL, 'p', ['p', 'g1'], false)).toBeNull();
-    expect(sided(rows('p', 'g1'), null)).toEqual(rows('p', 'g1'));
+    expect(toldSide(rows('p', 'g1'), ALL, 'p', false)).toEqual({
+      rows: rows('p', 'g1'),
+      foe: false,
+    });
   });
 
-  it('reads the same in two worlds that differ in a creature not offered', () => {
+  it('reads the same in two worlds that differ in a creature not offered, of either side', () => {
     const other = [
       ...ALL,
       combatant({ id: 'z', label: 'Zumbi', hidden: true }),
       hero('t', 'Toren'),
     ];
-    expect(targetSide(other, 'p', ['g1', 'b'], false)).toEqual(
-      targetSide(ALL, 'p', ['g1', 'b'], false),
-    );
+    const told = (all: typeof ALL) => toldSide(rows('g1', 'b'), all, 'p', false);
+    expect(told(other)).toEqual(told(ALL));
+    const marks = (all: typeof ALL) =>
+      mapAim(all, 'g1', [create(TargetInReachSchema, { combatantId: 'b' })], 'b', true);
+    expect(marks(other)).toEqual(marks(ALL));
   });
 });
 

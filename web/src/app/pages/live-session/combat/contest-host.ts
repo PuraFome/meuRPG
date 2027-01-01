@@ -200,8 +200,13 @@ export class ContestHost {
     // The target is tapped on the map first (C7-04); the sheet then opens with it chosen.
     const mapped = this.deps
       .target?.()
-      ?.contest(find, reading, shove ? 'Empurrar' : 'Agarrar', labelOf, (target) =>
-        this.startContest(own.id, e.id, option.kind, find, reading, target),
+      ?.contest(
+        find,
+        reading,
+        shove ? 'Empurrar' : 'Agarrar',
+        labelOf,
+        (target) => this.startContest(own.id, e.id, option.kind, find, reading, target),
+        { id: own.id, all: () => this.deps.encounter()?.combatants ?? [] },
       );
     if (!mapped) {
       this.startContest(own.id, e.id, option.kind, find, reading, null);

@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 
 import {
+  CombatantKind,
+  CombatantSide,
   GetTurnOptionsResponseSchema,
   ReadiedActionSchema,
   ReadiedKind,
@@ -10,7 +12,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
-import { encounter } from '../../../../core/combat/combat-testing';
+import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { settle } from '../../../../../test-settle';
 import { ReadiedAimList } from './readied-aim';
 
@@ -18,7 +20,7 @@ const text = (n: Element | null | undefined) => (n?.textContent ?? '').replace(/
 const near = create(TargetInReachSchema, { combatantId: 'g1', label: 'Goblin 1' });
 const far = create(TargetInReachSchema, { combatantId: 'g2', label: 'Goblin 2', tooFar: true });
 
-async function mount(targets: (typeof near)[], master: boolean) {
+async function mount(targets: (typeof near)[], master: boolean, combat = encounter()) {
   const turnOptions = vi.fn().mockResolvedValue(
     create(GetTurnOptionsResponseSchema, {
       attackTargets: [{ attackKey: 'attack:bow', targets }],
@@ -36,7 +38,7 @@ async function mount(targets: (typeof near)[], master: boolean) {
     campaignId: 'c',
     encounterId: 'enc',
     readied,
-    encounter: encounter(),
+    encounter: combat,
     reactorId: 'me',
     master,
   })) {
@@ -77,6 +79,22 @@ describe('ReadiedAimList: the targets of a readied attack', () => {
     expect(text(el)).toContain('blockFora de alcance: até');
     expect(gavels()).toEqual([]);
     expect(text(el)).not.toContain('Fora da regra');
+  });
+
+  it('tells a player their own side as "Do seu lado", never by the name of who attacks', async () => {
+    const party = (id: string, label: string) =>
+      combatant({ id, label, kind: CombatantKind.PLAYER, side: CombatantSide.PARTY });
+    const ally = create(TargetInReachSchema, { combatantId: 'b', label: 'Brisa' });
+    const combat = encounter({
+      combatants: [
+        party('me', 'Pensantus'),
+        party('b', 'Brisa'),
+        combatant({ id: 'g1', label: 'Goblin 1' }),
+      ],
+    });
+    const { el } = await mount([near, ally], false, combat);
+    expect(text(el)).toContain('Do seu lado');
+    expect(text(el)).not.toContain('Do lado');
   });
 });
 

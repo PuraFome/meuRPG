@@ -1,5 +1,6 @@
 import type { Combatant, SpellZone } from '../../../gen/meurpg/play/v1/combat_pb';
 import { targetOrder } from './attack-flow';
+import { toldSide } from './target-side';
 import type { CastTargetRow, TargetRule } from './cast-flow';
 import { isPlayer, playerWord } from './combat-view';
 import { isCreature } from './creature-names';
@@ -91,8 +92,9 @@ export function zoneMoveList(
   );
   const none = spec.none ? [row('', spec.none.label, spec.none.sub)] : [];
   const inside = rows.filter((r) => !r.blocked && zone.occupantIds.includes(r.id)).map((r) => r.id);
+  const told = toldSide(rows, combatants, zone.ownerCombatantId, mover !== 'player', true);
   return {
-    rows: [...none, ...rows],
+    rows: [...none, ...told.rows],
     rule:
       spec.pick === 'one'
         ? { kind: 'single', max: 1, min: 0 }

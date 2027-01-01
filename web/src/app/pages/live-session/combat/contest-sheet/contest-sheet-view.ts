@@ -31,6 +31,7 @@ import {
   whoIs,
 } from '../../../../core/combat/contest-view';
 import type { Who } from '../../../../core/combat/contest-view';
+import { toldSide } from '../../../../core/combat/target-side';
 import { downWord } from '../../../../core/combat/combat-view';
 import { joinDots, tight } from '../../../../core/format/text';
 import { metersText } from '../../../../core/units';
@@ -118,8 +119,9 @@ export function targetRowsOf(
   attack: ContestAttackOption | undefined,
   people: readonly Combatant[],
   master = false,
+  initiatorId = '',
 ) {
-  return (attack?.targets ?? [])
+  const rows = (attack?.targets ?? [])
     .filter(
       (t) =>
         t.reason !== ContestTargetReason.NOT_PLACED &&
@@ -149,6 +151,7 @@ export function targetRowsOf(
         warn: master ? why : '',
       };
     });
+  return toldSide(rows, people, initiatorId, master, true).rows;
 }
 
 /** "Alvo: no máximo um tamanho acima do seu (Médio), ao alcance." */

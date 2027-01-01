@@ -44,6 +44,9 @@ function flow(over: Partial<TargetFlowDeps> = {}) {
   return { flow: new TargetFlow(mode, deps), mode, reveal };
 }
 
+/** A combat nobody is read from: nothing is told of sides. */
+const nobody = { encounter: () => null } as never;
+
 const attackData = (targets = [who('1'), who('2', { tooFar: true })]) =>
   ({
     attack: create(AttackSchema, {
@@ -56,6 +59,7 @@ const attackData = (targets = [who('1'), who('2', { tooFar: true })]) =>
       rangeFt: 120,
     }),
     targets,
+    state: nobody,
   }) as unknown as AttackSheetData;
 
 const castData = (over: Record<string, unknown> = {}) =>
@@ -70,6 +74,7 @@ const castData = (over: Record<string, unknown> = {}) =>
     usage: [],
     pact: null,
     map: null,
+    state: nobody,
     targets: create(SpellTargetsSchema, {
       spellKey: 'spell:magic-missile',
       targets: [who('1'), who('2'), who('me', { label: 'Pensantus' })],
@@ -77,6 +82,8 @@ const castData = (over: Record<string, unknown> = {}) =>
     }),
     ...over,
   }) as unknown as CastSheetData;
+
+const by = { id: 'me', all: () => [] };
 
 describe('TargetFlow: an attack', () => {
   it('starts the choice on the map, brings the map into view and dims what the server leaves out', () => {
@@ -227,7 +234,7 @@ describe('TargetFlow: a spell', () => {
     expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
   });
 
-  it('lists the caster, as "(você)", among the rows of a cantrip attack, and the hint no longer says "inimigo"', () => {
+  it('lists the caster, as "(você)", among the rows of a cantrip attack, and the hint says "inimigo"', () => {
     const { flow: f, mode } = flow();
     const data = { ...attackData([who('1'), who('me', { label: 'Pensantus' })]), attackerId: 'me' };
     expect(
@@ -238,7 +245,7 @@ describe('TargetFlow: a spell', () => {
       ),
     ).toBe(true);
     expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
-    expect(mode.session()?.foe).toBe(false);
+    expect(mode.session()?.foe).toBe(true);
   });
 
   it('says "inimigo" for a spell attack whose caster row is not listed', () => {
@@ -330,6 +337,7 @@ describe('TargetFlow: a grapple or a shove', () => {
         'Agarrar',
         (id) => `Goblin ${id}`,
         open,
+        by,
       ),
     ).toBe(true);
     expect(mode.marks()?.map((m) => [m.id, m.reason])).toEqual([
@@ -463,6 +471,7 @@ describe('TargetFlow and the bar: a target out of the rules', () => {
         'Agarrar',
         (id) => `Goblin ${id}`,
         vi.fn(),
+        by,
       ),
   };
   const why = { 'an attack': 'fora de alcance', 'a grapple': 'grande demais' };
@@ -517,31 +526,36 @@ describe('TargetFlow and the bar: a target out of the rules', () => {
 
 describe("TargetFlow: the attacker's side (#1925)", () => {
   const party = (id: string) => combatant({ id, label: id, side: CombatantSide.PARTY });
-  const combatants = () => [party('me'), party('2'), combatant({ id: '1', label: '1' })];
+  const combatants = [party('me'), party('2'), combatant({ id: '1', label: '1' })];
+  const state = { encounter: () => encounter({ combatants }) } as never;
 
   it('marks its own, and a spell attack that lists its caster still aims at an enemy', () => {
-    const { flow: f, mode } = flow({ combatants });
+    const { flow: f, mode } = flow();
     f.attack(
-      () => ({ ...attackData([who('1'), who('2'), who('me')]), attackerId: 'me' }),
+      () => ({ ...attackData([who('1'), who('2'), who('me')]), attackerId: 'me', state }),
       () => '',
       vi.fn(),
     );
-    expect(mode.marks()?.map((m) => m.side ?? '')).toEqual(['', 'do seu lado', 'do seu lado']);
+    expect(mode.marks()?.map((m) => m.ofSide ?? '')).toEqual(['', 'do seu lado', 'do seu lado']);
     expect(mode.words()?.hint).toBe('Toque num inimigo com anel. Aliados ficam sem anel.');
   });
 
   it('marks nothing on what helps, which the order of the list says', () => {
-    const { flow: f, mode } = flow({ combatants });
+    const { flow: f, mode } = flow();
     f.cast(
       () =>
         castData({
-          targets: create(SpellTargetsSchema, { targets: [who('me'), who('2'), who('1')] }),
+          state,
+          targets: create(SpellTargetsSchema, {
+            targets: [who('me'), who('2'), who('1')],
+            darts: [create(DartsAtSlotSchema, { slotLevel: 1, darts: 3 })],
+          }),
         }),
       () => '',
       'heal',
       vi.fn(),
     );
-    expect(mode.marks()?.some((m) => m.side)).toBe(false);
-    expect(mode.words()?.hint).toBe('Toque numa criatura com anel.');
+    expect(mode.marks()?.some((m) => m.ofSide)).toBe(false);
+    expect(mode.session()?.foe).toBe(false);
   });
 });

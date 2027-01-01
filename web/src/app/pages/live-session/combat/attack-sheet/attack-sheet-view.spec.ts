@@ -9,6 +9,7 @@ import {
   HeldRollOfferSchema,
   PendingDamageSchema,
   PendingDamageStatus,
+  CombatantKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   RollMode,
@@ -16,7 +17,6 @@ import {
   type RollModeRequest,
 } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { BonusAttackRule } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { targetRows } from '../../../../core/combat/attack-flow';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import {
   afterDamageText,
@@ -474,12 +474,30 @@ describe('the caster as a target of its own spell attack', () => {
       false,
       { rangeFt: 120, longRangeFt: 0 },
     );
-    expect(rows.map((r) => [r.id, r.head ?? '', r.side ?? ''])).toEqual([
+    expect(rows.map((r) => [r.id, r.head ?? '', r.ofSide ?? ''])).toEqual([
       ['g', '', ''],
       ['b', 'Do seu lado', 'do seu lado'],
       ['n', '', 'do seu lado'],
     ]);
     expect(rows[2].sub).toBe('você');
     expect(plain(rows[1].sub)).not.toContain('Aliad');
+  });
+
+  it('says "Do seu lado" to a player who reacts, never the name of who attacks', () => {
+    const combatants = [
+      combatant({ id: 'n', label: 'Nael', kind: CombatantKind.PLAYER, side: CombatantSide.PARTY }),
+      combatant({ id: 'b', label: 'Brisa', kind: CombatantKind.PLAYER, side: CombatantSide.PARTY }),
+    ];
+    const rows = sheetTargetRows(
+      {
+        attackerId: 'n',
+        asReaction: true,
+        targets: [reach('b', { distanceFt: 5 })],
+        state: { encounter: () => ({ combatants }) },
+      } as never,
+      false,
+      { rangeFt: 120, longRangeFt: 0 },
+    );
+    expect(rows.map((r) => r.head)).toEqual(['Do seu lado']);
   });
 });

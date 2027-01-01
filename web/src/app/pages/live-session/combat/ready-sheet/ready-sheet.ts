@@ -38,6 +38,8 @@ import {
   readyMoveText,
 } from '../../../../core/combat/ready-text';
 import { isHostile, targetOrder } from '../../../../core/combat/attack-flow';
+import { toldSide } from '../../../../core/combat/target-side';
+import { SideSelect } from '../side-select/side-select';
 import { downWord } from '../../../../core/combat/combat-view';
 import { joinDots } from '../../../../core/format/text';
 import type { CastChoice } from '../../../../core/combat/ready-choices';
@@ -88,7 +90,7 @@ export interface ReadySheetData {
 @Component({
   selector: 'app-ready-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConditionPicker, MatButtonModule, MatIconModule, ResourcePick, SheetFrame],
+  imports: [ConditionPicker, MatButtonModule, MatIconModule, ResourcePick, SheetFrame, SideSelect],
   templateUrl: './ready-sheet.html',
   styleUrls: ['../resource-pick/resource-sheet.scss', './ready-sheet.scss'],
 })
@@ -143,10 +145,12 @@ export class ReadySheet {
     const own = all.find((c) => c.id === this.data.combatantId);
     const first = all.find((c) => c.id === listed?.targets[0]?.combatantId);
     const harms = own && first ? isHostile(own.side, first.side) : this.kind() === 'attack';
-    return targetOrder(all, this.data.combatantId, harms).map((c) => ({
+    const rows = targetOrder(all, this.data.combatantId, harms).map((c) => ({
       id: c.id,
       label: joinDots([c.label, downWord(c)].filter(Boolean)),
     }));
+    const attacker = harms ? this.data.combatantId : '';
+    return toldSide(rows, all, attacker, !own?.mine, true).rows;
   });
   protected readonly conditionKey = signal('');
   protected readonly asksCondition = computed(

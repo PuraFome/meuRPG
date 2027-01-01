@@ -36,7 +36,8 @@ import {
   escapeDcOf,
 } from '../../../../core/combat/contest-master';
 import type { ContestState } from '../../../../core/combat/contest-state';
-import { targetOrder } from '../../../../core/combat/attack-flow';
+import { toldTargets } from '../../../../core/combat/target-side';
+import { SideSelect } from '../side-select/side-select';
 import { downWord, isPlayer } from '../../../../core/combat/combat-view';
 import { sizeWord, skillLine, whoIs } from '../../../../core/combat/contest-view';
 import { ofThe } from '../../../../core/combat/move-plan';
@@ -92,7 +93,7 @@ export function openNpcGrappleSheet(
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-npc-grapple-sheet',
-  imports: [CheckRollForm, MatButtonModule, MatIconModule, SheetFrame],
+  imports: [CheckRollForm, MatButtonModule, MatIconModule, SheetFrame, SideSelect],
   styleUrl: './master-card.scss',
   template: `
     <app-sheet-frame
@@ -142,15 +143,15 @@ export function openNpcGrappleSheet(
       <div class="field">
         <label for="npc-grapple-target">Alvo</label>
         <select
+          appSideSelect
           id="npc-grapple-target"
+          [rows]="targets()"
+          [chosen]="targetId()"
+          [text]="optionText"
           [value]="targetId()"
           [attr.aria-describedby]="warnLine() ? 'npc-grapple-warn' : null"
           (change)="pickTarget($event)"
-        >
-          @for (c of targets(); track c.id) {
-            <option [value]="c.id" [selected]="c.id === targetId()">{{ optionText(c) }}</option>
-          }
-        </select>
+        ></select>
         @if (warnLine()) {
           <p class="field__warn" id="npc-grapple-warn">
             <mat-icon aria-hidden="true">gavel</mat-icon>{{ warnLine() }}
@@ -263,9 +264,7 @@ export class NpcGrappleSheet {
       ? picked
       : (this.initiators()[0]?.id ?? '');
   });
-  protected readonly targets = computed(() =>
-    targetOrder(this.combatants(), this.initiatorId(), true),
-  );
+  protected readonly targets = computed(() => toldTargets(this.combatants(), this.initiatorId()));
   protected readonly targetId = computed(() => {
     const picked = this.pickedTarget();
     return this.targets().some((c) => c.id === picked) ? picked : (this.targets()[0]?.id ?? '');
@@ -333,7 +332,7 @@ export class NpcGrappleSheet {
   }
 
   /** "Ogro · grande demais": a native option holds text only. */
-  protected optionText(c: Combatant): string {
+  protected readonly optionText = (c: Combatant): string => {
     const reason = this.reasons().get(c.id);
     const word =
       reason === ContestTargetReason.TOO_BIG
@@ -342,7 +341,7 @@ export class NpcGrappleSheet {
           ? 'fora do alcance'
           : '';
     return joinDots([c.label, downWord(c), word].filter(Boolean));
-  }
+  };
 
   private async readOptions(id: string): Promise<void> {
     try {

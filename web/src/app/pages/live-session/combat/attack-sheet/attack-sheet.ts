@@ -35,7 +35,7 @@ import { CombatantToken } from '../../../../shared/combatant-token/combatant-tok
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
-import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
+import { OutsideRuleNote, ROW_MARKS } from '../../../../shared/rule-warning/outside-rule-note';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
@@ -104,7 +104,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     AttackFigure,
     SqueezedMark,
     OutsideRuleNote,
-    RowReason,
+    ...ROW_MARKS,
     ATTACK_RESULT,
     SpellLines,
     WeaponTags,

@@ -14,12 +14,13 @@ import {
   castPickRows,
   counts,
 } from '../../../../core/combat/target-pick';
+import { toldSide } from '../../../../core/combat/target-side';
 import { weaponWhy } from '../../../../core/combat/weapon-choice';
 import {
   type ContestAttackOption,
   ContestTargetReason,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { AreaPlacement } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { AreaPlacement, type Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AttackSheetData } from '../attack-sheet/attack-sheet-types';
 import type { CastSheetData } from '../cast-sheet/cast-sheet-types';
 import { type PickAction, type PickContent, TargetMode } from './target-mode';
@@ -41,6 +42,12 @@ export interface TargetFlowDeps {
   readonly by?: () => string;
   /** The master chooses: a creature out of the rules is tapped too, and the server warns. */
   readonly master?: () => boolean;
+}
+
+/** Who makes a grapple or a shove, and everyone in the combat, to tell its side. */
+export interface Attacker {
+  readonly id: string;
+  readonly all: () => readonly Combatant[];
 }
 
 /** The spell's targets chosen on the map, as the cast sheet takes them. */
@@ -76,10 +83,9 @@ export class TargetFlow {
       const rows = attackPickRows(data.targets, data.attack, data.attackerId, this.master());
       return {
         name: attackName(data.attack),
-        rows,
+        ...this.sides(data.state.encounter(), data.attackerId, rows, true),
         rule: ONE,
         detail: attackNumbers(data.attack),
-        foe: !rows.some((r) => r.id === data.attackerId),
       };
     };
     const key = build()?.attack.key ?? '';
@@ -106,10 +112,14 @@ export class TargetFlow {
       const keepCaster = kind === 'heal' || kind === 'plain' || kind === 'attack';
       return {
         name: data.name,
-        rows: castRows(data, keepCaster, this.master()),
+        ...this.sides(
+          data.state.encounter(),
+          data.casterId,
+          castRows(data, keepCaster, this.master()),
+          kind === 'attack',
+        ),
         rule,
         detail: castNumbers(data, kind),
-        foe: !keepCaster,
       };
     };
     const darts = read()?.rule.kind === 'darts';
@@ -128,20 +138,35 @@ export class TargetFlow {
     name: string,
     labelOf: (id: string) => string,
     open: (target: string | null) => void,
+    by: Attacker,
   ): boolean {
     const read = (): PickContent | null => {
       const option = build();
       return option
         ? {
             name,
-            rows: contestRows(option, labelOf, this.master()),
+            ...this.sides(
+              { combatants: by.all() },
+              by.id,
+              contestRows(option, labelOf, this.master()),
+              true,
+            ),
             rule: ONE,
             detail: '',
-            foe: true,
           }
         : null;
     };
     return this.begin({ key: name, reading, open: (picks) => open(picks?.[0] ?? null) }, read);
+  }
+
+  /** The rows told from the attacker's side, and whether the action harms at all. */
+  private sides(
+    fight: { readonly combatants: readonly Combatant[] } | null | undefined,
+    attackerId: string,
+    rows: readonly PickRow[],
+    attacks: boolean,
+  ) {
+    return toldSide(rows, fight?.combatants ?? [], attackerId, this.master(), attacks);
   }
 
   private castRule(data: CastSheetData): TargetRule {
