@@ -1,5 +1,7 @@
 package play
 
+import playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+
 // armorClass is the armor class a reaction's event kept, 0 for none.
 func (r *reactionEvent) armorClass() int32 {
 	if r == nil {
@@ -21,5 +23,23 @@ func (e *logEntry) raiseArmorClass(pending string, ac int32) {
 		if e.ev.Hits[i].Pending == pending {
 			e.ev.Hits[i].TargetAC = ac
 		}
+	}
+}
+
+// stopByShield is what Escudo does to the line of a hit it stopped: the damage is discarded and the armor class rises.
+func (e *logEntry) stopByShield(pending string, ac int32) {
+	e.setStatus(pending, playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED)
+	e.stopped = append(e.stopped, pending)
+	e.raiseArmorClass(pending, ac)
+}
+
+// awaitedAmount puts on an awaited damage's line the amount an attack's line gives this viewer, or the amount applied
+// to who reads the target's hit points.
+func (e *logEntry) awaitedAmount(c *logViewing, le *playv1.CombatLogEffect) {
+	switch {
+	case e.dmg != nil:
+		le.Amount = e.attackDamage(c, false, &playv1.CombatLogEntry{}).GetAmount() // its other fields are not the line's
+	case e.applied != nil && c.v.readsHitPointsOf(c.target): // a zone's saving throw, once applied; the others read it as rolled (RN-20)
+		le.Amount = e.applied.Amount
 	}
 }

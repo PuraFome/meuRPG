@@ -1137,8 +1137,7 @@ func (s *Service) sayLogChange(ctx context.Context, say sayFn, campaignID, encou
 	say(campaignID, live.Event{Audience: live.Audience{Players: true}, Message: msg})
 }
 
-// stoppedHit is a pending damage that a later Escudo stopped: its id and the
-// status the undo puts back. AC is the armor class it was compared with then.
+// stoppedHit is a pending damage a later Escudo stopped: the status the undo puts back and the armor class (AC) then.
 type stoppedHit struct {
 	Pending    string `json:"pending"`
 	PrevStatus string `json:"prev_status"`
