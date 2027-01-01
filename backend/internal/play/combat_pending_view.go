@@ -154,9 +154,12 @@ func (s *Service) readPending(ctx context.Context, res combatResult, id string, 
 	return out, s.markInstantDeaths(ctx, res.session.CampaignID, cs, v, out)
 }
 
+// readsSpellNames says the viewer reads the name of an SRD spell on a pending damage: the master alone.
+func (v combatViewer) readsSpellNames() bool { return v.master }
+
 // nameActions names the stat block actions of the pending damages the viewer reads (statblock.NameActions).
 func (s *Service) nameActions(ctx context.Context, campaignID string, v combatViewer, rows ...*playv1.PendingDamage) error {
-	if err := statblock.NameActions(rows, v.master, func() (*rules.Content, error) { return s.roster.RulesContent(ctx, nil, campaignID) }); err != nil {
+	if err := statblock.NameActions(rows, v.readsSpellNames(), func() (*rules.Content, error) { return s.roster.RulesContent(ctx, nil, campaignID) }); err != nil {
 		return s.dbError(ctx, "read the content for the action names", err)
 	}
 	return nil
