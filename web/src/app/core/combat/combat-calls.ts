@@ -50,6 +50,8 @@ export class CombatCalls {
   private said: Said | null = null;
   /** The calls that had answered when the refusal was said. */
   private answers = 0;
+  /** The page showed a damage that waits: without one, its refusal is all that says it. */
+  private damageShown = false;
   /** Bumped once a refusal has its turn, for `follow` to look again. */
   private readonly dated = signal(0);
 
@@ -57,7 +59,7 @@ export class CombatCalls {
 
   /**
    * Takes the refusal off the page when it is of the past: another call answered, the turn passed (or the fight ended,
-   * or is another), or the damage it was about no longer waits, whoever applied it. To be called in an effect.
+   * or is another), or the damage the page showed no longer waits, whoever applied it. To be called in an effect.
    * The text that went (`''` with none), or `null` when nothing changed. `damageWaits` is `null` while the page cannot tell.
    */
   follow(damageWaits: boolean | null = null): string | null {
@@ -68,8 +70,9 @@ export class CombatCalls {
     let over = answers !== this.answers;
     this.answers = answers;
     if (said && said.turn !== null) {
-      over ||= said.turn !== turn || (said.damage && damageWaits === false);
+      over ||= said.turn !== turn || (said.damage && this.damageShown && damageWaits === false);
     }
+    this.damageShown = damageWaits ?? this.damageShown;
     if (!over) {
       return null;
     }
