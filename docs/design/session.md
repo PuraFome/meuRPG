@@ -37,7 +37,8 @@ Other panels use a `line` border. A "burgundy border" is never used for anything
 - **What waits for the player** (`tableWaits`, `core/combat/waiting-question.ts`): a question whose sheet is closed, before the turn of somebody they play.
   While a fight runs the player's first tab reads "Combate", with an amber pill "Sua vez" or "Espera você" under the word (names "Combate, sua vez" and "Combate, espera você").
   From 1024 px the rail's "Ações" tab carries the same pill.
-- **The strip** (`app-table-strip` over `app-waiting-strip`): under 1024 px, on "Conversa" and on "Ficha", never on the fight page.
+- **The strip** (`app-table-strip` over `app-waiting-strip`): under 768 px, on "Conversa" and on "Ficha", never on the fight page.
+  From 768 to 1023 px there is no strip and no pill: those tabs do not exist, and the turn card stays on the page.
   It says one thing at a time: the question with "Responder", then the turn with "Jogar", then a hit on the player's character.
   With the turn card off the screen, the turn alert shakes the strip.
   A hit that comes while another is up takes its second line for 8 seconds.

@@ -22,15 +22,17 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   The master's card "Vez do Pensantus" has a line in the tile of the hit points.
   Another player sees nothing of them.
 - **The player's own block** (`app-own-numbers`): off the turn the card has the hit points, the temporary ones, the armor class and the slots.
-  Under 1024 px it is 78 px high in every state; from 1024 px it is one row of 20 px.
+  Under 1024 px it is 78 px high in every state, and the slots take the card's whole width; from 1024 px it is one row of 20 px.
   For 8 seconds after a hit its sentence takes the place of the armor class and the slots.
-- **On the own turn** the line of numbers is one row.
-  A hit takes the place of the armor class and the slots in a short form: "7 de dano do Lobo Sombrio", "7 de dano de alguém", "14 de dano de fogo".
+- **On the own turn** the line of numbers wraps as its numbers need.
+  A hit stands beside the hit points, over the temporary ones, the armor class and the slots, and the line keeps its height.
+  It has a short form: "7 de dano do Lobo Sombrio", "7 de dano de alguém", "14 de dano de fogo", "ajuste do mestre".
   Only the end of a long name is cut, and a screen reader gets the whole sentence.
   From 1024 px the sentence takes the place of "Em seguida" on the turn's bar.
 - **The master corrects the hit points:** "O mestre ajustou os seus PV." stands in the same place for 8 seconds.
 - **The 8 seconds** count only while the page is visible, and a newer hit starts them again.
 - **A change of the hit points is said once:** by the card or, on "Ficha", by the strip; the vitals add only what those leave out.
+  The strip says no cure, so a cure that comes while the player is on "Conversa" is not said.
 - **The sentence of a hit** is said to the target's player.
   With an attack roll it reads "O Goblin 1 acertou você: 5 de dano cortante."; a hidden attacker is "Alguém".
   With no attack roll it names nobody: "Você levou 14 de dano de fogo.".

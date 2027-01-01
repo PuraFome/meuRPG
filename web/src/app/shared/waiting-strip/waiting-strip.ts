@@ -14,7 +14,7 @@ import { RouterLink } from '@angular/router';
 import type { WaitingQuestion } from '../../core/combat/waiting-question';
 
 /**
- * The question of the fight that waits, pinned under the app bar over the sheet, with "Responder" to the live session.
+ * What waits in the fight (a question, the turn, a hit), pinned over the sheet or the conversation, with its button.
  * The host is the live region and is empty when nothing waits. It takes room, and the line a scrolled player was reading
  * stays in its place: the browser's scroll anchoring does it, and where there is none the component corrects the scroll.
  */
