@@ -1,0 +1,175 @@
+import { expect, type Browser } from '@playwright/test';
+import { test } from './diagnostics';
+
+import { adjustVitalsRPC, passTurnsToAndWait } from './combat-support';
+import { openConversaTable, say } from './conversa-support';
+import { openSessionPage, showMasterTab } from './live-session-support';
+import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable } from './players-page-support';
+
+// The player's own page in a fight (#1920): the table's wait on the tabs away from the fight, what a hit does there and on the
+// card, and the mark of the unread lines after a reload.
+
+test('com "Conversa" aberta quando a vez chega, a faixa diz e "Jogar" leva ao combate', { tag: ['@MR-014', '@MR-051'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await vexTable(browser, 'Vez na conversa');
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    await nav(t.p).getByRole('button', { name: /^Conversa/ }).click();
+    await passTurnsToAndWait(t.m, t.campaignId, 'Vex', t.p);
+    await expect(stripOf(t.p)).toContainText('Sua vez, Vex');
+    await stripOf(t.p).getByRole('button', { name: 'Jogar' }).click();
+    await expect(nav(t.p).getByRole('button', { name: 'Combate, sua vez' })).toHaveAttribute('aria-current', 'true');
+    await expect(t.p.getByRole('heading', { name: 'Sua vez, Vex' })).toBeVisible();
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});
+
+test('uma pergunta fechada sem resposta volta com "Responder", e "Espera você" não é de quem não foi perguntado', { tag: ['@MR-014', '@RN-31', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await askedTable(browser, 'Pergunta fechada');
+  try {
+    await closeQuestion(t.p, t.campaignId);
+    await openSessionPage(t.ally!.page, t.campaignId);
+    await nav(t.p).getByRole('button', { name: /^Conversa/ }).click();
+    await expect(stripOf(t.p)).toContainText('Tirou 1');
+    await expect(t.ally!.page.getByRole('heading', { name: 'Vez do Pipo' })).toBeVisible();
+    await expect(t.ally!.page.getByText('Espera você')).toHaveCount(0);
+    await expect(t.ally!.page.getByRole('button', { name: /espera você/ })).toHaveCount(0);
+    await stripOf(t.p).getByRole('button', { name: 'Responder' }).click();
+    await expect(t.p.getByRole('heading', { name: 'Tirou 1: rolar de novo?' })).toBeVisible();
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});
+
+/** A hit off the turn and on it: the block and the line keep one height before, during and after, at 320 and 390 px. */
+async function checkOneHeight(browser: Browser, turn: 'off' | 'own', temporary: number): Promise<void> {
+  const t = await vexTable(browser, `Uma altura ${turn} ${temporary}`);
+  const p = t.p;
+  try {
+    if (temporary) {
+      await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsTemporary: temporary });
+    }
+    await p.clock.install();
+    await openSessionPage(p, t.campaignId);
+    if (turn === 'own') {
+      await passTurnsToAndWait(t.m, t.campaignId, 'Vex', p);
+    }
+    const part = turn === 'own' ? lineOf(p) : blockOf(p);
+    const heights = async () => {
+      const got: number[] = [];
+      for (const width of [320, 390]) {
+        await p.setViewportSize({ width, height: 844 });
+        got.push(await heightOf(part));
+      }
+      return got;
+    };
+    const before = await heights();
+    // The line is one row; the block is 78 px.
+    for (const h of before) {
+      expect(turn === 'own' ? h <= 20 : h === 78, `${h}px`).toBeTruthy();
+    }
+    await goblinHits(t);
+    await expect(part).toContainText(temporary ? 'nos PV temporários' : 'acertou você');
+    expect(await heights()).toEqual(before);
+    if (turn === 'own') {
+      // The number is never cut: only the end of a long name gives way.
+      await expect(part.locator('.short')).toContainText('5 de dano do Goblin 1');
+    } else {
+      const box = (await part.boundingBox())!;
+      const sentence = (await part.locator('.num--hit').boundingBox())!;
+      expect(sentence.y + sentence.height).toBeLessThanOrEqual(box.y + box.height);
+    }
+    await p.clock.runFor(9_000);
+    await expect(part).not.toContainText('acertou você');
+    expect(await heights()).toEqual(before);
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+}
+
+for (const turn of ['off', 'own'] as const) {
+  for (const temporary of [0, 8]) {
+    test(`um golpe ${turn === 'off' ? 'fora da vez' : 'na própria vez'} não muda a altura do cartão, ${temporary ? 'com' : 'sem'} PV temporários`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+      test.setTimeout(180_000);
+      await checkOneHeight(browser, turn, temporary);
+    });
+  }
+}
+
+test('um golpe lido em "Conversa" aparece na faixa', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await vexTable(browser, 'Golpe na conversa');
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    await nav(t.p).getByRole('button', { name: /^Conversa/ }).click();
+    await goblinHits(t);
+    await expect(stripOf(t.p)).toContainText('O Goblin 1 acertou você');
+    await expect(stripOf(t.p)).toContainText('Restam 19 de 24');
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});
+
+test('a contagem das mensagens não lidas continua depois de recarregar', { tag: ['@MR-051'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await openConversaTable(browser, `Marca do jogador ${Date.now()}`, { width: 390 });
+  try {
+    const p = t.pensantus;
+    await nav(p).getByRole('button', { name: /^Conversa/ }).click();
+    await p.getByRole('button', { name: 'Voltar à sessão' }).click();
+    await nav(t.master).getByRole('button', { name: /^Conversa/ }).click();
+    await say(t.master, 'A porta range.');
+    await say(t.master, 'Alguém desce a escada.');
+    const unread = nav(p).getByRole('button', { name: 'Conversa 2, 2 mensagens novas' });
+    await expect(unread).toBeVisible();
+    await p.reload();
+    await expect(unread).toBeVisible();
+  } finally {
+    await t.close();
+  }
+});
+
+test('a contagem continua depois de trocar de aba no endereço (?vista=) e recarregar', { tag: ['@MR-051'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await openConversaTable(browser, `Marca do mestre ${Date.now()}`, { width: 390 });
+  try {
+    const m = t.master;
+    await nav(m).getByRole('button', { name: /^Conversa/ }).click();
+    await m.getByRole('button', { name: 'Voltar à sessão' }).click();
+    await nav(t.pensantus).getByRole('button', { name: /^Conversa/ }).click();
+    await say(t.pensantus, 'Eu escuto atrás da porta.');
+    const unread = nav(m).getByRole('button', { name: 'Conversa 1, 1 mensagem nova' });
+    await expect(unread).toBeVisible();
+    await showMasterTab(m, 'grupo');
+    await expect(m).toHaveURL(/vista=grupo/);
+    await m.reload();
+    await expect(unread).toBeVisible();
+  } finally {
+    await t.close();
+  }
+});
+
+test('de 1024 px para cima o cartão fora da vez tem uma linha só, e o golpe na própria vez toma o lugar de "Em seguida"', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await vexTable(browser, 'Golpe no computador', { playerWidth: 1280 });
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    const block = blockOf(t.p);
+    const before = await heightOf(block);
+    expect(before).toBeLessThanOrEqual(20);
+    await goblinHits(t);
+    await expect(block).toContainText('acertou você');
+    expect(await heightOf(block)).toBe(before);
+    await passTurnsToAndWait(t.m, t.campaignId, 'Vex', t.p);
+    const bar = t.p.getByRole('region', { name: 'Vez no combate' });
+    await expect(bar).toContainText('Em seguida:');
+    // A correction of the master's says itself in the same place.
+    await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsCurrent: 15 });
+    await expect(bar).toContainText('O mestre ajustou os seus PV.');
+    await expect(bar).not.toContainText('Em seguida:');
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});

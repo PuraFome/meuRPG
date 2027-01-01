@@ -1,0 +1,61 @@
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
+
+import { rollsTable, pipo, vex, type RollsTable } from './combat-rolls-support';
+import { combatRPC, getEncounterRPC, toren } from './combat-support';
+import { openSessionPage } from './live-session-support';
+import { callRPC } from './support';
+
+// The player's own page in a fight (#1920): what the table waits of them and what a hit does. Used by its spec and its accessibility rows.
+
+export type Look = { colorScheme?: 'light' | 'dark'; playerWidth?: number };
+
+/** The Capitão has the first turn, so Vex reads the fight from off the turn. */
+export const vexFaces = { 'Capitão Goblin': 20, Vex: 10, 'Goblin 1': 5, 'Goblin 2': 4 };
+
+export const vexTable = (browser: Browser, name: string, look: Look = {}) => rollsTable(browser, name, vex, { weaponKeys: ['equipment:rapier'] }, vexFaces, look);
+
+/** Goblin 1, which stands beside Vex, hits them as a reaction (so it works off its turn) and the master applies `amount`. */
+export async function goblinHits(t: RollsTable, amount = 5): Promise<void> {
+  const enc = await getEncounterRPC(t.m, t.campaignId);
+  const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+  const scope = { campaignId: t.campaignId, encounterId: enc.id };
+  const hit = await callRPC(t.m, 'meurpg.play.v1.CombatService/RollAttack', { ...scope, attackerId: id('Goblin 1'), attackKey: 'basic:0', targetId: id('Vex'), idempotencyKey: crypto.randomUUID(), d20Face: 19, asReaction: true });
+  expect(hit.ok(), await hit.text()).toBeTruthy();
+  const pendingDamageId = ((await hit.json()).pendingDamage as { id: string }).id;
+  const rolled = await callRPC(t.m, 'meurpg.play.v1.CombatService/RollDamage', { ...scope, pendingDamageId, idempotencyKey: crypto.randomUUID(), typedSum: 3 });
+  expect(rolled.ok(), await rolled.text()).toBeTruthy();
+  await combatRPC(t.m, 'ApplyPendingDamage', { ...scope, pendingDamageId, idempotencyKey: crypto.randomUUID(), amount });
+}
+
+/** A halfling's attack rolled a 1: "Tirou 1: rolar de novo?" waits for the player, beside a second player who is not asked. */
+export async function askedTable(browser: Browser, name: string, look: Look = {}): Promise<RollsTable> {
+  const t = await rollsTable(browser, name, pipo, { weaponKeys: ['equipment:battleaxe'] }, { Pipo: 20, 'Goblin 1': 15, 'Capitão Goblin': 5, 'Goblin 2': 4 }, look, { ally: { build: toren, col: 7, row: 9 } });
+  const enc = await getEncounterRPC(t.m, t.campaignId);
+  const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+  const swing = await callRPC(t.p, 'meurpg.play.v1.CombatService/RollAttack', { campaignId: t.campaignId, encounterId: enc.id, attackerId: id('Pipo'), attackKey: 'equipment:battleaxe', targetId: id('Goblin 1'), idempotencyKey: crypto.randomUUID(), d20Face: 1 });
+  expect(swing.ok(), await swing.text()).toBeTruthy();
+  return t;
+}
+
+/** Opens the session page, where the question's sheet opens by itself, and closes it unanswered. */
+export async function closeQuestion(p: Page, campaignId: string): Promise<void> {
+  await openSessionPage(p, campaignId);
+  const sheet = p.getByRole('dialog', { name: /Atacar com Machado de batalha/ });
+  await expect(sheet.getByRole('heading', { name: 'Tirou 1: rolar de novo?' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Fechar' }).first().click();
+  await expect(sheet).toHaveCount(0);
+}
+
+export const nav = (p: Page): Locator => p.getByRole('navigation', { name: 'Seções da sessão' });
+
+/** The strip of the screen in sight ("Conversa" or "Ficha"). */
+export const stripOf = (p: Page): Locator => p.locator('app-table-strip app-waiting-strip:visible');
+
+export const blockOf = (p: Page): Locator => p.locator('app-own-numbers.block');
+
+export const lineOf = (p: Page): Locator => p.locator('app-own-numbers:not(.block)');
+
+export async function heightOf(part: Locator): Promise<number> {
+  await expect(part).toBeVisible();
+  return Math.round((await part.boundingBox())!.height);
+}
