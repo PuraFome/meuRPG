@@ -595,6 +595,9 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	if err != nil {
 		return nil, err
 	}
+	if ev, err = s.rowsBack(ctx, c, run, ev); err != nil { // who a removal took out is there again before anything reads the fight
+		return nil, err
+	}
 	if err := s.takeBackAction(ctx, c, run, recent, last, ev); err != nil {
 		return nil, err
 	}
@@ -611,12 +614,8 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 // action's own put-back, the lines it wrote, and the companions of its kind. The master's undo and the take-out of
 // a part of a group (combat_group_sum.go) both run it, so what depends on a damage is put back by the same code.
 func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
-	ev, err := s.rowsBack(ctx, c, run, ev) // who a removal took out is there again before anything reads the fight
-	if err != nil {
-		return err
-	}
 	// Before the action is put back: the areas' answers and catches, and the hit points it left must still be there.
-	err = s.zoneResistsBack(ctx, c, run, recent, last, ev)
+	err := s.zoneResistsBack(ctx, c, run, recent, last, ev)
 	if err != nil {
 		return err
 	}

@@ -690,12 +690,10 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := settleMounts(ctx, c); err != nil { // the mount of a rider that left has its own place back
 		return nil, err
 	}
-	if ev.Removed, err = s.storeRemoval(ctx, c, kept, leaving); err != nil {
-		return nil, err
-	}
 	c.characterID = &target.CharacterID
 	ev.Secret = target.Hidden && !c.wroteOpenLine() // an effect's end that a player reads is told to them on a retry too
-	return ev, nil
+	ev.Removed, err = s.storeRemoval(ctx, c, kept, leaving)
+	return ev, err
 }
 
 // leavingWith is who leaves with the combatant, itself first: a player's character takes its creatures.

@@ -59,22 +59,28 @@ func (a *armed) copyRead(t *testing.T, tables []string) []string {
 	return append(out.State, out.Times...)
 }
 
+// writeARowOfEach writes the rows of aRowOfEach on the leaver, with the other and the leaver's character.
+func (a *armed) writeARowOfEach(t *testing.T, leaver, other, encounter, character string) {
+	t.Helper()
+	var session string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT game_session_id FROM encounters WHERE id = $1`, encounter).Scan(&session); err != nil {
+		t.Fatal(err)
+	}
+	for i, q := range aRowOfEach {
+		// Each statement names the six arguments, so that all of them have a type.
+		if _, err := a.h.pool.Exec(t.Context(), `WITH args AS (SELECT $1::UUID, $2::UUID, $3::UUID, $4::UUID, $5::UUID, $6::UUID) `+q, leaver, other, encounter, character, a.campaignID, session); err != nil {
+			t.Fatalf("row %d: %v", i, err)
+		}
+	}
+}
+
 func TestTheCopyOfWhoLeavesHoldsARowOfEveryTableAndGivesItBack(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.closeFight(t)
 	ctx, pool := t.Context(), a.h.pool
 	leaver, other, character := a.id(t, "Toren"), a.id(t, "Goblin"), a.toren.GetId()
-	var session string
-	if err := pool.QueryRow(ctx, `SELECT game_session_id FROM encounters WHERE id = $1`, e.GetId()).Scan(&session); err != nil {
-		t.Fatal(err)
-	}
-	for i, q := range aRowOfEach {
-		// Each statement names the six arguments, so that all of them have a type.
-		if _, err := pool.Exec(ctx, `WITH args AS (SELECT $1::UUID, $2::UUID, $3::UUID, $4::UUID, $5::UUID, $6::UUID) `+q, leaver, other, e.GetId(), character, a.campaignID, session); err != nil {
-			t.Fatalf("row %d: %v", i, err)
-		}
-	}
+	a.writeARowOfEach(t, leaver, other, e.GetId(), character)
 	q, who := playdb.New(pool), []string{character}
 	raw, err := q.KeepLeavers(ctx, playdb.KeepLeaversParams{Ids: []string{leaver}, Encounter: e.GetId(), Characters: who})
 	if err != nil {
