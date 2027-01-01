@@ -364,6 +364,15 @@ describe('GroupCheckMaster, the master asks the party for a check', () => {
       expect(textOf(group.el.querySelector('[role="status"]')!)).toBe('Teste em grupo encerrado.');
     });
 
+    it('calls the count "O grupo até agora" while there is no verdict', async () => {
+      const { el, settle } = setup(openCheck());
+      await settle();
+      expect(textOf(el)).toContain(
+        'O grupo até agora (só o mestre): 1 de 3 passaram; precisa de 2.',
+      );
+      expect(textOf(el)).not.toContain('Veredito');
+    });
+
     it('says the verdict is his until the DC is shown, and reads it again on each tick', async () => {
       const view = groupCheck({
         ...openCheck(),

@@ -1871,6 +1871,28 @@ describe('LiveSession', () => {
         );
       });
 
+      it.each([
+        ['with a scene open', masterScene()],
+        ['with no scene open', null],
+      ])('counts on "Cena" an answer to an asked check read on "Grupo", %s', async (_, scene) => {
+        const asked = (answered: boolean) =>
+          groupCheck({ members: [{ characterId: 'brisa', name: 'Brisa', answered }] });
+        scenes.scene = scene;
+        contests.group = asked(false);
+        query.next(convertToParamMap({ vista: 'grupo' }));
+        const el = await render();
+        const cena = () => el.querySelector('#mb-tab-cena')?.getAttribute('aria-label') ?? '';
+        expect(cena()).not.toContain('rolagem nova');
+        contests.group = asked(true);
+        source.push({ kind: 'groupCheckChanged' });
+        await tick();
+        await tick();
+        expect(cena()).toContain('1 rolagem nova');
+        query.next(convertToParamMap({ vista: 'cena' }));
+        await tick();
+        expect(cena()).not.toContain('rolagem nova');
+      });
+
       it('opens a scene from its point in "Pontos do mapa", and the list says it is the open one', async () => {
         const maps = TestBed.inject(MapsClient) as unknown as FakeMapsClient;
         maps.responses.set(
