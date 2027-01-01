@@ -1,10 +1,19 @@
+import { encounter } from '../../../../core/combat/combat-testing';
 import { GoneNotice } from './gone-notice';
+
+/** Each call is a pass to another turn. */
+const turns = (notice: GoneNotice) => {
+  let n = 0;
+  const next = () => notice.follow(encounter({ currentCombatantId: `c${n++}` }));
+  next();
+  return next;
+};
 
 const LONG = 'Onda de Choque em Goblin 1';
 
 const say = (...lapses: [string, boolean][]) => {
   const notice = new GoneNotice();
-  lapses.forEach(([what, passed], i) => notice.add(`r${i}`, what, passed));
+  lapses.forEach(([what, passed]) => notice.add(what, passed));
   return notice.text();
 };
 
@@ -52,30 +61,44 @@ describe('GoneNotice: what left without an answer, in one notice (#1918)', () =>
     );
   });
 
+  it('never counts as unanswered what only stopped counting', () => {
+    expect(say([LONG, true], [LONG, false])).toBe(
+      `A vez passou. Ficou sem resposta: ${LONG}. Outra não vale mais.`,
+    );
+    expect(say([LONG, true], [LONG, false], [LONG, false])).toBe(
+      `A vez passou. Ficou sem resposta: ${LONG}. Outras 2 não valem mais.`,
+    );
+    expect(say([LONG, true], [LONG, true], [LONG, false])).toBe(
+      `A vez passou. Ficaram sem resposta: ${LONG} e mais 1. Outra não vale mais.`,
+    );
+  });
+
   it('stays through the turn that follows and goes with the one after', () => {
     const notice = new GoneNotice();
-    notice.add('r1', 'A em B', true);
-    notice.turned();
+    const pass = turns(notice);
+    notice.add('A em B', true);
+    pass();
     expect(notice.text()).not.toBe('');
-    notice.turned();
+    pass();
     expect(notice.text()).toBe('');
   });
 
   it('starts that life again when another joins it', () => {
     const notice = new GoneNotice();
-    notice.add('r1', 'A em B', true);
-    notice.turned();
-    notice.add('r2', 'C em D', true);
-    notice.turned();
+    const pass = turns(notice);
+    notice.add('A em B', true);
+    pass();
+    notice.add('C em D', true);
+    pass();
     expect(notice.text()).toBe('A vez passou. Ficaram sem resposta: A em B, C em D.');
-    notice.turned();
+    pass();
     expect(notice.text()).toBe('');
   });
 
   it('is closed whole', () => {
     const notice = new GoneNotice();
-    notice.add('r1', 'A em B', true);
-    notice.add('r2', 'C em D', true);
+    notice.add('A em B', true);
+    notice.add('C em D', true);
     notice.clear();
     expect(notice.text()).toBe('');
   });
