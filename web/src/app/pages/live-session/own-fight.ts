@@ -19,7 +19,8 @@ function targetsOf(own: Combatant, combatants: readonly Combatant[]): string[] {
   if (ids.length === 1 && ids[0] === own.id) {
     return [];
   }
-  const labels = ids.flatMap((id) => combatants.find((c) => c.id === id)?.label ?? []);
+  // The list comes in no order that means anything: the names follow the fight's combatants.
+  const labels = combatants.filter((c) => ids.includes(c.id)).map((c) => c.label);
   return labels.length > 2 ? [...labels.slice(0, 2), `mais ${labels.length - 2}`] : labels;
 }
 
