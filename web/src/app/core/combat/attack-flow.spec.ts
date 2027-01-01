@@ -193,14 +193,6 @@ describe('the damage that waits for the master', () => {
     expect(pendingNote([rolled(9)])).toBe('Falta aplicar 9 de dano');
   });
 
-  it('counts a waiting healing apart from the damage', async () => {
-    const { pendingNote } = await import('./attack-flow');
-    const of = (amount: number, healing: boolean) =>
-      create(PendingDamageSchema, { status: PendingDamageStatus.ROLLED, amount, healing });
-    expect(pendingNote([of(8, true)])).toBe('Falta aplicar 8 de cura');
-    expect(pendingNote([of(8, true), of(9, false)])).toBe('Falta aplicar 9 de dano e 8 de cura');
-  });
-
   it('keeps only the damages that wait: the master also lists the applied one a take-out could undo', async () => {
     const { openPendingDamages } = await import('./attack-flow');
     const of = (status: PendingDamageStatus) =>

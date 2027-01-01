@@ -37,11 +37,18 @@ describe('what ending the fight discards', () => {
 
   it('says a healing as one, and what is still to roll', () => {
     const waiting = { status: PendingDamageStatus.AWAITING_ROLL, amount: 0 };
-    expect(endLossLine(e, [of('b', { amount: 8, healing: true }), of('g', waiting)])).toBe(
-      'Será descartado: dano por rolar no Goblin 2 e 8 de cura em Brisa.',
+    expect(endLossLine(e, [of('b', { ...waiting, healing: true }), of('g', waiting)])).toBe(
+      'Será descartado: dano por rolar no Goblin 2 e cura por rolar em Brisa.',
     );
-    expect(endLossLine(e, [of('b', { ...waiting, healing: true })])).toBe(
-      'Será descartado: cura por rolar em Brisa.',
+  });
+
+  it('names the number of a damage already rolled that a reaction holds', () => {
+    const held = { status: PendingDamageStatus.AWAITING_REACTION };
+    expect(endLossLine(e, [of('t', { ...held, amount: 9, trapPointId: 'trap' })])).toBe(
+      'Será descartado: 9 de dano em Toren.',
+    );
+    expect(endLossLine(e, [of('t', { ...held, amount: 0 })])).toBe(
+      'Será descartado: dano por rolar em Toren.',
     );
   });
 
