@@ -44,6 +44,34 @@ describe('ConditionsDialog', () => {
     expect(note).not.toContain('Só rótulos');
   });
 
+  it('says which conditions only the master and that player read, and marks each of them', () => {
+    const { fixture } = open();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.note')?.textContent).toContain(
+      'Os jogadores veem as condições de quem eles veem. As marcadas (Amedrontado, Enfeitiçado, ' +
+        'Envenenado, Exaustão, Invisível e Surdo), só você e o jogador do personagem leem.',
+    );
+    const marked = Array.from(el.querySelectorAll('.cond'))
+      .filter((row) => row.querySelector('.cond__owner'))
+      .map((row) => {
+        const icon = row.querySelector('.cond__owner')!;
+        expect(icon.textContent?.trim()).toBe('visibility_off');
+        expect(icon.getAttribute('aria-hidden')).toBe('true');
+        expect(row.querySelector('.mr-visually-hidden')?.textContent?.trim()).toBe(
+          'só você e o jogador leem',
+        );
+        return row.querySelector('.cond__name')?.textContent?.trim();
+      });
+    expect(marked).toEqual([
+      'Amedrontado',
+      'Enfeitiçado',
+      'Envenenado',
+      'Exaustão',
+      'Invisível',
+      'Surdo',
+    ]);
+  });
+
   const sentKeys = (call: unknown[]) => (call[3] as { keys: string[] }).keys;
 
   it('keeps a condition added while it is open when the master saves another one', async () => {
