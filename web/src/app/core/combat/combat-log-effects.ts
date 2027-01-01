@@ -126,20 +126,42 @@ function endedLine(fx: CombatLogEffect, ctx: LogContext): string {
   return why ? `${base}: ${why}` : base;
 }
 
+/** The words of an effect's harm that is still to be rolled or was thrown away, or `null` when it was dealt. */
+function unsettledHarm(fx: CombatLogEffect, of = ''): string | null {
+  if (fx.awaitsRoll) {
+    return `o dano${of} ainda vai ser rolado`;
+  }
+  if (!fx.discarded) {
+    return null;
+  }
+  return fx.amount ? `${harmText(fx)}${of} descartado` : `o dano${of} foi descartado`;
+}
+
+function harmText(fx: CombatLogEffect): string {
+  return `${fx.amount} de dano${fx.damageTypePt ? ` ${fx.damageTypePt}` : ''}`;
+}
+
+/** How the line of a zone's saving throw ends: the damage as the server sends it to this reader (RN-20), or nothing. */
+function saveHarm(fx: CombatLogEffect): string {
+  if (!zoneMeeting(fx)) {
+    return '';
+  }
+  const dealt = fx.amount || fx.damageTypePt ? `sofreu ${harmText(fx)}` : null;
+  const harm = unsettledHarm(fx) ?? dealt;
+  return harm ? `: ${harm}` : '';
+}
+
 /** The damage of an effect. A damage that waits (a zone's, or one a mark opens when its bearer moves, `reason` moved)
  * says it is not rolled yet (`awaitsRoll`) or was thrown away (`discarded`), never 0; the mark's names its spell. */
 function damageLine(fx: CombatLogEffect, ctx: LogContext): string {
   const moved = fx.reason === 'moved';
   const met = moved ? 'se moveu' : zoneMeeting(fx);
   const of = moved ? ` de ${fx.sourceNamePt}` : '';
-  if (fx.awaitsRoll && met) {
-    return `${upFirst(effectTargets(fx, ctx))} ${met}: o dano${of} ainda vai ser rolado`;
+  const unsettled = met ? unsettledHarm(fx, of) : null;
+  if (unsettled) {
+    return `${upFirst(effectTargets(fx, ctx))} ${met}: ${unsettled}`;
   }
-  const harm = `${fx.amount} de dano${fx.damageTypePt ? ` ${fx.damageTypePt}` : ''}`;
-  if (fx.discarded && met) {
-    const what = fx.amount ? `${harm}${of} descartado` : `o dano${of} foi descartado`;
-    return `${upFirst(effectTargets(fx, ctx))} ${met}: ${what}`;
-  }
+  const harm = harmText(fx);
   return (
     zoneCatch(fx, ctx, `sofreu ${harm}`) ??
     `${fx.sourceNamePt} causou ${harm} ${effectTargets(fx, ctx, 'a')}`
@@ -155,12 +177,14 @@ const EFFECT_LINES: Partial<Record<CombatLogEffectChange, EffectLine>> = {
   [CombatLogEffectChange.DURATION_CHANGED]: (fx, ctx) =>
     `A duração de ${fx.sourceNamePt} ${effectTargets(fx, ctx, 'em')} mudou`,
   [CombatLogEffectChange.SAVED]: (fx, ctx) =>
-    resistedSave(fx, ctx) ??
-    zoneCatch(fx, ctx, `passou no teste${effectSaveWords(fx)}${effectSaveNumbers(fx, ctx)}`) ??
-    `${upFirst(effectTargets(fx, ctx))} passou no teste${effectSaveWords(fx)} contra ${fx.sourceNamePt}${effectSaveNumbers(fx, ctx)}`,
+    (resistedSave(fx, ctx) ??
+      zoneCatch(fx, ctx, `passou no teste${effectSaveWords(fx)}${effectSaveNumbers(fx, ctx)}`) ??
+      `${upFirst(effectTargets(fx, ctx))} passou no teste${effectSaveWords(fx)} contra ${fx.sourceNamePt}${effectSaveNumbers(fx, ctx)}`) +
+    saveHarm(fx),
   [CombatLogEffectChange.SAVE_FAILED]: (fx, ctx) =>
-    zoneCatch(fx, ctx, `falhou no teste${effectSaveWords(fx)}${effectSaveNumbers(fx, ctx)}`) ??
-    `${upFirst(effectTargets(fx, ctx))} falhou no teste${effectSaveWords(fx)} contra ${fx.sourceNamePt}${effectSaveNumbers(fx, ctx)}`,
+    (zoneCatch(fx, ctx, `falhou no teste${effectSaveWords(fx)}${effectSaveNumbers(fx, ctx)}`) ??
+      `${upFirst(effectTargets(fx, ctx))} falhou no teste${effectSaveWords(fx)} contra ${fx.sourceNamePt}${effectSaveNumbers(fx, ctx)}`) +
+    saveHarm(fx),
   [CombatLogEffectChange.SAVE_SKIPPED]: (fx, ctx) =>
     `${upFirst(effectTargets(fx, ctx))} não fez o teste${effectSaveWords(fx)} contra ${fx.sourceNamePt}`,
   [CombatLogEffectChange.DAMAGE]: damageLine,
