@@ -182,7 +182,7 @@
         </div>
         <app-area-cast-note [shown]="ar.noted()" [more]="ar.words.note" />
         @if (f.error()) {
-          <app-area-refusal [text]="f.error()" [held]="!!f.refused()" />
+          <app-area-refusal [text]="f.error()" [held]="!!f.refused()" [still]="!f.byCast()" />
         }
       } @else if (ch.rule().kind !== 'none') {
         <app-cast-targets
@@ -433,9 +433,11 @@
           <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ch.missing() }}</p>
         } @else if (!f.ready()) {
           <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ar.notReady() }}</p>
+        } @else {
+          <p class="missing" role="status"><mat-icon aria-hidden="true">visibility</mat-icon>{{ ar.seenLine() }}</p>
         }
         <!-- The wall's board has "Cancelar" and "Próximo" side by side; the other areas' buttons stack. -->
-        <div class="actions" [class.actions--stack]="!f.wall()" [class.actions--pair]="!!f.wall()">
+        <div class="actions actions--place" [class.actions--stack]="!f.wall()" [class.actions--pair]="!!f.wall()">
           <button
             matButton="filled"
             type="button"

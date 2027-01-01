@@ -42,6 +42,17 @@
   }
 }
 
+// Placing the point on a phone: the two buttons side by side, and the map keeps the height.
+@media (max-width: 767.98px) {
+  .foot--pair {
+    flex-direction: row;
+
+    > button {
+      flex: 1;
+    }
+  }
+}
+
 .btn,
 .quiet {
   --mat-button-filled-container-height: 48px;

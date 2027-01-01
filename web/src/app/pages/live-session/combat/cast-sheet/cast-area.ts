@@ -78,6 +78,16 @@ export class CastArea {
   readonly notReady = computed(() =>
     this.flow?.wall() && this.flow.placed() ? 'Escolha o lado que queima.' : this.notPlaced,
   );
+  /** The line over the buttons once the place is picked: how many the reader sees in the area. */
+  readonly seenLine = computed(() => {
+    const n = this.flow?.preview()?.targets.length;
+    if (n === undefined) {
+      return 'Vendo quem está na área…';
+    }
+    return n
+      ? `Você vê ${n} ${n === 1 ? 'criatura' : 'criaturas'} na área.`
+      : 'Você não vê ninguém na área.';
+  });
   /** The ring's card under its controls, from the server's preview; not while a newer one is on its way. */
   readonly summary = computed(() =>
     this.flow?.loading()
