@@ -19,7 +19,8 @@ const TRANSLATORS: Translators = {
   ready: (v) => ({ kind: 'ready', sessionSeq: Number(v.sessionSeq) }),
   heartbeat: (v) => ({ kind: 'heartbeat', sessionSeq: Number(v.sessionSeq) }),
   hiddenHitPending: () => ({ kind: 'heartbeat' }),
-  vitalsChanged: (v) => (v.vitals ? { kind: 'vitals', vitals: toVitalsVm(v.vitals) } : null),
+  vitalsChanged: (v) =>
+    v.vitals ? { kind: 'vitals', vitals: toVitalsVm(v.vitals), corrected: v.corrected } : null,
   sessionEnded: signal('ended'),
   currentMapChanged: (v) => ({ kind: 'currentMap', mapId: v.mapId || null }),
   mapChanged: (v) => ({ kind: 'mapChanged', mapId: v.mapId }),

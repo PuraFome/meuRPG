@@ -196,8 +196,8 @@ export class CombatState {
   readonly ownHit = signal<OwnHit | null>(null);
   /** What hurt that character in the last seconds of a visible page (`HitNews`). */
   readonly hurt = signal<Hurt | null>(null);
-  /** The log line of the master's latest correction of that character's hit points. */
-  readonly corrected = signal('');
+  /** The vitals' revision at the master's latest correction of that character's hit points; 0 while none. */
+  readonly corrected = signal(0);
   /** What says the character's numbers on the fight page: the turn card tells it. */
   readonly numbersSaid = signal<SaidElsewhere>(false);
   /** The question a sheet of the player's page asks, as the fight page reads it (`pageQuestion`). */

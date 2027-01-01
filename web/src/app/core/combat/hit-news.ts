@@ -22,7 +22,7 @@ export class HitNews {
   constructor(
     visible: Signal<boolean>,
     ownHit: Signal<OwnHit | null>,
-    correction: Signal<string>,
+    correction: Signal<number>,
     shown: WritableSignal<Hurt | null>,
   ) {
     const show = (hurt: Hurt) => {

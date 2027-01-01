@@ -138,7 +138,7 @@ export type LiveEventVm =
   | { readonly kind: 'ready'; readonly sessionSeq?: number }
   /** `sessionSeq`: the session's hint number now; absent on a heartbeat that is only proof of life (an event this app does not know). */
   | { readonly kind: 'heartbeat'; readonly sessionSeq?: number }
-  | { readonly kind: 'vitals'; readonly vitals: VitalsVm }
+  | { readonly kind: 'vitals'; readonly vitals: VitalsVm; readonly corrected?: boolean }
   | { readonly kind: 'ended' }
   /** `content_changed` (RN-23, RN-10): the table's content changed; no content travels, each screen reads what it shows again. */
   | { readonly kind: 'contentChanged' }

@@ -383,9 +383,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     followWaits({
       isMaster: () => this.isMaster(),
       encounter: this.encounter,
-      own: this.own,
       contests: this.contest.contests.contests,
-      log: this.log,
       state: () => this.state(),
     });
     // What a use said is not carried into the next turn.
