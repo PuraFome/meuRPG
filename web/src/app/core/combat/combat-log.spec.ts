@@ -148,10 +148,28 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
         outcome: AttackOutcome.MISS,
         stoppedByReaction: true,
         targetArmorClass: 18,
+        attackRoll: { diceCount: 1, diceSides: 20, faces: [12], total: 16 },
       }),
     );
     expect(line?.text).toBe(
       ' atira no Pensantus com o Arco curto: errou, o Escudo Arcano segurou (CA 18)',
+    );
+  });
+
+  it('says no class for a Parry, whose class the server did not raise', () => {
+    const line = logLine(
+      attack({
+        actorLabel: 'Toren',
+        targetLabel: 'Capitão Goblin',
+        keyNamePt: 'Rapieira',
+        outcome: AttackOutcome.MISS,
+        stoppedByReaction: true,
+        targetArmorClass: 15,
+        attackRoll: { diceCount: 1, diceSides: 20, faces: [12], total: 16 },
+      }),
+    );
+    expect(line?.text).toBe(
+      ' ataca o Capitão Goblin com a Rapieira: errou, o Escudo Arcano segurou',
     );
   });
 

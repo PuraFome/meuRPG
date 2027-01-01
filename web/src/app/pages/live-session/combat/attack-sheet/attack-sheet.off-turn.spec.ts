@@ -15,6 +15,7 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { settle } from '../../../../../test-settle';
 import { AttackSheet } from './attack-sheet';
 import { attackSheetData } from './attack-sheet-data';
+import { spentOf } from './attack-spent';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
 
@@ -96,6 +97,12 @@ describe('AttackSheet: the end of a damage off turn', () => {
     const s = await open('g', false);
     expect(s.text()).not.toContain('foi usada');
     expect(s.done()).toBe('Fechar');
+  });
+
+  it('says the reaction for a held d20 opened again off turn, never the action', () => {
+    const data = { held: { offer: {}, targetLabel: 'Goblin' } } as never;
+    expect(spentOf(data, 'Espada longa', false, true)).toBe('Sua reação foi usada.');
+    expect(spentOf(data, 'Espada longa', false, false)).toBe('Sua ação foi usada.');
   });
 
   it('reads as ever on the turn', async () => {

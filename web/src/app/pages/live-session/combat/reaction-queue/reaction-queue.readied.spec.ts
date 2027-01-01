@@ -436,6 +436,9 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
   });
 
   describe('the step where the master rolls for the player (#938, boards 938-05 and 938-06)', () => {
+    // A test here that takes the clock gives it back even when it fails.
+    afterEach(() => vi.useRealTimers());
+
     const RESOLVED = 'A ação preparada de Tor foi usada. O resultado está no registro do combate.';
     async function open(
       row: Record<string, unknown> = {},
@@ -1114,7 +1117,6 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       const calls = turnOptions.mock.calls.length;
       await vi.advanceTimersByTimeAsync(60_000);
       expect(turnOptions).toHaveBeenCalledTimes(calls);
-      vi.useRealTimers();
     });
 
     it('reads the reply’s own combat on a retry answered late: it does not say it waits', async () => {

@@ -23,8 +23,8 @@ import { CastSheet, type CastSheetData } from './cast-sheet';
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
 const TEXT = 'You create a sound or an image.';
 
-async function cast(npc: boolean, result: object, failFirstRead = false) {
-  const details = create(SpellDetailsSchema, { description: [TEXT] } as never);
+async function cast(npc: boolean, result: object, failFirstRead = false, spell: object = {}) {
+  const details = create(SpellDetailsSchema, { description: [TEXT], ...spell } as never);
   // The sheet reads the spell when it opens; the fold asks again when it is opened.
   const read = vi.fn().mockResolvedValue(details);
   const combatants = [
@@ -112,6 +112,26 @@ describe('CastSheet: the text of a spell the app does not apply', () => {
   it('shows it for a target the spell did nothing to', async () => {
     const s = await cast(false, {
       targets: [{ combatantId: 'g', lastingEffect: LastingEffectOutcome.NO_EFFECT }],
+    });
+    expect(s.button('Texto do SRD')).toBeDefined();
+  });
+
+  it('keeps the fold out of the region that is read aloud with the result', async () => {
+    const s = await cast(false, { targets: [{ combatantId: 'g' }] });
+    const fold = s.el.querySelector('app-spell-text')!;
+    expect(fold).not.toBeNull();
+    expect(fold.closest('[aria-live]')).toBeNull();
+    expect(s.el.querySelector('app-cast-result [role="status"]')).not.toBeNull();
+  });
+
+  it('shows it for a cast with no target at all (Portal)', async () => {
+    const s = await cast(false, { targets: [] });
+    expect(s.button('Texto do SRD')).toBeDefined();
+  });
+
+  it('shows it for a saving-throw spell whose target the app did nothing to', async () => {
+    const s = await cast(false, { targets: [{ combatantId: 'g' }] }, false, {
+      save: { ability: 1 },
     });
     expect(s.button('Texto do SRD')).toBeDefined();
   });
