@@ -4592,7 +4592,7 @@ for (const [colorScheme, theme] of [
   ['dark', 'escuro'],
 ] as const) {
   for (const width of [390, 768, 1280]) {
-    test(`o cartão de uma rolagem para três alvos passa no axe no tema ${theme} (${width}px)`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test(`o cartão de uma rolagem para dois alvos passa no axe no tema ${theme} (${width}px)`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
       test.setTimeout(240_000);
       await scanOneRoll(browser, colorScheme, width);
     });
