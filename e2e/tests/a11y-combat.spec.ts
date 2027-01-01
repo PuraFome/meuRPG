@@ -3068,7 +3068,7 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
 
     const decision = m.getByTestId('hide-card');
     await expect(decision.getByRole('heading', { name: /^Batedor tenta se esconder: Furtividade \d+$/ })).toBeVisible();
-    const apply = decision.getByRole('button', { name: /^Aplicar: escondido \(1 não nota\)$/ });
+    const apply = decision.getByRole('button', { name: /^Aplicar Furtividade \(1 não nota\)$/ });
     await expect(apply).toHaveClass(/mat-mdc-outlined-button/);
     await expect(decision.getByRole('button', { name: 'Recusar: não há onde se esconder' })).toBeVisible();
     await expect(decision.getByRole('textbox')).toHaveCount(0);
@@ -3110,7 +3110,7 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
     await expect(hide).toHaveCount(0);
     await expect(decision.getByRole('heading', { name: /^Bruto tenta se esconder: Furtividade \d+$/ })).toBeVisible();
     await expect(decision.getByRole('button', { name: 'Aplicar: ninguém é enganado' })).toBeVisible();
-    await expect(decision.getByRole('button', { name: /^Aplicar: escondido/ })).toHaveCount(0);
+    await expect(decision.getByRole('button', { name: /^Aplicar Furtividade/ })).toHaveCount(0);
     await expectScreenPasses(m, `O mestre decide, todos notam ${where}`);
     await expectPlayerReadsOnlyTheTry(log, 'Bruto');
     await decision.getByRole('button', { name: 'Recusar: não há onde se esconder' }).click();

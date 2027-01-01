@@ -75,8 +75,8 @@ describe('SurpriseCard, "Quem está surpreso?"', () => {
       'Sugestão: a Furtividade de cada um que se esconde contra a Percepção passiva de cada criatura. Você decide.',
     );
     expect(Array.from(el.querySelectorAll('.row')).map((r) => textOf(r))).toEqual([
-      'Goblin 1 Percepção passiva 9 · Furtividade de Brisa 19 vence Sugerido Surpreso',
-      'Nael Percepção passiva 12 · Não está escondido: nota Surpreso',
+      'Goblin 1 Percepção passiva 9. Não nota ninguém: a Furtividade de todos é maior. Sugerido Surpreso',
+      'Nael Percepção passiva 12. Ninguém do outro lado usa Furtividade. Surpreso',
     ]);
     const boxes = Array.from(el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
     expect(boxes.map((b) => b.checked)).toEqual([false, false]);

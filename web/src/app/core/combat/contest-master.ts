@@ -16,6 +16,7 @@ import {
   SurpriseSuggestionReason,
 } from '../../../gen/meurpg/play/v1/contest_types_pb';
 import { article } from './combat-log';
+import { listNames } from './conditions';
 import {
   type Who,
   countedFace,
@@ -164,12 +165,12 @@ export function observerRows(
   }));
 }
 
-/** "Aplicar: escondida (3 não notam)" / "Aplicar: escondido (1 não nota)" / "Aplicar: ninguém é enganado". */
-export function applyLabel(hidden: string, notNoticing: number): string {
+/** "Aplicar Furtividade (3 não notam)" / "Aplicar Furtividade (1 não nota)" / "Aplicar: ninguém é enganado". */
+export function applyLabel(notNoticing: number): string {
   if (notNoticing === 0) {
     return 'Aplicar: ninguém é enganado';
   }
-  return `Aplicar: ${hidden} (${notNoticing} ${notNoticing === 1 ? 'não nota' : 'não notam'})`;
+  return `Aplicar Furtividade (${notNoticing} ${notNoticing === 1 ? 'não nota' : 'não notam'})`;
 }
 
 /** How many of the observers do not notice the hider: those the total beats and the master did not mark "Vê claramente". */
@@ -267,20 +268,45 @@ export interface SurpriseRow {
   readonly suggested: boolean;
 }
 
+/** "Goblin 1, Goblin 2 e Goblin 3"; past three, the first three "e mais 4". */
+function someNames(names: readonly string[]): string {
+  return names.length <= 3
+    ? listNames(names)
+    : `${names.slice(0, 3).join(', ')} e mais ${names.length - 3}`;
+}
+
+/**
+ * Whom a creature that notices notices (the server's `beats` decides, never the numbers): the hiders whose Stealth does
+ * not beat it, and, apart, those with a total over its passive Perception that it sees all the same, because the master
+ * said they are in plain sight. With no such hider, it notices who does not use Stealth.
+ */
+function noticedSentences(e: Encounter, s: SurpriseSuggestion): string {
+  const seen = s.hiders.filter((h) => !h.beats);
+  const missed = seen.filter((h) => h.stealthTotal <= s.passivePerception);
+  const inSight = seen.filter((h) => h.stealthTotal > s.passivePerception);
+  const sentences: string[] = [];
+  if (missed.length > 0) {
+    const names = missed.map((h) => `${labelOf(e, h.combatantId)} (Furtividade ${h.stealthTotal})`);
+    sentences.push(`Nota ${someNames(names)}.`);
+  }
+  if (inSight.length > 0) {
+    const names = inSight.map((h) => labelOf(e, h.combatantId));
+    sentences.push(`Nota ${someNames(names)}, que você disse estar à vista.`);
+  }
+  return sentences.join(' ') || 'Nota quem não usa Furtividade.';
+}
+
 function surpriseDetail(e: Encounter, s: SurpriseSuggestion): string {
-  const passive = `Percepção passiva ${s.passivePerception}`;
-  const hider = s.hiders.find((h) => h.beats) ?? s.hiders[0];
+  const passive = `Percepção passiva ${s.passivePerception}.`;
   switch (s.reason) {
     case SurpriseSuggestionReason.HIDERS_BEAT:
-      return hider
-        ? `${passive} · Furtividade de ${labelOf(e, hider.combatantId)} ${hider.stealthTotal} vence`
-        : passive;
+      return `${passive} Não nota ninguém: a Furtividade de todos é maior.`;
     case SurpriseSuggestionReason.NOTICES:
-      return hider
-        ? `${passive} · Furtividade de ${labelOf(e, hider.combatantId)} ${hider.stealthTotal} não vence: nota`
-        : `${passive} · nota`;
+      return `${passive} ${noticedSentences(e, s)}`;
+    case SurpriseSuggestionReason.NO_HIDERS:
+      return `${passive} Ninguém do outro lado usa Furtividade.`;
     default:
-      return `${passive} · Não está escondido: nota`;
+      return passive;
   }
 }
 

@@ -167,7 +167,6 @@ export class InitiativeSetup {
       if (c.hidden) {
         parts.push('escondido');
       }
-      parts.push('o app rolou');
       return parts.join(' · ');
     }
     return [info?.classSummary, info?.playerName ? `de ${info.playerName}` : null]
