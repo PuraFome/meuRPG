@@ -864,16 +864,24 @@ type CombatServiceClient interface {
 	//     twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantCover(context.Context, *connect.Request[v1.SetCombatantCoverRequest]) (*connect.Response[v1.SetCombatantCoverResponse], error)
-	// SetCombatantHidden hides an NPC combatant from the players, or shows it
+	// SetCombatantHidden hides NPC combatants from the players, or shows them
 	// (RN-10): a hidden combatant is not in their order, not on their map, and
 	// its turn shows as the master's. Only the master may call it. Player
 	// combatants are never hidden. Hiding a member of a joint turn changes
 	// nothing for the turn: the players simply stop being sent that member.
 	//
+	// With `combatant_ids` the band changes in one change: one revision and one
+	// encounter_changed. Each creature that changed has the line of the log a
+	// single call writes, and one already in the state asked for is skipped. The
+	// players read what they would of single calls: on a map with fog, a creature
+	// shown in the dark tells them nothing. One id that cannot be changed refuses
+	// the whole band, and nothing is written.
+	//
 	// Errors:
-	//   - `not_found`: the combatant is not in this combat.
+	//   - `not_found`: a combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
-	//   - `invalid_argument`: the combatant is a player's.
+	//   - `invalid_argument`: a combatant is a player's; both `combatant_id` and
+	//     `combatant_ids` are sent, or neither; more than 40 ids, or one twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantHidden(context.Context, *connect.Request[v1.SetCombatantHiddenRequest]) (*connect.Response[v1.SetCombatantHiddenResponse], error)
 	// SetMonsterReactionMode chooses how an NPC's Parry is decided (RN-10, RN-31): `ask` false (the default)
@@ -3576,16 +3584,24 @@ type CombatServiceHandler interface {
 	//     twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantCover(context.Context, *connect.Request[v1.SetCombatantCoverRequest]) (*connect.Response[v1.SetCombatantCoverResponse], error)
-	// SetCombatantHidden hides an NPC combatant from the players, or shows it
+	// SetCombatantHidden hides NPC combatants from the players, or shows them
 	// (RN-10): a hidden combatant is not in their order, not on their map, and
 	// its turn shows as the master's. Only the master may call it. Player
 	// combatants are never hidden. Hiding a member of a joint turn changes
 	// nothing for the turn: the players simply stop being sent that member.
 	//
+	// With `combatant_ids` the band changes in one change: one revision and one
+	// encounter_changed. Each creature that changed has the line of the log a
+	// single call writes, and one already in the state asked for is skipped. The
+	// players read what they would of single calls: on a map with fog, a creature
+	// shown in the dark tells them nothing. One id that cannot be changed refuses
+	// the whole band, and nothing is written.
+	//
 	// Errors:
-	//   - `not_found`: the combatant is not in this combat.
+	//   - `not_found`: a combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
-	//   - `invalid_argument`: the combatant is a player's.
+	//   - `invalid_argument`: a combatant is a player's; both `combatant_id` and
+	//     `combatant_ids` are sent, or neither; more than 40 ids, or one twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantHidden(context.Context, *connect.Request[v1.SetCombatantHiddenRequest]) (*connect.Response[v1.SetCombatantHiddenResponse], error)
 	// SetMonsterReactionMode chooses how an NPC's Parry is decided (RN-10, RN-31): `ask` false (the default)
