@@ -13,6 +13,32 @@
   background: var(--mr-ground);
 }
 
+:host:focus-visible {
+  outline: 2px solid var(--mr-focus);
+  outline-offset: 2px;
+}
+
+.last {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--mr-font-15);
+  line-height: 20px;
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: var(--mr-font-20);
+  }
+
+  small {
+    display: block;
+    font-size: var(--mr-font-14);
+    color: var(--mr-ink-muted);
+  }
+}
+
 /* The announced part: a box of its own, with the card's gap. */
 .res__said {
   display: flex;

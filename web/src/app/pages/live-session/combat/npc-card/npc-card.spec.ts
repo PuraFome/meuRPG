@@ -198,9 +198,10 @@ describe('NpcCard: the idempotency key follows the target', () => {
     const card = fixture.componentInstance as unknown as { rollApp(): Promise<void> };
     await card.rollApp();
     expect(rollAttack).not.toHaveBeenCalled();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('#roll-why')?.textContent,
-    ).toContain('dano do ataque anterior');
+    // The damage takes the form's place, so there is no roll to explain.
+    const waiting = fixture.nativeElement as HTMLElement;
+    expect(waiting.querySelector('app-npc-result .dmg')).not.toBeNull();
+    expect(waiting.querySelector('.aim')).toBeNull();
     // Once the damage is applied the options carry none, and the attack rolls again.
     rollAttack.mockRejectedValue(new Error('stop'));
     fixture.componentRef.setInput('options', opts(['t1']));
@@ -270,6 +271,11 @@ describe('NpcCard: the idempotency key follows the target', () => {
       fixture.componentRef.setInput('options', { ...(opts(['t1']) as object), pendingDamages });
       fixture.detectChanges();
       await fixture.whenStable();
+      fixture.detectChanges();
+      // A creature action's damage is drawn with the action: the form stays and says why it is off.
+      (
+        fixture.componentInstance as unknown as { creatureDamageIds: { set(ids: string[]): void } }
+      ).creatureDamageIds.set(['h1', 'p2']);
       fixture.detectChanges();
       return (fixture.nativeElement as HTMLElement).querySelector('#roll-why')?.textContent?.trim();
     };

@@ -210,6 +210,31 @@ function verdictOf(roll: AttackRoll, stopped: boolean, shield: string, destroyed
     : { word, icon: 'close', tone: 'miss' };
 }
 
+/** Whether the roll reached its target: a reaction that holds it or a Escudo that stopped it did not. */
+function landed(roll: AttackRoll, stopped: boolean): boolean {
+  return !roll.heldForReaction && !stopped && isHit(roll.outcome);
+}
+
+/** The d20 as the result box says it. */
+function dieOf({ d20 }: AttackRoll) {
+  return {
+    total: d20?.total ?? 0,
+    formula: d20 ? rollFormula(d20) : '',
+    physical: d20?.physical ?? false,
+  };
+}
+
+type Verdict = ReturnType<typeof verdictOf>;
+
+/** The roll in the card's line: "19, acertou." or, for a miss, the armor class it did not reach: "9, errou contra CA 14.". */
+function saidOf(roll: AttackRoll, { word, tone }: Verdict, noClass: boolean): string {
+  const against =
+    tone === 'hit' || noClass || roll.targetArmorClass === undefined
+      ? ''
+      : ` contra CA ${roll.targetArmorClass}`;
+  return `${roll.d20?.total ?? 0}, ${word.charAt(0).toLowerCase()}${word.slice(1)}${against}.`;
+}
+
 /** The result box of the last roll. Escudo can turn a hit into a miss after the roll (the master's answer, or the
  * player's), and a reaction that holds the roll (Palavras de Interrupção) leaves no outcome until it is answered. */
 export function resultOf(
@@ -226,16 +251,16 @@ export function resultOf(
   const attack = attacks.find((a) => a.key === roll.attackKey);
   const target = e.combatants.find((c) => c.id === roll.targetId);
   const duplicate = duplicateOf(roll);
+  const verdict = verdictOf(roll, stopped, shield, !!duplicate?.destroyed);
   return {
     duplicate,
-    ...verdictOf(roll, stopped, shield, !!duplicate?.destroyed),
+    ...verdict,
+    said: saidOf(roll, verdict, stopped || !!duplicate?.struck),
     held: roll.heldForReaction,
-    hit: !roll.heldForReaction && !stopped && isHit(roll.outcome),
+    hit: landed(roll, stopped),
     // The head of the block (C7-02): "Cimitarra em Brisa".
     head: attack && target ? `${attackName(attack)} em ${target.label}` : '',
-    total: roll.d20?.total ?? 0,
-    formula: roll.d20 ? rollFormula(roll.d20) : '',
-    physical: roll.d20?.physical ?? false,
+    ...dieOf(roll),
     // A duplicate's armor class is nobody's to read.
     against: duplicate?.struck ? '' : againstText(roll, target),
   };

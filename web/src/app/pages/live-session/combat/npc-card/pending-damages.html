@@ -215,8 +215,8 @@
     }
   </div>
 }
-<span class="mr-visually-hidden" role="status">{{ settled() }}</span>
-@if (settled()) {
+<span class="mr-visually-hidden" role="status">{{ quiet() ? '' : settled() }}</span>
+@if (settled() && !quiet()) {
   <p class="settled" aria-hidden="true"><mat-icon>check</mat-icon>{{ settled() }}</p>
 }
 @if (reminder()) {

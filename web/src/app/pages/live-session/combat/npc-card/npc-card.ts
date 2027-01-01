@@ -54,7 +54,8 @@ import { NpcSpells } from './npc-spells';
 import { NpcStandard } from './npc-standard';
 import { NpcStatus } from './npc-status';
 import { NpcNumbers } from './npc-numbers';
-import { NPC_RESULT } from './npc-result';
+import { NpcOutcome } from './npc-outcome';
+import { Fold } from '../../../../shared/fold/fold';
 import { NpcTabs } from './npc-tabs';
 import { AttackAim, keepAttackPicked } from './attack-aim';
 import { AimWords } from './aim-words';
@@ -128,7 +129,8 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     NpcMultiattack,
     NgTemplateOutlet,
     NpcNumbers,
-    NPC_RESULT,
+    NpcOutcome,
+    Fold,
     NpcSpells,
     NpcStandard,
     NpcStatus,
@@ -265,12 +267,6 @@ export class NpcCard {
       !this.rollWhy() &&
       this.mode.ready(),
   );
-  /** The damage of the attack just rolled shows inside its result box. */
-  protected readonly inBox = computed(() => this.pendings().filter((p) => this.isLast(p.id)));
-  protected readonly others = computed(() =>
-    this.pendings().filter((p) => !this.isLast(p.id) && !this.creatureDamageIds().includes(p.id)),
-  );
-  private readonly isLast = (id: string): boolean => this.last()?.pending?.id === id;
   protected readonly turn = new MultiattackTurn({
     id: () => this.subject().id,
     block: () => this.block(),

@@ -90,6 +90,20 @@ function plainLine(
 
 /** The target's hit points before and after the damage. A druid in Wild Shape loses the temporary points first, then
  * the beast's ("Lobo: 11 de 11 PV, depois 4"); what the beast cannot take passes to the druid (SRD 5.1, "Wild Shape"). */
+/** "Toren: 5 de 33 PV", or `''` when the reader has no hit points of the target. */
+export function hitPointsText(target: Combatant | undefined): string {
+  return target?.hitPointsMax === undefined
+    ? ''
+    : `${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV`;
+}
+
+/** "Dano de 13 aplicado.", or the master's own number beside what the die gave. */
+export function appliedText(done: number, rolled: number, typed?: number): string {
+  return typed === undefined || typed === rolled
+    ? `Dano de ${done} aplicado.`
+    : `${done} de dano ${done === 1 ? 'aplicado' : 'aplicados'} (o dado deu ${rolled}).`;
+}
+
 export function effectLine(target: HitPointsTarget, total: number): string {
   const beastCurrent = target.wildShapeHitPointsCurrent;
   const beastMax = target.wildShapeHitPointsMax;

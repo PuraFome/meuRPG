@@ -95,7 +95,8 @@ describe('NpcCard: the order of its parts', () => {
 
   it('has the same order with a map', async () => {
     const { el, order } = await render(false);
-    expect(order).toEqual(ORDER);
+    // "Movimento" as a number to spend is the theatre's alone.
+    expect(order).toEqual(ORDER.filter((p) => p !== 'app-master-spend'));
     expect(el.querySelector('.card__cap')?.textContent).toContain('Ataque');
   });
 });

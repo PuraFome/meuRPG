@@ -28,15 +28,27 @@
   <app-combatant-tags class="card__states" [names]="conditions()" [effectLabels]="subject().effectLabels" [label]="subject().label" [states]="subject().states" [sources]="subject().conditionSources" [people]="encounter().combatants" />
   <app-rage-status class="card__rage" [subject]="subject()" [busy]="turnBusy()" (endRage)="endRage.emit(subject().id)" />
 
+  <!-- A damage that waits takes the attack form's place, right under the name; done with, one line stands there (RN-25). -->
+  <app-npc-outcome
+    #outcome
+    [campaignId]="campaignId()"
+    [encounter]="encounter()"
+    [state]="state()"
+    [subjectId]="subject().id"
+    [pendings]="pendings()"
+    [elsewhere]="creatureDamageIds()"
+    [last]="last()"
+    [result]="result()"
+    [figureAttacks]="figure.own()"
+    (settledNote)="settledNote.emit()"
+  />
+
   @if (full()) {
     @let words = reading() ? sayReading() : '';
     @let railed = this.railed();
-    <!-- On a map the numbers stand above the attack; without one the attack comes first (RN-25), and they follow its result. -->
-    @if (!theatre()) {
-      <ng-container *ngTemplateOutlet="numbers" />
-      <ng-container *ngTemplateOutlet="notices" />
-      <ng-container *ngTemplateOutlet="move" />
-      <ng-container *ngTemplateOutlet="offerForm" />
+    <!-- The offer form (from "Mais ações") keeps its place above the attack: the master is answering it. -->
+    @if (isNpc()) {
+      <ng-content select="[offer-slot]" />
     }
 
     @if (tabs.on()) {
@@ -53,115 +65,30 @@
       @if (!isNpc()) {
         <!-- A player's own turn, seen by the master in a combat without a map: the movement he may spend for them, and the damage below. -->
       } @else if (attacks().length) {
-        <app-npc-multiattack [turn]="turn" />
-        @if (!theatre()) {
-          <p class="card__cap">Ataque</p>
-        }
-        <app-attack-choice [class.atks--line]="theatre()" [attacks]="figure.shown()" [selected]="attackKey()" (pick)="pickAttack($event)" />
-        <app-attack-figure [attack]="attack()" [kind]="figure.kind()" [who]="subject().label" [thrown]="figure.thrown() && !far.row()?.saysThrow" (kindChange)="figure.pick($event)" [campaignId]="campaignId()" [creatureKey]="subject().bestiaryCreatureKey" />
-
-        <div class="aim">
-          <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic">
-            <mat-label>Alvo</mat-label>
-            <mat-select [value]="targetId()" (valueChange)="pickTarget($event)" [disabled]="!targets().length">
-              <mat-select-trigger>
-                <app-aim-words [targets]="targets()" [who]="targetId()" [combatants]="encounter().combatants" />
-              </mat-select-trigger>
-              @for (t of targets(); track t.combatantId) {
-                <mat-option [value]="t.combatantId">
-                  <app-aim-words [targets]="targets()" [who]="t.combatantId" />
-                  @if (breaksRule(t)) {
-                    <mat-icon class="aim__gavel" aria-hidden="true">gavel</mat-icon>
-                  }
-                  <app-squeezed-mark [combatants]="encounter().combatants" [who]="t.combatantId" />
-                </mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <app-rule-line lineId="rule-warn" [text]="ruleLine()" />
-          <app-melee-mark [text]="far.meleeMark()" />
-          <app-distance-row [row]="far.row()" [name]="far.target()?.label ?? ''" lineId="npc-distance" [disabled]="busy()" (picked)="far.pick($event)" />
-          @if (targetId()) {
-            <app-roll-mode-picker
-              class="aim__mode"
-              approval="free"
-              [suggested]="mode.suggested()"
-              [sources]="mode.sources()"
-              [withoutMark]="mode.withoutMark()"
-              [mode]="mode.chosen()"
-              (modeChange)="mode.picked.set($event)"
-              [(reason)]="mode.reason"
-              [busy]="busy()"
-            />
-            @if (mode.criticalOnHit()) {
-              <p class="offer__why">Acerto crítico automático (a 1,5 m de alvo paralisado ou inconsciente)</p>
-            }
-          }
-          <app-duplicate-die [state]="dups" />
-          @if (faceCount() === 1) {
-            <app-roll-picker
-              class="aim__roll"
-              [outlined]="true"
-              [canType]="true"
-              [label]="rollLabel()"
-              hint="Digite o número do d20 (1 a 20)."
-              totalNote="Total do ataque"
-              [modifier]="attack()?.attackBonus ?? 0"
-              [appLabel]="(!typing() && words) || 'Rolar ataque'"
-              [submitWords]="words"
-              [busy]="!canRoll()"
-              [waiting]="dups.waits()"
-              [describedBy]="rollNotes()"
-              [leadIn]="dups.leadIn()"
-              [(typing)]="typing"
-              (app)="rollApp()"
-              (typed)="rollTyped($event)"
-            />
-          } @else {
-            <app-multi-roll
-              class="aim__roll"
-              [fields]="d20Fields"
-              [canType]="true"
-              [combine]="mode.combine()"
-              [modifier]="attack()?.attackBonus ?? 0"
-              totalNote="Total do ataque"
-              [appLabel]="(!typing() && words) || 'Rolar 2d20 no app'"
-              [hint]="pairHint()"
-              [confirmLabel]="words ? sayReading : null"
-              [busy]="!canRoll()"
-              [waiting]="dups.waits()"
-              [describedBy]="rollNotes()"
-              [leadIn]="dups.leadIn()"
-              [(typing)]="typing"
-              (app)="rollApp()"
-              (typed)="rollTypedPair($event)"
-            />
-          }
-        </div>
-        @if (rollWhy()) {
-          <p class="offer__why" id="roll-why">{{ rollWhy() }}</p>
+        @if (!outcome.waiting()) {
+          <ng-container *ngTemplateOutlet="attackForm; context: { words: words }" />
         }
       } @else if (!options()) {
         <p class="card__cap" role="status">{{ unread() ? 'Não deu para ler as opções.' : 'Lendo os ataques…' }}</p>
       } @else {
         <p class="card__cap">Este combatente não tem ataques na ficha. Use "Dano/Cura" na ordem para ajustar os PV.</p>
       }
-      @if (theatre()) {
-        <!-- What is not the attack stays with whichever tab is open: after the attack here, after the spells in "Magias". -->
-        <div class="tail-home">
-          <div class="tail" [appFollowTab]="tabs.on() && tabs.current() === 'spells' ? tabs.panelId('spells') : ''">
-            <ng-container *ngTemplateOutlet="resultBox" />
-            @if (!railed) {
-              <ng-container *ngTemplateOutlet="numbers" />
-            }
-            <ng-container *ngTemplateOutlet="notices" />
-            @if (!railed) {
-              <ng-container *ngTemplateOutlet="move" />
-            }
-            <ng-container *ngTemplateOutlet="offerForm" />
-          </div>
+      <!-- What is not the attack follows it, with whichever tab is open: here, and after the spells in "Magias". -->
+      <div class="tail-home">
+        <div class="tail" [appFollowTab]="tabs.on() && tabs.current() === 'spells' ? tabs.panelId('spells') : ''">
+          @if (!railed) {
+            <ng-container *ngTemplateOutlet="numbers" />
+          }
+          <app-npc-status [subject]="subject()" [encounter]="encounter()" [npc]="isNpc()" />
+          <app-recharge-notice [rolls]="rechargeRolls()" [limited]="subject().limitedActions" />
+          <app-sunlight-notice [creature]="subject()" [sunlightOn]="encounter().sunlightOn" />
+          <!-- On a legendary creature's own turn the card tells what came back and that its legendary actions wait for another's turn. -->
+          <ng-content select="[legendary-slot]" />
+          @if (!railed) {
+            <ng-container *ngTemplateOutlet="move" />
+          }
         </div>
-      }
+      </div>
       @if (isNpc()) {
         <app-creature-actions
           [campaignId]="campaignId()"
@@ -198,15 +125,12 @@
         <app-npc-spells [options]="options()" [memoryKey]="tabs.key()" (cast)="castSpell.emit($event)" />
       </div>
     }
-
-    @if (!theatre()) {
-      <ng-container *ngTemplateOutlet="resultBox" />
-    }
   }
 
+  <!-- The damages already applied that can still be undone. -->
   <app-pending-damages
     (settledNote)="settledNote.emit()"
-    [pendings]="isNpc() ? others() : pendings()"
+    [pendings]="[]"
     [applied]="own().all"
     [figureAttacks]="figure.own()"
     [encounter]="encounter()"
@@ -222,7 +146,7 @@
   }
 </section>
 
-<!-- The parts that change place with the combat's mode: each is written once and drawn where it goes. -->
+<!-- The parts drawn away from where they are written. -->
 <ng-template #numbers>
   <app-npc-numbers
     [subject]="subject()"
@@ -233,14 +157,6 @@
     [covered]="offerOpen() && isNpc()"
     [class.numbers--bare]="!framed() || railed()"
   />
-</ng-template>
-
-<ng-template #notices>
-  <app-npc-status [subject]="subject()" [encounter]="encounter()" [npc]="isNpc()" />
-  <app-recharge-notice [rolls]="rechargeRolls()" [limited]="subject().limitedActions" />
-  <app-sunlight-notice [creature]="subject()" [sunlightOn]="encounter().sunlightOn" />
-  <!-- On a legendary creature's own turn the card tells what came back and that its legendary actions wait for another's turn. -->
-  <ng-content select="[legendary-slot]" />
 </ng-template>
 
 <ng-template #move>
@@ -258,29 +174,99 @@
   />
 </ng-template>
 
-<ng-template #offerForm>
-  @if (isNpc()) {
-    <!-- The offer form (from "Mais ações") opens right here, under the stats. -->
-    <ng-content select="[offer-slot]" />
+<!-- The attack form: what a damage that waits takes the place of. -->
+<ng-template #attackForm let-words="words">
+  <app-npc-multiattack [turn]="turn" />
+  @if (!theatre()) {
+    <p class="card__cap">Ataque</p>
   }
-</ng-template>
+  <app-attack-choice [class.atks--line]="theatre()" [attacks]="figure.shown()" [selected]="attackKey()" (pick)="pickAttack($event)" />
+  <app-attack-figure [attack]="attack()" [kind]="figure.kind()" [who]="subject().label" [thrown]="figure.thrown() && !far.row()?.saysThrow" (kindChange)="figure.pick($event)" [campaignId]="campaignId()" [creatureKey]="subject().bestiaryCreatureKey" />
 
-<ng-template #resultBox>
-  @if (result(); as r) {
-    <app-npc-result [result]="r" [beside]="last()?.beside ?? ''">
-      @if (last()?.pending) {
-        <app-pending-damages
-          [flat]="true"
-          (settledNote)="settledNote.emit()"
-          [pendings]="inBox()"
-          [figureAttacks]="figure.own()"
-          [encounter]="encounter()"
-          [campaignId]="campaignId()"
-          [state]="state()"
+  <div class="aim">
+    <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic">
+      <mat-label>Alvo</mat-label>
+      <mat-select [value]="targetId()" (valueChange)="pickTarget($event)" [disabled]="!targets().length">
+        <mat-select-trigger>
+          <app-aim-words [targets]="targets()" [who]="targetId()" [combatants]="encounter().combatants" />
+        </mat-select-trigger>
+        @for (t of targets(); track t.combatantId) {
+          <mat-option [value]="t.combatantId">
+            <app-aim-words [targets]="targets()" [who]="t.combatantId" />
+            @if (breaksRule(t)) {
+              <mat-icon class="aim__gavel" aria-hidden="true">gavel</mat-icon>
+            }
+            <app-squeezed-mark [combatants]="encounter().combatants" [who]="t.combatantId" />
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <app-rule-line lineId="rule-warn" [text]="ruleLine()" />
+    <app-melee-mark [text]="far.meleeMark()" />
+    <app-distance-row [row]="far.row()" [name]="far.target()?.label ?? ''" lineId="npc-distance" [disabled]="busy()" (picked)="far.pick($event)" />
+    @if (targetId()) {
+      <app-fold class="aim__how" title="Como rolar o d20" appearance="row" [foldable]="mode.ready()" [(open)]="mode.howOpen">
+        <span foldNote>{{ mode.note() }}</span>
+        <app-roll-mode-picker
+          class="aim__mode"
+          approval="free"
+          [bare]="true"
+          [suggested]="mode.suggested()"
+          [sources]="mode.sources()"
+          [withoutMark]="mode.withoutMark()"
+          [mode]="mode.chosen()"
+          (modeChange)="mode.picked.set($event)"
+          [(reason)]="mode.reason"
+          [busy]="busy()"
         />
+      </app-fold>
+      @if (mode.criticalOnHit()) {
+        <p class="offer__why">Acerto crítico automático (a 1,5 m de alvo paralisado ou inconsciente)</p>
       }
-    </app-npc-result>
-    <app-hidden-reminder [campaignId]="campaignId()" [encounter]="encounter()" [attackerId]="subject().id" [master]="!r.held" [state]="state()" />
+    }
+    <app-duplicate-die [state]="dups" />
+    @if (faceCount() === 1) {
+      <app-roll-picker
+        class="aim__roll"
+        [outlined]="true"
+        [canType]="true"
+        [label]="rollLabel()"
+        hint="Digite o número do d20 (1 a 20)."
+        totalNote="Total do ataque"
+        [modifier]="attack()?.attackBonus ?? 0"
+        [appLabel]="(!typing() && words) || 'Rolar ataque'"
+        [submitWords]="words"
+        [busy]="!canRoll()"
+        [waiting]="dups.waits()"
+        [describedBy]="rollNotes()"
+        [leadIn]="dups.leadIn()"
+        [(typing)]="typing"
+        (app)="rollApp()"
+        (typed)="rollTyped($event)"
+      />
+    } @else {
+      <app-multi-roll
+        class="aim__roll"
+        [fields]="d20Fields"
+        [canType]="true"
+        [combine]="mode.combine()"
+        [modifier]="attack()?.attackBonus ?? 0"
+        totalNote="Total do ataque"
+        [appLabel]="(!typing() && words) || 'Rolar 2d20 no app'"
+        [hint]="pairHint()"
+        [confirmLabel]="words ? sayReading : null"
+        [busy]="!canRoll()"
+        [waiting]="dups.waits()"
+        [describedBy]="rollNotes()"
+        [leadIn]="dups.leadIn()"
+        [(typing)]="typing"
+        (app)="rollApp()"
+        (typed)="rollTypedPair($event)"
+      />
+    }
+  </div>
+  @if (rollWhy()) {
+    <p class="offer__why" id="roll-why">{{ rollWhy() }}</p>
   }
 </ng-template>
 

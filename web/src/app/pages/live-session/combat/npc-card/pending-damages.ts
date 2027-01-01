@@ -39,6 +39,8 @@ import { FlatDamage } from '../attack-figure/flat-damage';
 import { figureLine, isFlatDamage } from '../../../../core/combat/attack-figures';
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
+import { appliedText, hitPointsText } from './pending-damage-card';
+import type { DamageOutcome } from './npc-outcome';
 import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
 import { secondGone, secondLeftText } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
@@ -111,6 +113,10 @@ export class PendingDamages {
   } | null>(null);
   /** Each card says who attacks whom: for damages drawn away from their attacker's card. With nothing to say it takes no room. */
   readonly named = input(false);
+  /** The card says what was done in its own line: the note here is not said too. */
+  readonly quiet = input(false);
+  /** What was done with a damage, for that line. */
+  readonly outcome = output<DamageOutcome>();
   /** A damage was applied or discarded: the card stays on screen for its note. */
   readonly settledNote = output<void>();
 
@@ -295,6 +301,11 @@ export class PendingDamages {
       }
       this.renewKey(name);
       this.state().apply(res.encounter);
+      // Rolled by the app on an NPC, the damage lands at once.
+      if (res.pending.status === PendingDamageStatus.APPLIED) {
+        const done = appliedText(landedAmount(res.pending) ?? 0, totalOf(res.pending));
+        this.outcome.emit({ pending: p, done, after: res.encounter });
+      }
       // The master's own dice roll for the NPC, as the damage line on this card shows it (never for a typed sum).
       const show =
         'inApp' in die
@@ -372,15 +383,10 @@ export class PendingDamages {
       // What landed is the server's number.
       const done = amount ?? landedAmount(res.pending) ?? total;
       const target = res.encounter.combatants.find((c) => c.id === p.targetId);
-      const hp =
-        target?.hitPointsMax !== undefined
-          ? ` ${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV.`
-          : '';
-      this.settled.set(
-        amount === undefined || amount === total
-          ? `Dano de ${done} aplicado.${hp}`
-          : `${done} de dano ${done === 1 ? 'aplicado' : 'aplicados'} (o dado deu ${total}).${hp}`,
-      );
+      const said = appliedText(done, total, amount);
+      const hp = hitPointsText(target);
+      this.settled.set(hp ? `${said} ${hp}.` : said);
+      this.outcome.emit({ pending: p, done: said, after: res.encounter });
       this.other.set(null);
       this.reminder.set(
         this.reminderFor(
@@ -464,6 +470,7 @@ export class PendingDamages {
       this.state().apply(res.encounter);
       this.discarding.set(null);
       this.settled.set(`Dano de ${totalOf(p, this.ignored()[p.id])} descartado.`);
+      this.outcome.emit({ pending: p, done: this.settled() });
       this.reminder.set('');
       this.settledNote.emit();
     });

@@ -58,7 +58,11 @@ describe('NpcCard: the words of the card', () => {
         heldForReaction: false,
         ...opts.roll,
       },
-      pending: undefined,
+      // A hit owes its damage, which keeps the whole result on the card; a miss owes nothing.
+      pending:
+        opts.stopped || opts.roll?.['outcome'] === AttackOutcome.MISS
+          ? undefined
+          : { id: 'p1', attackerId: 'npc', targetId: 'toren' },
       encounter: encounter({ combatants: [] }),
     }));
     TestBed.configureTestingModule({
@@ -111,10 +115,13 @@ describe('NpcCard: the words of the card', () => {
     expect(el.querySelector('.res__against')?.textContent).toBe('contra CA 12 da Brisa');
   });
 
-  it('tells a miss, with no armor class when the server sends none', async () => {
+  const line = (el: HTMLElement) =>
+    el.querySelector('.last span')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('tells a miss in one line, with no armor class when the server sends none', async () => {
     const el = await rolled(open({ roll: { outcome: AttackOutcome.MISS } }));
-    expect(el.querySelector('.pill--miss')?.textContent).toContain('Errou');
-    expect(el.querySelector('.res__against')).toBeNull();
+    expect(line(el)).toBe('17, errou.');
+    expect(el.querySelector('.pill')).toBeNull();
   });
 
   it('tells a critical hit', async () => {
@@ -129,11 +136,10 @@ describe('NpcCard: the words of the card', () => {
   });
 
   it('turns a hit into a miss named after the shield that held it', async () => {
-    const f = open({ stopped: true });
+    const f = open({ stopped: true, roll: { targetArmorClass: 15 } });
     const el = await rolled(f);
-    expect(el.querySelector('.pill--miss')?.textContent).toContain(
-      'Errou: o Escudo Arcano segurou',
-    );
+    // The shield's class is not the one the roll was compared with: none is said.
+    expect(line(el)).toBe('17, errou: o Escudo Arcano segurou.');
   });
 
   it('reads a physical d20 and a roll with no dice as they are', async () => {
