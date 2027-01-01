@@ -17,7 +17,7 @@ func (a *armed) underOf(t *testing.T, u *user, label string) []string {
 	return byLabel(t, a.get(t, u), label).GetConcentrationTargetIds()
 }
 
-// wantUnder checks that u reads the labelled combatants under label's concentration, in whatever order.
+// wantUnder checks that u reads the labeled combatants under label's concentration, in whatever order.
 func (a *armed) wantUnder(t *testing.T, when string, u *user, label string, labels ...string) {
 	t.Helper()
 	var want []string
