@@ -178,6 +178,8 @@ describe('LiveSession', () => {
   let freeDice: FakeFreeDiceClient;
 
   beforeEach(async () => {
+    // A test is a new tab: the conversation's read mark of the one before stays in the history entry otherwise.
+    history.replaceState(null, '');
     tv.get.mockReset().mockRejectedValue(new Error('not read'));
     freeDice = new FakeFreeDiceClient();
     xpExperience.mockReset().mockResolvedValue(
