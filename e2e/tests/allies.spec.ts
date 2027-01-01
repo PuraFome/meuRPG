@@ -86,7 +86,7 @@ test('"Revelar os 2" mostra os dois na página que o jogador já tem aberta', { 
   });
 });
 
-test('desmarcar "Aliado" não mostra quem o mestre escondeu à mão', { tag: ['@MR-013', '@RN-10'] }, async ({ browser }) => {
+test('desmarcar "Aliado" não muda o interruptor que o mestre moveu à mão', { tag: ['@MR-013', '@RN-10'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   await atTable(browser, 'Escondido à mão', async (m, _p, { campaignId }) => {
     await openSessionPage(m, campaignId);
@@ -95,16 +95,34 @@ test('desmarcar "Aliado" não mostra quem o mestre escondeu à mão', { tag: ['@
     await dialog.getByRole('button', { name: 'Mais um Goblin', exact: true }).click();
     const ally = dialog.getByRole('checkbox', { name: 'Aliado: Goblin', exact: true });
     const hidden = dialog.getByRole('switch', { name: 'Escondido no início: Goblin', exact: true });
-    await ally.check();
-    await expect(hidden).toHaveAttribute('aria-checked', 'false');
-    await hidden.click();
-    await ally.uncheck();
+    // An enemy starts hidden: shown by hand is what no default of an enemy gives back.
     await expect(hidden).toHaveAttribute('aria-checked', 'true');
+    await hidden.click();
+    await ally.check();
+    await ally.uncheck();
+    await expect(hidden).toHaveAttribute('aria-checked', 'false');
     await dialog.getByRole('button', { name: 'Iniciar combate' }).click();
     await expect(dialog).toBeHidden();
 
     const enc = await getEncounterRPC(m, campaignId);
-    expect(named(enc, 'Goblin').hidden).toBe(true);
+    expect(named(enc, 'Goblin').hidden ?? false).toBe(false);
     expect(named(enc, 'Goblin').side).toBe('COMBATANT_SIDE_ENEMY');
+  });
+});
+
+test('no telefone, a caixa de "Aliado" começa onde começa o interruptor de baixo', { tag: ['@MR-013'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await atTable(browser, 'Caixa alinhada', async (m, _p, { campaignId }) => {
+    await m.setViewportSize({ width: 390, height: 844 });
+    await openSessionPage(m, campaignId);
+    await clickStartCombat(m);
+    const dialog = m.getByRole('dialog', { name: 'Iniciar combate' });
+    await dialog.getByRole('button', { name: 'Mais um Goblin', exact: true }).click();
+    const track = await dialog.getByRole('switch', { name: 'Escondido no início: Goblin', exact: true }).boundingBox();
+    // The drawn box, not the 44px target, which may overhang.
+    const box = await dialog.locator('app-npc-row .ally .mark').boundingBox();
+    expect(Math.abs(box!.x - track!.x)).toBeLessThanOrEqual(1);
+    await dialog.getByText('Aliado', { exact: true }).click();
+    await expect(dialog.getByRole('checkbox', { name: 'Aliado: Goblin', exact: true })).toBeChecked();
   });
 });
