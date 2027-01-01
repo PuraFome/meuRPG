@@ -2,7 +2,12 @@ import { Injector, afterNextRender, inject, signal, type WritableSignal } from '
 
 import type { Encounter, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { type DamageCard, type Done, settledLine } from '../../../../core/combat/damage-cards';
+import {
+  type DamageCard,
+  type Done,
+  damageWords,
+  settledLine,
+} from '../../../../core/combat/damage-cards';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { goneError } from '../../../../core/combat/gone-errors';
 import { applyHeldReason } from '../../../../core/combat/reaction-master';
@@ -106,10 +111,12 @@ export class DamageCalls {
         target?.hitPointsMax !== undefined
           ? ` ${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV.`
           : '';
+      const words = damageWords(p.healing);
+      const plural = p.healing || done === 1 ? words.applied : 'aplicados';
       this.h.settled.set(
         amount === undefined || amount === total
-          ? `Dano de ${done} aplicado.${hp}`
-          : `${done} de dano ${done === 1 ? 'aplicado' : 'aplicados'} (o dado deu ${total}).${hp}`,
+          ? `${words.title} de ${done} ${words.applied}.${hp}`
+          : `${done} de ${words.noun} ${plural} (o dado deu ${total}).${hp}`,
       );
     });
   }
@@ -118,7 +125,8 @@ export class DamageCalls {
     return this.run(p, async () => {
       await this.sendDiscard(p);
       this.h.discarding.set(null);
-      this.h.settled.set(`Dano de ${totalOf(p, this.h.ignored(p.id))} descartado.`);
+      const { title, discarded } = damageWords(p.healing);
+      this.h.settled.set(`${title} de ${totalOf(p, this.h.ignored(p.id))} ${discarded}.`);
     });
   }
 

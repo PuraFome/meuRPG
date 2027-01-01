@@ -25,6 +25,28 @@ export interface DamageCard {
 
 const LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
+const HARM = {
+  noun: 'dano',
+  title: 'Dano',
+  the: 'o dano',
+  applied: 'aplicado',
+  discarded: 'descartado',
+  example: ' Por exemplo, metade por resistência.',
+};
+const HEAL = {
+  noun: 'cura',
+  title: 'Cura',
+  the: 'a cura',
+  applied: 'aplicada',
+  discarded: 'descartada',
+  example: '',
+};
+
+/** The words a damage's card says it with: a healing has its own. */
+export function damageWords(healing: boolean): typeof HARM {
+  return healing ? HEAL : HARM;
+}
+
 /** What the server rolls together: the cast, the type and whether it heals; `''` for a damage that is rolled alone. */
 function rollKey(p: PendingDamage): string {
   return p.castId ? `${p.castId}:${p.damageTypeKey}:${p.healing}` : '';
@@ -140,9 +162,9 @@ export function applyLabel(waiting: readonly string[], done: number): string {
 
 /** The line that stays when every member is settled: who was applied. */
 export function settledLine(applied: readonly string[], healing: boolean): string {
-  const word = healing ? 'Cura' : 'Dano';
+  const { title, applied: done } = damageWords(healing);
   if (!applied.length) {
-    return `${word} não ${healing ? 'aplicada' : 'aplicado'}.`;
+    return `${title} não ${done}.`;
   }
-  return `${word} ${healing ? 'aplicada' : 'aplicado'} em ${LIST.format(applied)}.`;
+  return `${title} ${done} em ${LIST.format(applied)}.`;
 }

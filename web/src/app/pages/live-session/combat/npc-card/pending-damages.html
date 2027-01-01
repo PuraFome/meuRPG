@@ -154,7 +154,7 @@
       }
       @if (other() === it.p.id) {
         <mat-form-field appearance="outline" class="other__field" subscriptSizing="dynamic">
-          <mat-label>Dano a aplicar</mat-label>
+          <mat-label>{{ it.words.title }} a aplicar</mat-label>
           <input
             #otherInput
             matInput
@@ -168,7 +168,7 @@
             (keydown.enter)="otherValue() !== null && calls.apply(it.p, otherValue()!)"
           />
           <mat-hint>
-            {{ otherValue() === null ? 'Digite um número de 0 a 9.999.' : 'O dado deu ' + it.total + '. Por exemplo, metade por resistência.' }}
+            {{ otherValue() === null ? 'Digite um número de 0 a 9.999.' : 'O dado deu ' + it.total + '.' + it.words.example }}
           </mat-hint>
         </mat-form-field>
       }
@@ -180,8 +180,8 @@
         [down]="it.targetDown"
       />
       @if (discarding() === it.p.id) {
-        <div class="ask" role="alertdialog" data-confirm [attr.aria-label]="'Descartar o dano de ' + it.total">
-          <p class="ask__text">Descartar o dano de {{ it.total }}?</p>
+        <div class="ask" role="alertdialog" data-confirm [attr.aria-label]="'Descartar ' + it.words.the + ' de ' + it.total">
+          <p class="ask__text">Descartar {{ it.words.the }} de {{ it.total }}?</p>
           <!-- "Voltar" sits where "Não aplicar" was (the right column), so a second click of a double-click lands on the safe choice. -->
           <button matButton="outlined" type="button" class="ask__danger" [disabled]="busy()" (click)="calls.discard(it.p)">
             Descartar
@@ -199,14 +199,14 @@
             [attr.aria-describedby]="heldId"
             (click)="otherValue() !== null && calls.apply(it.p, otherValue()!)"
           >
-            Aplicar {{ otherValue() ?? '' }} de dano
+            Aplicar {{ otherValue() ?? '' }} de {{ it.words.noun }}
           </button>
           <button matButton="outlined" type="button" class="dmg__skip" (click)="closeOther(it.p.id)">Voltar</button>
         </div>
       } @else {
         <div class="dmg__buttons">
           <button matButton="outlined" type="button" class="dmg__apply" [disabled]="busy() || !!it.applyHeld" disabledInteractive [attr.aria-describedby]="heldId" (click)="calls.apply(it.p)">
-            Aplicar {{ it.total }} de dano
+            Aplicar {{ it.total }} de {{ it.words.noun }}
           </button>
           <button matButton="outlined" type="button" class="dmg__skip" (click)="askDiscard(it.p.id)">Não aplicar</button>
         </div>

@@ -9,8 +9,8 @@
     </mat-menu>
   </div>
   @if (discarding()) {
-    <div class="ask" role="alertdialog" data-confirm [attr.aria-label]="'Descartar o dano em ' + waiting().length">
-      <p class="ask__text">Descartar o dano em {{ waiting().length }}?</p>
+    <div class="ask" role="alertdialog" data-confirm [attr.aria-label]="'Descartar ' + words().the + ' em ' + waiting().length">
+      <p class="ask__text">Descartar {{ words().the }} em {{ waiting().length }}?</p>
       <button matButton="outlined" type="button" class="ask__danger" [disabled]="busy()" (click)="discardAll.emit()">Descartar</button>
       <button #safe matButton="outlined" type="button" (click)="keep()">Voltar</button>
     </div>
@@ -45,7 +45,7 @@
             <button matIconButton type="button" [attr.aria-label]="'Mais ações para ' + r.v.target" [attr.data-row-menu]="r.id" [matMenuTriggerFor]="menu" [disabled]="busy()" disabledInteractive>
               <mat-icon aria-hidden="true">more_vert</mat-icon>
             </button>
-            <mat-menu #menu="matMenu" xPosition="before" [aria-label]="'Dano em ' + r.v.target">
+            <mat-menu #menu="matMenu" xPosition="before" [aria-label]="words().title + ' em ' + r.v.target">
               <button mat-menu-item type="button" [disabled]="!!r.v.applyHeld" (click)="applyOne.emit({ p: r.p })"><mat-icon aria-hidden="true">check</mat-icon>Aplicar só em {{ r.v.target }}</button>
               <button mat-menu-item type="button" [disabled]="!!r.v.applyHeld" (click)="askOther.emit(r.p)"><mat-icon aria-hidden="true">edit</mat-icon>Aplicar outro valor em {{ r.v.target }}</button>
               <button mat-menu-item type="button" (click)="skip.emit(r.p)"><mat-icon aria-hidden="true">close</mat-icon>Não aplicar em {{ r.v.target }}</button>
@@ -53,22 +53,22 @@
           } @else {
             <span class="who__d who__d--done">
               @if (r.done === 'skipped') {
-                não aplicado
+                não {{ words().applied }}
               } @else {
-                <mat-icon aria-hidden="true">check</mat-icon>{{ r.done }} aplicado
+                <mat-icon aria-hidden="true">check</mat-icon>{{ r.done }} {{ words().applied }}
               }
             </span>
           }
           @if (other() === r.id) {
             <div class="who__other">
               <mat-form-field appearance="outline" class="other__field" subscriptSizing="dynamic">
-                <mat-label>Dano a aplicar em {{ r.v.target }}</mat-label>
+                <mat-label>{{ words().title }} a aplicar em {{ r.v.target }}</mat-label>
                 <input #otherField matInput type="text" inputmode="numeric" maxlength="4" autocomplete="off" [value]="otherText()" [attr.aria-invalid]="otherValue() === null" (input)="otherInput.emit($event)" (keydown.enter)="otherValue() !== null && applyOne.emit({ p: r.p, amount: otherValue()! })" />
-                <mat-hint>{{ otherValue() === null ? 'Digite um número de 0 a 9.999.' : 'O dado deu ' + r.v.total + '. Por exemplo, metade por resistência.' }}</mat-hint>
+                <mat-hint>{{ otherValue() === null ? 'Digite um número de 0 a 9.999.' : 'O dado deu ' + r.v.total + '.' + words().example }}</mat-hint>
               </mat-form-field>
               <div class="dmg__buttons">
                 <button matButton="outlined" type="button" class="dmg__apply" [disabled]="busy() || otherValue() === null" disabledInteractive (click)="otherValue() !== null && applyOne.emit({ p: r.p, amount: otherValue()! })">
-                  Aplicar {{ otherValue() ?? '' }} de dano
+                  Aplicar {{ otherValue() ?? '' }} de {{ words().noun }}
                 </button>
                 <button matButton="outlined" type="button" class="dmg__skip" (click)="closeOther.emit(r.id)">Voltar</button>
               </div>

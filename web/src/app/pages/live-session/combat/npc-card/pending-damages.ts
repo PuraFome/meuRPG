@@ -46,6 +46,7 @@ import { type TypedField, typedEntries } from '../../../../core/combat/typed-fie
 import {
   castTitle,
   damageCards,
+  damageWords,
   type DamageCard,
   type Done,
 } from '../../../../core/combat/damage-cards';
@@ -225,7 +226,9 @@ export class PendingDamages {
       figure: figureLine(p, attack, card.weapon),
       fixed: isFlatDamage(p),
       heldId: card.applyHeld ? `held-${p.id}` : null,
-      heading: this.titleOf(p) || (this.named() ? card.title : ''),
+      words: damageWords(p.healing),
+      // A spell zone's damage names the zone in its own line: no title beside it.
+      heading: (card.zoneLabel ? '' : this.titleOf(p)) || (this.named() ? card.title : ''),
     };
   }
   /** The title of a cast's or a spell's damage that has a name; `''` for any other. */

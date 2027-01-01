@@ -23,7 +23,13 @@ import {
   type PendingDamage,
   PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { applyLabel, castTitle, type Done, hitLines } from '../../../../core/combat/damage-cards';
+import {
+  applyLabel,
+  castTitle,
+  damageWords,
+  type Done,
+  hitLines,
+} from '../../../../core/combat/damage-cards';
 import { stepLine } from '../../../../core/combat/roll-mode';
 import type { SecondChoice } from '../../../../core/combat/second-creature';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
@@ -134,7 +140,8 @@ export class DamageGroup {
   protected readonly held = computed(
     () => this.waiting().find((m) => m.v.applyHeld)?.v.applyHeld ?? '',
   );
-  protected readonly action = computed(() => this.head().p.actionNamePt || 'dano');
+  protected readonly words = computed(() => damageWords(this.head().p.healing));
+  protected readonly action = computed(() => this.head().p.actionNamePt || this.words().noun);
   protected readonly title = computed(() => {
     const p = this.head().p;
     const attacker = this.encounter().combatants.find((c) => c.id === p.attackerId);
@@ -147,7 +154,7 @@ export class DamageGroup {
   protected readonly name = computed(() => {
     const p = this.head().p;
     const type = p.damageTypePt ? ` de ${p.damageTypePt}` : '';
-    return `${p.healing ? 'Cura' : 'Dano'}${type}: ${this.title()}`;
+    return `${this.words().title}${type}: ${this.title()}`;
   });
   protected readonly dice = computed(() => {
     const type = this.head().p.damageTypePt;
