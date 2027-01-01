@@ -472,7 +472,9 @@ test('o goblin do mestre ataca: ele vê a CA, aplica o dano (os PV do jogador mu
     await expect(card.getByText('Pontos de vida')).toBeVisible();
     await expect(card.getByText('CA', { exact: true })).toBeVisible();
     await expect(m.getByText('CA 13').first()).toBeVisible(); // Pensantus, in the order
-    await expect(p.getByText(/CA \d+/)).toHaveCount(0); // never on the player's screen
+    // On the player's screen only their own, on their card: never another's.
+    await expect(p.locator('app-own-numbers').getByText('CA 13')).toBeVisible();
+    await expect(p.getByText(/CA \d+/)).toHaveCount(1);
 
     // The first attack: the master types a 20 (a sure hit) and sees the armor class it met.
     await card.getByRole('button', { name: 'Digitar o resultado' }).click();
@@ -1104,7 +1106,7 @@ test('condições e concentração: o mestre marca no menu, o jogador vê as eti
     const idOf = (label: string) => fight.combatants.find((c) => c.label === label)!.id;
     await addEffectRPC(m, campaignId, fight.id, 'spell:web', [idOf('Goblin 1')], { casterId: idOf('Pensantus'), playerVisible: true, audience: 'EFFECT_AUDIENCE_ALL', playerLabel: 'Teia' });
     await expect(panel.getByText('Concentração: Teia, em Goblin 1.', { exact: true })).toBeVisible();
-    await p.getByRole('navigation', { name: 'Seções da sessão' }).getByRole('button', { name: 'Cena' }).click();
+    await p.getByRole('navigation', { name: 'Seções da sessão' }).getByRole('button', { name: /^Combate/ }).click();
     await p.getByRole('button', { name: 'Encerrar concentração' }).click();
     await expect(p.getByText('Concentrado em Teia', { exact: true })).toHaveCount(0);
     expect((await vitalsOf(m, campaignId, 'Pensantus')).concentrationSpell ?? '').toBe('');

@@ -158,7 +158,10 @@ describe('EffectSaveSheet', () => {
     it('keeps its result for the turn that follows: the answer is what let its own turn pass', async () => {
       const standing = watchStanding();
       const { fixture, el, state } = setup();
-      api.rollEffectSave.mockResolvedValue({ result: passed });
+      api.rollEffectSave.mockResolvedValue({
+        encounter: encounter({ revision: 2 }),
+        result: passed,
+      });
       button(el, 'Rolar no app').click();
       await flush(fixture);
       expect(plain(el.textContent)).toContain('Passou');
