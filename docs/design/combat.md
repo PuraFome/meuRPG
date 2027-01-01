@@ -234,6 +234,7 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 - A damage the master rolls, applies or discards is no longer waited for.
 - With nothing left to read when that is settled (the damage is the master's now, the question is gone, the wait ended), it closes if its turn has passed.
 - One that shows its result closes with the turn that showed it and says nothing.
+- What an attack or a spell spent ("Sua ação foi usada.", "Sua reação foi usada.") stays as it was told when the turn passes.
 - A result that comes after its turn passed stays to be read, and closes with the turn that is on screen when it comes.
 - A window or an offer (a reaction, an opportunity attack, a readied action, a saving throw, a contest to answer) is not ended by the turn while it asks.
 - Its result closes with the turn that showed it.
