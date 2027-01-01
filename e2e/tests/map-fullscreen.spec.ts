@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { openMap } from './combat-layout';
 import { grog, rollsTable } from './combat-rolls-support';
 import { openSessionPage } from './live-session-support';
 
@@ -62,7 +61,7 @@ test('no celular, "Ver mapa" mostra o mapa e o "Turno" juntos, e "Fechar o mapa"
   const { m, campaignId, done } = await rollsTable(browser, 'Tela cheia no celular', grog, {}, faces, { masterWidth: 390 });
   try {
     await openSessionPage(m, campaignId);
-    await openMap(m);
+    await m.getByRole('tab', { name: /^Mapa/ }).click();
     const see = m.getByRole('button', { name: 'Ver mapa' });
     await see.click();
     await expect.poll(() => fullElement(m)).toBe('app-combat-view');
@@ -87,7 +86,7 @@ test('onde o navegador não tem tela cheia, "Ver mapa" cobre a janela sozinho e 
     // An iPhone's browser has no full screen for a page.
     await m.addInitScript(() => Object.defineProperty(Document.prototype, 'fullscreenEnabled', { configurable: true, get: () => false }));
     await openSessionPage(m, campaignId);
-    await openMap(m);
+    await m.getByRole('tab', { name: /^Mapa/ }).click();
     const see = m.getByRole('button', { name: 'Ver mapa' });
     await expect(see).toBeVisible();
     const inert = await inertCount(m);
