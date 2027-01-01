@@ -88,18 +88,10 @@ func TestRN10_ThePublicMarkOfACurseIsOnTheCursedCreatureAlone(t *testing.T) {
 	}
 }
 
-// The extra damage of the marked hit and the end of the spell are told to the table as the spell's.
-func TestRN10_TheTableReadsTheMarkedHitAndItsEndUnderTheSpellsName(t *testing.T) {
+// The caster's row is not read by another player; the line of the spell's end still is.
+func TestRN10_TheTableReadsTheEndOfAMarkOnItsLine(t *testing.T) {
 	t.Parallel()
 	a, e := markedGoblin(t)
-	a.rollDamage(t, a.strike(t, e, battleaxe, "Goblin", d20(19)), 3, 3)
-	var named bool
-	for _, part := range a.damageLine(t, a.caio, e).GetParts() {
-		named = named || part.GetLabelPt() == "Marca de Nanquim"
-	}
-	if !named {
-		t.Errorf("another player reads the damage %v, want a part named by the spell", a.damageLine(t, a.caio, e))
-	}
 	a.dropConcentration(t, e)
 	for who, u := range map[string]*user{"the master": a.master, "Ana": a.ana, "Caio": a.caio} {
 		if a.endedLine(t, u, e) == nil {
