@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -114,6 +115,26 @@ func TestAPointPastTheEdgeReadsAsAnySquareNotSeen(t *testing.T) {
 			t.Errorf("%s: preview = %v, want the point as picked", tt.name, a)
 		}
 	}
+
+	// Past the north edge: with column 4 opened up to the edge, no wall stands between the caster and the point.
+	var column []*mapsv1.MapSquare
+	for row := range int32(6) {
+		column = append(column, &mapsv1.MapSquare{Col: 4, Row: row})
+	}
+	for _, f := range []*fogCave{small, large} {
+		f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 0, column...)
+	}
+	for spell, slot := range map[string]int32{fireball: 3, sleepSpell: 1, flamingSphereKey: 2} {
+		a, errSmall := small.pointPreview(t, small.ana, spell, slot, 4, -2)
+		b, errLarge := large.pointPreview(t, large.ana, spell, slot, 4, -2)
+		if errSmall != nil || errLarge != nil {
+			t.Errorf("%s past the north edge: error = %v on the small map, %v on the large", spell, errSmall, errLarge)
+			continue
+		}
+		if !proto.Equal(withoutIDs(a), withoutIDs(b)) || a.GetMoved() || a.GetOrigin().GetCol() != 4 || a.GetOrigin().GetRow() != -2 {
+			t.Errorf("%s past the north edge: the small map answers %v, the large %v, want both at the point as picked", spell, a, b)
+		}
+	}
 }
 
 func TestACastPastTheEdgeLandsOnTheLastSquare(t *testing.T) {
@@ -124,11 +145,17 @@ func TestACastPastTheEdgeLandsOnTheLastSquare(t *testing.T) {
 		if err != nil {
 			t.Fatalf("PreviewSpellArea() error = %v", err)
 		}
+		if got := preview.GetOrigin(); got.GetCol() != -2 || got.GetRow() != 7 {
+			t.Errorf("larger %v: the preview puts the area at %v, want the point as picked", larger, got)
+		}
 		key := newKey()
 		for _, call := range []string{"the cast", "the retry"} {
 			res := f.mustCastArea(t, f.ana, "Pensantus", flamingSphereKey, slotOfLevel(2), at(-2, 7), nil,
 				func(r *playv1.CastSpellRequest) { r.IdempotencyKey = key })
 			want := &playv1.SpellArea{Origin: preview.GetOrigin(), Squares: preview.GetSquares()}
+			if got := res.GetArea().GetOrigin(); got.GetCol() != -2 || got.GetRow() != 7 {
+				t.Errorf("larger %v: %s puts the area at %v, want the point as picked", larger, call, got)
+			}
 			if !proto.Equal(res.GetArea(), want) {
 				t.Errorf("larger %v: %s answers the area %v, the preview %v", larger, call, res.GetArea(), want)
 			}
@@ -146,9 +173,9 @@ func TestAWallNotSeenBeforeTheEdgeStopsThePointFirst(t *testing.T) {
 	t.Parallel()
 	for _, larger := range []bool{false, true} {
 		f := edgeFight(t, larger)
-		f.paintWall(t, 17, 7)
-		if f.seesSquare(t, f.ana, 17, 7) {
-			t.Fatal("Pensantus's player sees the wall, so the test proves nothing")
+		f.paintWall(t, 19, 7)
+		if f.visionState(t, f.ana, 19, 7) != 0 || f.seesSquare(t, f.ana, 19, 7) {
+			t.Fatal("Pensantus's player knows the wall, so the test proves nothing")
 		}
 		preview, err := f.pointPreview(t, f.ana, fireball, 3, 26, 7)
 		if err != nil {
@@ -164,6 +191,36 @@ func TestAWallNotSeenBeforeTheEdgeStopsThePointFirst(t *testing.T) {
 		hit := f.castTargetsOf(t, res.GetEncounter())
 		if hit["Goblin 1"] == nil || hit["Goblin 2"] != nil {
 			t.Errorf("larger %v: the Fireball hit %v, want it on the near side of the wall: Goblin 1 and not Goblin 2", larger, hit)
+		}
+	}
+}
+
+// visionState is the code GetMapVision gives the player's square: 0 is one they know nothing of.
+func (f *fogCave) visionState(t *testing.T, u *user, col, row int) byte {
+	t.Helper()
+	res, err := f.mapsAs(u).GetMapVision(t.Context(), connect.NewRequest(&mapsv1.GetMapVisionRequest{CampaignId: f.campaignID, MapId: f.mapID}))
+	if err != nil {
+		t.Fatalf("GetMapVision() error = %v", err)
+	}
+	n := row*int(res.Msg.GetGridColumns()) + col
+	return res.Msg.GetStates()[n/2] >> (4 * (n % 2)) & 0xf
+}
+
+// A wall the player knows, one seen because a square next to it is seen, stops the preview before it.
+func TestAWallSeenBeforeTheEdgeStopsThePreviewThere(t *testing.T) {
+	t.Parallel()
+	for _, larger := range []bool{false, true} {
+		f := edgeFight(t, larger)
+		f.paintWall(t, 17, 7)
+		if f.visionState(t, f.ana, 17, 7) == 0 {
+			t.Fatal("Pensantus's player knows nothing of the wall, so the test proves nothing")
+		}
+		preview, err := f.pointPreview(t, f.ana, fireball, 3, 26, 7)
+		if err != nil {
+			t.Fatalf("PreviewSpellArea() error = %v", err)
+		}
+		if got := preview.GetOrigin(); !preview.GetMoved() || got.GetCol() != 16 || got.GetRow() != 7 {
+			t.Errorf("larger %v: preview = %v, want it moved to (16,7)", larger, preview)
 		}
 	}
 }

@@ -151,8 +151,8 @@ func TestPreviewSpellAreaIsRefusedWithItsMessages(t *testing.T) {
 	wantRefusal(t, "a point for a spell that comes out of the caster", err, connect.CodeInvalidArgument, "this spell comes out of the caster: set direction")
 	_, err = c.preview(t, c.ana, "Pensantus", fireball, slotOfLevel(3), nil, nil)
 	wantRefusal(t, "no point for a spell placed at a point", err, connect.CodeInvalidArgument, "this spell is placed at a point: set origin")
-	_, err = c.preview(t, c.ana, "Pensantus", fireball, slotOfLevel(3), at(-1, 7), nil)
-	wantRefusal(t, "a point outside the map", err, connect.CodeInvalidArgument, "the point of origin must be a square of the map")
+	_, err = c.preview(t, c.ana, "Pensantus", fireball, slotOfLevel(3), at(-1001, 7), nil)
+	wantRefusal(t, "a point farther than any map reaches", err, connect.CodeInvalidArgument, "the point of origin must be a square of the map")
 	_, err = c.preview(t, c.ana, "Pensantus", fireball, slotOfLevel(3), nil, toward(0, 0))
 	wantRefusal(t, "a direction that is not one of the eight", err, connect.CodeInvalidArgument, "the direction must be one of the eight: dx and dy from -1 to 1, not both 0")
 
