@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { TOREN_ACCOUNT, chooseReaders, feedOf, lineOf, messageBoxOf, onlyMaster, openConversaTable, say } from './conversa-support';
@@ -162,3 +162,49 @@ test(
     }
   },
 );
+
+// The sizes of #2056: a short laptop, a taller one, a wide screen and a phone.
+const chatSizes = [
+  { width: 1280, height: 657 },
+  { width: 1280, height: 800 },
+  { width: 1600, height: 900 },
+  { width: 390, height: 844 },
+];
+
+/** Opens the chat if the screen is a phone's, and asserts that the box to write in is whole inside the window, the page not scrolled. */
+async function expectBoxInWindow(page: Page, width: number, lastLine: string): Promise<void> {
+  if (width < 768) {
+    await page.getByRole('button', { name: /^Conversa( \d+, \d+ mensage(?:m|ns) novas?)?$/ }).click();
+  }
+  await expect(lineOf(page, lastLine)).toBeAttached();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(messageBoxOf(page)).toBeInViewport({ ratio: 1 });
+}
+
+test('a caixa de escrever fica dentro da janela quando a conversa é longa', { tag: ['@MR-051'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const table = await openConversaTable(browser, `Conversa longa ${Date.now()}`);
+  const { master, pensantus } = table;
+  try {
+    let lastLine = '';
+    for (let i = 1; i <= 16; i++) {
+      lastLine = `Linha ${i}: o corredor segue frio e as tochas tremem sobre as pedras molhadas do chão`;
+      await say(master, lastLine);
+      await expect(lineOf(master, lastLine)).toBeVisible();
+    }
+    for (const page of [master, pensantus]) {
+      for (const size of chatSizes) {
+        await page.setViewportSize(size);
+        await page.reload();
+        await expectBoxInWindow(page, size.width, lastLine);
+        const feed = feedOf(page);
+        // The feed is what scrolls; at its top the box is still there.
+        await expect.poll(() => feed.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+        await feed.evaluate((el) => el.scrollTo(0, 0));
+        await expect(messageBoxOf(page)).toBeInViewport({ ratio: 1 });
+      }
+    }
+  } finally {
+    await table.close();
+  }
+});
