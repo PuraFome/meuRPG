@@ -14946,6 +14946,10 @@ type PendingDamage struct {
 	// every other damage. Only for who reads the damage's spell: the attacker's player and the master, and the master
 	// alone when the damage has no attacker.
 	MoveMarkNamePt string `protobuf:"bytes,106,opt,name=move_mark_name_pt,json=moveMarkNamePt,proto3" json:"move_mark_name_pt,omitempty"`
+	// How much of the damage that landed the temporary hit points took. Filled only in the answer of ApplyPendingDamage and
+	// of its repeat (the master reads it, and the target's own player where such an answer reaches them). In every list it
+	// is 0, and a 0 there tells nothing.
+	TemporaryTaken int32 `protobuf:"varint,107,opt,name=temporary_taken,json=temporaryTaken,proto3" json:"temporary_taken,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -15251,6 +15255,13 @@ func (x *PendingDamage) GetMoveMarkNamePt() string {
 		return x.MoveMarkNamePt
 	}
 	return ""
+}
+
+func (x *PendingDamage) GetTemporaryTaken() int32 {
+	if x != nil {
+		return x.TemporaryTaken
+	}
+	return 0
 }
 
 // SecondCreature is a creature that may take the second damage of a cantrip.
@@ -36027,7 +36038,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\fcounted_dice\x18\v \x03(\v2\x1a.meurpg.play.v1.CountedDieR\vcountedDice\x127\n" +
 	"\n" +
 	"extra_dice\x18d \x03(\v2\x18.meurpg.play.v1.ExtraDieR\textraDiceB\r\n" +
-	"\v_treated_as\"\xbf\r\n" +
+	"\v_treated_as\"\xe8\r\n" +
 	"\rPendingDamage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vattacker_id\x18\x02 \x01(\tR\n" +
@@ -36074,7 +36085,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"secondDice\x12(\n" +
 	"\x10second_within_ft\x18h \x01(\x05R\x0esecondWithinFt\x129\n" +
 	"\x06figure\x18i \x01(\x0e2!.meurpg.rules.v1.DamageFigureKindR\x06figure\x12)\n" +
-	"\x11move_mark_name_pt\x18j \x01(\tR\x0emoveMarkNamePtB\x11\n" +
+	"\x11move_mark_name_pt\x18j \x01(\tR\x0emoveMarkNamePt\x12'\n" +
+	"\x0ftemporary_taken\x18k \x01(\x05R\x0etemporaryTakenB\x11\n" +
 	"\x0f_applied_amountB\x13\n" +
 	"\x11_concentration_dcB\x15\n" +
 	"\x13_amount_after_steps\"u\n" +
