@@ -193,6 +193,17 @@ describe('the damage that waits for the master', () => {
     expect(pendingNote([rolled(9)])).toBe('Falta aplicar 9 de dano');
   });
 
+  it('counts the targets when several wait to be applied, and adds nothing up', async () => {
+    const { pendingNote } = await import('./attack-flow');
+    const rolled = (id: string, targetId: string) =>
+      create(PendingDamageSchema, { id, targetId, status: PendingDamageStatus.ROLLED, amount: 39 });
+    const four = ['brisa', 'folha', 'pensantus', 'toren'].map((t) => rolled(t, t));
+    expect(pendingNote(four)).toBe('Falta aplicar o dano em 4');
+    expect(pendingNote([rolled('a', 'brisa'), rolled('b', 'brisa')])).toBe(
+      'Falta aplicar 78 de dano',
+    );
+  });
+
   it('keeps only the damages that wait: the master also lists the applied one a take-out could undo', async () => {
     const { openPendingDamages } = await import('./attack-flow');
     const of = (status: PendingDamageStatus) =>
