@@ -192,7 +192,7 @@
               @if (lrBox(card.window); as box) {
                 <app-resistance-box [box]="box" [checked]="lrTicked().has(card.window.id)" (checkedChange)="setLr(card.window.id, $event)" [disabled]="busy()" />
               }
-              @if (extraWindow() === card.window.id && extra.fields().length > 0) {
+              @if (extra.window() === card.window.id && extra.fields().length > 0) {
                 <app-extra-dice [fields]="extra.fields()" [(faces)]="extra.faces" />
               }
               @if (concentrationModeLine(card.window)) {
@@ -209,6 +209,7 @@
                   totalNote="Teste de Constituição"
                   [appLabel]="'Rolar o teste ' + ofTheLabel(card.window.reactorLabel)"
                   [busy]="busy()"
+                  (typingChange)="$event && extra.askSave(card.window.id, reactorEffects(card.window))"
                   (app)="concentrate(card.window, { kind: 'app' })"
                   (typed)="concentrate(card.window, { kind: 'typed', face: $event })"
                 />
@@ -221,6 +222,7 @@
                   [appLabel]="'Rolar o teste ' + ofTheLabel(card.window.reactorLabel)"
                   hint="Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada)."
                   [busy]="busy()"
+                  (typingChange)="$event && extra.askSave(card.window.id, reactorEffects(card.window))"
                   (app)="concentrate(card.window, { kind: 'app' })"
                   (typed)="concentrate(card.window, { kind: 'typed', face: $event[0], second: $event[1] })"
                 />
@@ -252,7 +254,7 @@
             @if (lrBox(card.window); as box) {
               <app-resistance-box [box]="box" [checked]="lrTicked().has(card.window.id)" (checkedChange)="setLr(card.window.id, $event)" [disabled]="busy()" />
             }
-            @if (extraWindow() === card.window.id && extra.fields().length > 0) {
+            @if (extra.window() === card.window.id && extra.fields().length > 0) {
               <app-extra-dice [fields]="extra.fields()" [(faces)]="extra.faces" />
             }
             @if (effectSaveMode(card.window) === 'normal') {

@@ -347,17 +347,8 @@ export class SceneRollSheet {
         void this.data.state.refresh();
         return;
       }
-      if (needsTwoD20(err) && 'face' in die) {
-        // Not an error: this roll has advantage or disadvantage, and the form asks for both dice.
-        this.serverDice.set(2);
-        this.typing.set(true);
+      if (this.countRefused(err, die)) {
         return;
-      }
-      if (needsOneD20(err) && 'faces' in die) {
-        // Nothing was spent: one field again, with the first face, and the sentence of the refusal below.
-        this.serverDice.set(1);
-        this.typedFace.set(String(die.faces[0]));
-        this.typing.set(true);
       }
       const more = this.extra.fromRefusal(err);
       if (more) {
@@ -377,6 +368,23 @@ export class SceneRollSheet {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** A refusal that says how many d20 the roll takes changes the form. `true`: two, which is not an error. */
+  private countRefused(err: unknown, die: SceneDie): boolean {
+    if (needsTwoD20(err) && 'face' in die) {
+      // This roll has advantage or disadvantage, and the form asks for both dice.
+      this.serverDice.set(2);
+      this.typing.set(true);
+      return true;
+    }
+    if (needsOneD20(err) && 'faces' in die) {
+      // Nothing was spent: one field again, with the first face, and the sentence of the refusal.
+      this.serverDice.set(1);
+      this.typedFace.set(String(die.faces[0]));
+      this.typing.set(true);
+    }
+    return false;
   }
 
   /** The d20 is held for a question, the halfling's Lucky about a 1 (first) or the Bardic Inspiration die: its face alone

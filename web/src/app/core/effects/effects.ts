@@ -174,6 +174,26 @@ export function rollDiceOf(
   );
 }
 
+/** The flat bonuses the effects on a combatant add to its saving throws of the ability, by name ("Marca de Nanquim +3"): only
+ * of the effects the caller was sent, and only those with a name to read. */
+export function saveBonusNames(
+  effects: readonly LastingEffect[] | undefined,
+  ability: string,
+): string[] {
+  return (effects ?? [])
+    .filter((e) => e.sourceNamePt !== '')
+    .flatMap((e) =>
+      e.modifiers
+        .filter(
+          (m) =>
+            m.kind === EffectModifierKind.ROLL_BONUS &&
+            m.appliesTo.includes(EffectRollKind.SAVE) &&
+            (m.abilities.length === 0 || m.abilities.includes(ability)),
+        )
+        .map((m) => `${e.sourceNamePt} ${signed(m.value)}`),
+    );
+}
+
 /** How many dice a refusal says the roll still takes ("the roll takes 1 more die(s)"), or 0 for another message. */
 export function missingDice(message: string): number {
   const found = /takes (\d+) more die/.exec(message);

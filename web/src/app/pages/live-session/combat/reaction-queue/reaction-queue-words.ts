@@ -65,7 +65,13 @@ export abstract class ReactionQueueWords {
   protected readonly rebukeModifier = rebukeModifier;
   protected readonly concentrationTitle = concentrationTitle;
   protected readonly concentrationMasterText = concentrationMasterText;
-  protected readonly concentrationRule = concentrationRule;
+  /** What the effects on a window's reactor put on it, as the master reads them. */
+  protected reactorEffects(w: ReactionWindow) {
+    return this.encounter().combatants.find((c) => c.id === w.reactorId)?.effects;
+  }
+  protected concentrationRule(w: ReactionWindow): string {
+    return concentrationRule(w, this.reactorEffects(w));
+  }
   protected readonly concentrationMode = concentrationMode;
   protected readonly concentrationDice = concentrationDice;
   protected readonly concentrationModeLine = concentrationModeLine;

@@ -16,17 +16,13 @@ import { MatIconModule } from '@angular/material/icon';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type { ReactionWindow } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { type SlotRow, defaultSlot, lastSlotWarning } from '../../../../core/combat/cast-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { type ReactionAnswer } from '../../../../core/combat/combat-client-types';
 import {
-  type ConcentrationMode,
   type PromptView,
   type ResultView,
-  concentrationMode,
-  concentrationModeLine,
   concentrationResultView,
   dieSidesOf,
   isOpen,
@@ -47,10 +43,11 @@ import { SlotPicker } from '../../../../shared/slot-picker/slot-picker';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { rollDiceFor } from '../../../../core/effects/roll-die';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
-import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
+import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
+import { ConcentrationQuestion } from './concentration-question';
 import { givesWayWhenSettled, givesWindowWayToDie } from '../settled-sheet';
 import { ReactionFlow } from './reaction-flow';
 import type { ReactionSheetData, ReactionSheetResult } from './reaction-sheet-data';
@@ -205,42 +202,12 @@ export class ReactionSheet {
   protected readonly fallingRows = computed(() => fallingRowsOf(this.asked()));
   protected readonly maxTargets = computed(() => maxTargetsOf(this.asked()));
 
-  /** The mode of the concentration save the server will roll with, and the d20 a typed answer takes. */
-  protected readonly concentrationMode = computed<ConcentrationMode>(() => {
-    const p = this.asked().prompt;
-    // With the Inspiração ticked the save is rolled with the mode it gives, and a typed answer takes that many d20.
-    const given = this.fav.mode();
-    if (given !== null) {
-      return given === RollMode.ADVANTAGE
-        ? 'advantage'
-        : given === RollMode.DISADVANTAGE
-          ? 'disadvantage'
-          : 'normal';
-    }
-    return p.case === 'concentrationSave' ? concentrationMode(p.value) : 'normal';
-  });
-  protected readonly concentrationDice = computed(() =>
-    this.concentrationMode() === 'normal' ? 1 : 2,
-  );
-  protected readonly concentrating = computed(
-    () => this.asked().prompt.case === 'concentrationSave',
-  );
-  protected readonly concentrationModeText = computed(() => {
-    const p = this.asked().prompt;
-    // Ticked, the Inspiração decides the mode and the line says how: it only reads, the box is the way back.
-    return (
-      this.fav.lock()?.line ??
-      (p.case === 'concentrationSave' ? concentrationModeLine(p.value) : '')
-    );
-  });
-  protected readonly pair: readonly RollField[] = [
-    { key: 'd20-1', label: 'Primeiro d20', min: 1, max: 20 },
-    { key: 'd20-2', label: 'Segundo d20', min: 1, max: 20 },
-  ];
-
-  protected readonly saveBonus = computed(() => {
-    const p = this.asked().prompt;
-    return p.case === 'concentrationSave' && p.value.bonusKnown ? p.value.saveBonus : 0;
+  /** The concentration save as the question draws it: its mode, its dice and its modifier. */
+  protected readonly save = new ConcentrationQuestion({
+    asked: () => this.asked(),
+    state: this.data.state,
+    fav: this.fav,
+    flow: this.flow,
   });
 
   /** The clock of the countdown, on the monotonic clock: the time left is the server's (`waitSecondsLeft`). */

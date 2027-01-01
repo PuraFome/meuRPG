@@ -2,7 +2,10 @@ import type {
   ConcentrationSaveResult,
   ReactionWindow,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { EffectPhase } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
+import {
+  EffectPhase,
+  type LastingEffect,
+} from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import type {
   ConcentrationAnswer,
   ReactionAnswer,
@@ -15,6 +18,7 @@ import {
   concentrationModeLine as modeLineOfSave,
 } from '../../../../core/combat/reactions';
 import { abilityName } from '../../../../core/effects/ability-choice';
+import { saveBonusNames } from '../../../../core/effects/effects';
 import type { EffectSaveAnswer } from '../../../../core/effects/effects-client';
 import { zoneReasonText, zoneSaveTitle } from '../../../../core/effects/zone-save';
 import { dcLabel } from '../../../../core/format/save-dc';
@@ -185,11 +189,13 @@ export function concentrationMasterText(w: ReactionWindow, player = false): stri
     : `${concentrationLead(w)} O combate espera ${test}.`;
 }
 
-export function concentrationRule(w: ReactionWindow): string {
+export function concentrationRule(w: ReactionWindow, effects?: readonly LastingEffect[]): string {
   const damage = w.trigger?.damageTaken ?? 0;
   const p = concentrationPrompt(w);
+  const names = saveBonusNames(effects, 'con');
+  const included = names.length > 0 ? ` (inclui ${names.join(', ')})` : '';
   const bonus = p?.bonusKnown
-    ? ` · Constituição ${ofThe([w.reactorLabel])}: ${signed(p.saveBonus)}`
+    ? ` · Constituição ${ofThe([w.reactorLabel])}: ${signed(p.saveBonus)}${included}`
     : '';
   return `Teste de resistência de Constituição contra CD ${concentrationDc(w)} (metade de ${damage} seria ${Math.floor(damage / 2)}; o mínimo é 10)${bonus}`;
 }

@@ -76,26 +76,27 @@
               <p class="small">{{ v.note }}</p>
             }
             <p class="small quiet" [hidden]="!v.quiet"><mat-icon aria-hidden="true">tune</mat-icon>{{ v.quiet }}</p>
-            @if (concentrating()) {
+            <p class="what" [hidden]="!save.modifierText()">{{ save.modifierText() }}</p>
+            @if (isConcentration()) {
               <app-favor-spend [control]="fav" [busy]="busy()" />
             }
-            @if (concentrationModeText()) {
-              <p class="what" role="status">{{ concentrationModeText() }}</p>
+            @if (save.modeText()) {
+              <p class="what" role="status">{{ save.modeText() }}</p>
             }
-            @if (concentrating()) {
+            @if (isConcentration()) {
               <app-roll-die-offer [dice]="saveDice" [picked]="extra.maneuverKey()" (pickedChange)="useDie($event)" />
             }
             @if (typingSave()) {
               @if (extra.fields().length > 0) {
                 <app-extra-dice [fields]="extra.fields()" [(faces)]="extra.faces" />
               }
-              @if (concentrationDice() === 1) {
+              @if (save.dice() === 1) {
                 <app-roll-picker
                   [canApp]="false"
                   [canType]="true"
                   [min]="1"
                   [max]="20"
-                  [modifier]="saveBonus()"
+                  [modifier]="save.bonus()"
                   label="Role 1d20 para o teste de resistência de Constituição"
                   hint="Role o seu dado e digite o número que saiu (1 a 20)."
                   totalNote="Teste de Constituição"
@@ -104,11 +105,11 @@
                 />
               } @else {
                 <app-multi-roll
-                  [fields]="pair"
+                  [fields]="save.pair"
                   [canApp]="false"
                   [canType]="true"
-                  [modifier]="saveBonus()"
-                  [combine]="concentrationMode() === 'advantage' ? 'higher' : 'lower'"
+                  [modifier]="save.bonus()"
+                  [combine]="save.mode() === 'advantage' ? 'higher' : 'lower'"
                   totalNote="Teste de Constituição"
                   hint="Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada)."
                   [busy]="busy()"
@@ -189,7 +190,7 @@
                   type="button"
                   class="pair__btn"
                   [disabled]="busy()"
-                  (click)="typingSave.set(true)"
+                  (click)="save.type()"
                 >
                   Digitar o resultado
                 </button>

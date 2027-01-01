@@ -38,7 +38,7 @@ import {
   showOfReaction,
 } from '../../../../shared/roll-overlay/roll-animator';
 import { type EffectSaveAnswer, EffectsClient } from '../../../../core/effects/effects-client';
-import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
+import { QueueExtraDice } from './queue-extra-dice';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import {
@@ -119,8 +119,7 @@ export class ReactionQueue extends ReactionQueueWords {
   protected readonly uid = `rq-${nextId++}-`;
   protected readonly busy = signal(false);
   /** The d4 an effect adds to a typed concentration save, asked for the window whose roll the server refused. */
-  protected readonly extra = new ExtraDiceState();
-  protected readonly extraWindow = signal('');
+  protected readonly extra = new QueueExtraDice();
   protected readonly error = signal('');
   /** The window whose "Pular o teste" waits for the master's confirmation. */
   protected readonly skipAsked = signal('');
@@ -354,7 +353,7 @@ export class ReactionQueue extends ReactionQueueWords {
     if (this.busy()) {
       return;
     }
-    const extra = this.extraWindow() === w.id ? this.extra.take(how.kind === 'typed') : [];
+    const extra = this.extra.window() === w.id ? this.extra.take(how.kind === 'typed') : [];
     if (extra === null) {
       this.error.set(this.extra.missingText());
       return;
@@ -386,7 +385,7 @@ export class ReactionQueue extends ReactionQueueWords {
     } catch (err) {
       const more = this.extra.fromRefusal(err);
       if (more) {
-        this.extraWindow.set(w.id);
+        this.extra.window.set(w.id);
       }
       this.error.set(more || goneError('question', err, 'resolver o teste de concentração'));
     } finally {
@@ -399,7 +398,7 @@ export class ReactionQueue extends ReactionQueueWords {
     if (this.busy()) {
       return;
     }
-    const extra = this.extraWindow() === w.id ? this.extra.take(how.kind === 'typed') : [];
+    const extra = this.extra.window() === w.id ? this.extra.take(how.kind === 'typed') : [];
     if (extra === null) {
       this.error.set(this.extra.missingText());
       return;
@@ -429,7 +428,7 @@ export class ReactionQueue extends ReactionQueueWords {
     } catch (err) {
       const more = this.extra.fromRefusal(err);
       if (more) {
-        this.extraWindow.set(w.id);
+        this.extra.window.set(w.id);
       }
       this.error.set(more || goneError('question', err, 'resolver o teste de resistência'));
     } finally {
