@@ -170,7 +170,7 @@ func (sc featureScene) mark(scope string) string {
 	return ""
 }
 
-// candidates lists the creatures the caller sees as targets of the feature, in turn order, each with the reason it cannot
+// candidates lists the creatures the caller sees as targets of the feature, in the order of targetOrder, each with the reason it cannot
 // be picked ("" when it can). A creature the caller cannot see is not listed (RN-10), and neither is one that is out of the
 // fight. The distance is between the nearest squares of the two, a rider's mount counting when the caller sees it (RN-21);
 // the master and a combat with no grid are not held to the reach.
@@ -182,7 +182,7 @@ func (sc featureScene) candidates(u link.FeatureUse) []*playv1.ResourceTarget {
 		return c.ID != sc.who.ID && c.Side == sc.who.Side && !c.Defeated && !c.Dismissed && sc.v.sees(c)
 	})
 	var out []*playv1.ResourceTarget
-	for _, c := range sc.cs {
+	for _, c := range targetOrder(sc.cs, sc.who, t.Who == rules.FeatureWhoEnemy) {
 		self := c.ID == sc.who.ID
 		if sc.outOfTheFight(c) || (!self && !sc.v.sees(c)) {
 			continue

@@ -6945,9 +6945,9 @@ export type ResourceTargets = Message<"meurpg.play.v1.ResourceTargets"> & {
   actionKey: string;
 
   /**
-   * The combatants the caller sees, in turn order: for Lay on Hands the touch's
-   * reach (5 ft, `too_far` beyond it), for Bardic Inspiration the 60 ft of the bard's
-   * voice. The paladin itself is listed for Lay on Hands, the bard never is.
+   * The combatants the caller sees: those on the user's own side first, or, for a feature aimed at enemies, those on the
+   * other side first, each in turn order. Lay on Hands has the touch's reach (5 ft, `too_far` beyond it), Bardic
+   * Inspiration the 60 ft of the bard's voice. The paladin itself is listed first for Lay on Hands, the bard never is.
    *
    * @generated from field: repeated meurpg.play.v1.ResourceTarget targets = 2;
    */
@@ -7006,7 +7006,8 @@ export type SpellTargets = Message<"meurpg.play.v1.SpellTargets"> & {
   spellKey: string;
 
   /**
-   * The combatants the caller sees, in turn order. `too_far` is for the spell's
+   * The combatants the caller sees: for a spell with an attack roll, a saving throw or damage, those on the other side of
+   * the caster first; for any other spell, those on its own side first; each side in turn order. `too_far` is for the spell's
    * range: Self reaches only the caster (or any target for a spell that comes
    * out of the caster, such as a cone), Touch 5 ft.
    *
@@ -7267,7 +7268,8 @@ export type AttackTargets = Message<"meurpg.play.v1.AttackTargets"> & {
   attackKey: string;
 
   /**
-   * The combatants the caller sees, except the defeated, in turn order. The
+   * The combatants the caller sees, except the defeated: those on the other side of the combatant whose turn options
+   * these are, then those on its own, each in turn order. The
    * attacker is left out of a weapon attack's list and listed in a spell
    * attack's (any spell attack): a caster may target itself.
    *
@@ -7313,7 +7315,9 @@ export type CreatureActionTargets = Message<"meurpg.play.v1.CreatureActionTarget
   actionKey: string;
 
   /**
-   * The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`.
+   * The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`. An action
+   * with an attack, a saving throw or damage has the other side of the creature first, any other its own side first; each
+   * side in turn order.
    *
    * @generated from field: repeated meurpg.play.v1.TargetInReach targets = 2;
    */

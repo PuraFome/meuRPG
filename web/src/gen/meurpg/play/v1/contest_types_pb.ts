@@ -639,7 +639,8 @@ export type ContestAttackOption = Message<"meurpg.play.v1.ContestAttackOption"> 
   attacksLeft: number;
 
   /**
-   * The targets, with the size and the reach checked.
+   * The targets, with the size and the reach checked: those on the other side of the combatant, then those on its own,
+   * each in turn order.
    *
    * @generated from field: repeated meurpg.play.v1.ContestTarget targets = 6;
    */

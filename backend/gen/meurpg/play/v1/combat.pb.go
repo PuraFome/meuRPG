@@ -15801,9 +15801,9 @@ type ResourceTargets struct {
 	// The feature action, as in rules.v1.Action.key ("feature:lay-on-hands",
 	// "feature:bardic-inspiration-d6").
 	ActionKey string `protobuf:"bytes,1,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
-	// The combatants the caller sees, in turn order: for Lay on Hands the touch's
-	// reach (5 ft, `too_far` beyond it), for Bardic Inspiration the 60 ft of the bard's
-	// voice. The paladin itself is listed for Lay on Hands, the bard never is.
+	// The combatants the caller sees: those on the user's own side first, or, for a feature aimed at enemies, those on the
+	// other side first, each in turn order. Lay on Hands has the touch's reach (5 ft, `too_far` beyond it), Bardic
+	// Inspiration the 60 ft of the bard's voice. The paladin itself is listed first for Lay on Hands, the bard never is.
 	Targets       []*ResourceTarget `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -15917,7 +15917,8 @@ type SpellTargets struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The spell, as in rules.v1.Spell.key.
 	SpellKey string `protobuf:"bytes,1,opt,name=spell_key,json=spellKey,proto3" json:"spell_key,omitempty"`
-	// The combatants the caller sees, in turn order. `too_far` is for the spell's
+	// The combatants the caller sees: for a spell with an attack roll, a saving throw or damage, those on the other side of
+	// the caster first; for any other spell, those on its own side first; each side in turn order. `too_far` is for the spell's
 	// range: Self reaches only the caster (or any target for a spell that comes
 	// out of the caster, such as a cone), Touch 5 ft.
 	Targets []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
@@ -16336,7 +16337,8 @@ type AttackTargets struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The attack, as in rules.v1.Attack.key.
 	AttackKey string `protobuf:"bytes,1,opt,name=attack_key,json=attackKey,proto3" json:"attack_key,omitempty"`
-	// The combatants the caller sees, except the defeated, in turn order. The
+	// The combatants the caller sees, except the defeated: those on the other side of the combatant whose turn options
+	// these are, then those on its own, each in turn order. The
 	// attacker is left out of a weapon attack's list and listed in a spell
 	// attack's (any spell attack): a caster may target itself.
 	Targets []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
@@ -16413,7 +16415,9 @@ type CreatureActionTargets struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The action's key in the stat block, as in UseCreatureActionRequest.action_key.
 	ActionKey string `protobuf:"bytes,1,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
-	// The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`.
+	// The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`. An action
+	// with an attack, a saving throw or damage has the other side of the creature first, any other its own side first; each
+	// side in turn order.
 	Targets       []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
