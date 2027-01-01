@@ -129,6 +129,7 @@ interface Openers {
       spend(): unknown;
       searchTraps(): unknown;
       wildShape(): unknown;
+      familiarEyes(name: string): unknown;
       resource(...args: unknown[]): unknown;
     };
     castSheet(key: string): unknown;
@@ -151,6 +152,7 @@ const OPENERS: readonly [string, (view: Openers) => unknown][] = [
   ['spend', (v) => v.sheets.actions.spend()],
   ['search traps', (v) => v.sheets.actions.searchTraps()],
   ['wild-shape', (v) => v.sheets.actions.wildShape()],
+  ['familiar eyes', (v) => v.sheets.actions.familiarEyes('Nanquim')],
   ['lay-on-hands', (v) => v.sheets.actions.resource('lay-on-hands', 'k', 't', 'encounter-1')],
   [
     'flexible-casting',
