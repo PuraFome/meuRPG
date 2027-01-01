@@ -855,16 +855,9 @@ What it put on the others stays on them with the time it has left, a count that 
 Its creatures, its own mount among them, leave with it; another mount stays, whoever rode it stands on the ground, its grapples end and its open questions close, returning an Inspiration spent on one.
 A damage still to settle that names it, or one of those creatures, is settled first. It may come back as a late entry.
 
-The master's "Desfazer" takes back a removal from a running fight as one step, whoever left, and the creatures that left with a player's character with it.
-They stand there as before: the same hit points, conditions, effects on them and put by them on others, concentration, areas, initiative and place in the order, square, rider and mount, readied action and turn economy, and the turn is as it was.
-Nothing is rolled again, and what came before the removal can then be undone too.
-The "Desfazer" is refused, naming who and no number, when something of who left changed since (hit points, temporary ones too, exhaustion, a creature's own sheet, or what they hold outside the fight, as an effect or the Inspiration die) or when the sheet is gone.
-A newer step of the session (a spell cast from a sheet, an effect somebody ended) is not a refusal of that kind: it closes the "Desfazer", as for any action, unless it has an undo of its own, which goes back first, as for a player's character that came back with "Adicionar combatentes".
-A fight that ended has no "Desfazer".
-A creature dismissed from its owner's sheet still closes the "Desfazer", and a removal during setup has none.
-The removal's line leaves the log with the undo, and who came back is no longer among those who left at the end of the fight.
-A hidden combatant's removal, its step and its undo are the master's alone.
-What the character explored on the map stays explored, the hit points the removal wrote on a creature's own sheet stay there, and the bard's "Também nas jogadas de aliados" stays off.
+The master's "Desfazer" takes back a removal from a running fight as one step: who left, with its creatures, stands there as it was, and the turn too.
+It is refused, naming who and no number, when what left has changed since, or when the fight is over.
+A hidden combatant's removal and its undo are the master's alone ([the cases](../architecture/play/undo.md#a-removal-from-a-running-fight)).
 The log says "<nome> saiu do combate.": to everybody for a player's character or a creature the players see, to the master alone for one he keeps hidden. Whoever it is, an NPC, a monster or a creature that left with a character too, the lines written before read the same to each reader as before the removal: the name stays, and a creature that was hidden when it left stays unnamed to the players. The combat highlights and the session summary count them as if they had not left. The same holds for a creature its player sends away in the fight, which writes no line.
 The line also names the creatures that left with a player's character, to everybody who reads it, the table screen included.
 While the fight runs, the master and that character's player are told who left (and with which creatures) until it is in the fight again; the master still is after the end, for who receives XP.

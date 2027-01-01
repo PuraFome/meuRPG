@@ -855,16 +855,9 @@ O que ele pôs nos outros continua neles com o tempo que resta, uma contagem que
 As criaturas dele, inclusive a própria montaria, saem junto; outra montaria fica, quem o montava fica no chão, as agarradas dele acabam e as perguntas abertas se fecham, devolvendo uma Inspiração gasta numa delas.
 Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvido antes. Ele pode voltar como uma entrada tardia.
 
-O "Desfazer" do mestre volta a retirada de um combate em andamento num passo só, quem quer que tenha saído, e com ele as criaturas que saíram com o personagem de um jogador.
-Eles voltam a estar lá como antes: os mesmos pontos de vida, condições, efeitos neles e postos por eles nos outros, concentração, áreas, iniciativa e lugar na ordem, quadrado, quem montava quem, ação preparada e economia do turno, e o turno fica como estava.
-Nada é rolado de novo, e o que veio antes da retirada pode então ser desfeito também.
-O "Desfazer" é recusado, dizendo quem e nenhum número, quando algo de quem saiu mudou desde então (os pontos de vida, também os temporários, a exaustão, a ficha própria de uma criatura, ou o que ele mantém fora do combate, como um efeito ou o dado de Inspiração) ou quando a ficha não existe mais.
-Um passo mais novo da sessão (uma magia conjurada pela ficha, um efeito que alguém encerrou) não é uma recusa desse tipo: ele fecha o "Desfazer", como em qualquer ação, a menos que tenha o próprio desfazer, que vem antes, como o de um personagem de jogador que voltou por "Adicionar combatentes".
-Um combate encerrado não tem "Desfazer".
-Uma criatura dispensada pela ficha do dono continua a fechar o "Desfazer", e a retirada durante a preparação não tem "Desfazer".
-A linha da retirada sai do registro com o desfazer, e quem voltou deixa de estar entre os que saíram no fim do combate.
-A retirada de um combatente escondido, o passo dela e o desfazer dela são só do mestre.
-O que o personagem explorou no mapa continua explorado, os pontos de vida que a retirada escreveu na ficha de uma criatura ficam lá, e o "Também nas jogadas de aliados" do bardo continua desligado.
+O "Desfazer" do mestre volta a retirada de um combate em andamento num passo só: quem saiu, com as criaturas dele, volta a estar lá como estava, e o turno também.
+Ele é recusado, dizendo quem e nenhum número, quando o que saiu mudou desde então, ou quando o combate acabou.
+A retirada de um combatente escondido e o desfazer dela são só do mestre ([os casos](../../architecture/play/undo.md#a-removal-from-a-running-fight)).
 O registro diz "<nome> saiu do combate.": a todos quando é o personagem de um jogador ou uma criatura que os jogadores veem, só ao mestre quando é uma que ele mantém escondida. Seja quem for, também um NPC, um monstro ou uma criatura que saiu junto com um personagem, as linhas escritas antes continuam iguais para cada leitor: o nome fica, e uma criatura que estava escondida quando saiu continua sem nome para os jogadores. Os destaques do combate e o resumo da sessão contam essas criaturas e personagens como se não tivessem saído. O mesmo vale para uma criatura que o próprio jogador dispensa na luta, sem linha nenhuma no registro.
 A linha também diz o nome das criaturas que saíram com o personagem de um jogador, a todos que a leem, a tela da mesa inclusive.
 Enquanto o combate corre, o mestre e o jogador daquele personagem sabem quem saiu (e com quais criaturas) até ele estar no combate de novo; o mestre continua sabendo depois do fim, para saber quem recebe XP.

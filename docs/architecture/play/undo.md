@@ -187,6 +187,7 @@ Nothing is rolled again, the step before the removal can be undone next, its log
 - A newer step of the session (a spell cast from a sheet, an effect somebody ended) is not a refusal of that kind: it closes the chain, as for any undo, unless it has an undo of its own, which goes back first, as for a player's character that came back with `AddCombatants`.
 - Only a removal with a copy can be undone (`lateUndoable`): one made in setup, one recorded with no copy and a creature dismissed from its owner's sheet (`creature_dismissed`) close the chain.
 - A hidden combatant's removal, its step and its undo are the master's alone.
+- The copy of a player's character that left goes with the player's account ([`removed_rows`](../../data/combat.md#removed_rows)): an undo whose copy is gone answers "nothing to undo" (`NOTHING_TO_UNDO`) and writes nothing.
 - What stays: what the character explored on the map, the hit points the removal wrote on a creature's own sheet, and the bard's "Também nas jogadas de aliados", which stays off.
 
 ### A question let pass
