@@ -1,6 +1,7 @@
 import { computed } from '@angular/core';
 
 import type { CombatantState, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { withCondition } from '../../../../core/combat/cast-conditions';
 import { castRows, castSubtitle, effectSentence } from '../../../../core/combat/cast-flow';
 import { offTurn } from '../../../../core/combat/joint-turn';
 import { ActionEconomy } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -116,10 +117,7 @@ export class CastTexts {
       this.labels(),
     );
     return resultRowsOf(
-      rows.map((r) => {
-        const line = named.get(r.id);
-        return line ? { ...r, lines: [...r.lines, line] } : r;
-      }),
+      rows.map((r) => withCondition(r, named)),
       this.s.details(),
       this.plain(),
     );

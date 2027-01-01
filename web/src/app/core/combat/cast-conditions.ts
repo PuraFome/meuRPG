@@ -41,3 +41,12 @@ export function castConditions(
   }
   return out;
 }
+
+/** A row of a cast's result with the line of the condition its failed save gave, when there is one. */
+export function withCondition<R extends { readonly id: string; readonly lines: readonly string[] }>(
+  row: R,
+  conditions: ReadonlyMap<string, string>,
+): R {
+  const line = conditions.get(row.id);
+  return line ? { ...row, lines: [...row.lines, line] } : row;
+}

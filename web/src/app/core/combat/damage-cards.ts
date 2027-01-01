@@ -1,10 +1,10 @@
 import {
   type Combatant,
-  CombatantKind,
   type PendingDamage,
   PendingDamageStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { article } from '../format/article';
+import { ofOne } from './initiative-fix';
+import { listNames } from './joint-turn';
 
 /** What became of a member of a card: the number applied, or not applied at all. */
 export type Done = number | 'skipped';
@@ -22,8 +22,6 @@ export interface DamageCard {
   readonly group: boolean;
   readonly members: readonly CardMember[];
 }
-
-const LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 
 const HARM = {
   noun: 'dano',
@@ -116,22 +114,14 @@ export function damageCards(
   return [...out.values()];
 }
 
-/** "do Ogro" for a creature, "de Folha" for a player's character. */
-function whose(who: Pick<Combatant, 'label' | 'kind'>): string {
-  if (who.kind === CombatantKind.PLAYER) {
-    return `de ${who.label}`;
-  }
-  return `${article(who.label) === 'a' ? 'da' : 'do'} ${who.label}`;
-}
-
 /** The title of a cast's card: "Cone de Frio do Ogro", with the target when it is one, or, with no name for the action,
  * "Dano do Ogro em 4". */
 export function castTitle(
   p: PendingDamage,
-  attacker: Pick<Combatant, 'label' | 'kind'> | undefined,
+  attacker: Combatant | undefined,
   targets: readonly string[],
 ): string {
-  const of = attacker ? ` ${whose(attacker)}` : '';
+  const of = attacker ? ` ${ofOne(attacker)}` : '';
   const one = targets.length === 1 ? targets[0] : '';
   if (p.actionNamePt) {
     return `${p.actionNamePt}${of}${one ? ` em ${one}` : ''}`;
@@ -145,7 +135,7 @@ export function hitLines(
   healing: boolean,
 ): { label: string; names: string }[] {
   const names = (half: boolean) =>
-    LIST.format(rows.filter((r) => r.half === half).map((r) => r.label));
+    listNames(rows.filter((r) => r.half === half).map((r) => r.label));
   return [
     { label: healing ? 'Cura' : 'Dano inteiro', names: names(false) },
     { label: 'Metade', names: names(true) },
@@ -166,5 +156,5 @@ export function settledLine(applied: readonly string[], healing: boolean): strin
   if (!applied.length) {
     return `${title} não ${done}.`;
   }
-  return `${title} ${done} em ${LIST.format(applied)}.`;
+  return `${title} ${done} em ${listNames(applied)}.`;
 }

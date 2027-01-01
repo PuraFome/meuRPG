@@ -21,7 +21,7 @@ import {
   stageAfterRoll,
   waitsForSomething,
 } from '../../../../core/combat/attack-flow';
-import { castConditions } from '../../../../core/combat/cast-conditions';
+import { castConditions, withCondition } from '../../../../core/combat/cast-conditions';
 import { castRows, effectSentence } from '../../../../core/combat/cast-flow';
 import { awaitedLine } from '../../../../core/combat/reaction-master';
 import type { CombatClient } from '../../../../core/combat/combat-client';
@@ -134,10 +134,9 @@ export class ReleaseResult {
   private readonly conditions: ReadonlyMap<string, string>;
   readonly castRows = computed(() =>
     this.cast
-      ? castRows(this.cast, this.castDamage.pendings(), this.labels()).map((r) => {
-          const line = this.conditions.get(r.id);
-          return line ? { ...r, lines: [...r.lines, line] } : r;
-        })
+      ? castRows(this.cast, this.castDamage.pendings(), this.labels()).map((r) =>
+          withCondition(r, this.conditions),
+        )
       : [],
   );
   readonly nextRoll = computed(() => nextRollOf(this.castDamage.groups(), this.labels()));
