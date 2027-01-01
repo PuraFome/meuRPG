@@ -15,6 +15,7 @@ import type { CastDamage } from './cast-damage';
 import type { SlotAfter } from './cast-result';
 import {
   castNotes,
+  appliedNothing,
   castTitle,
   concentrationEnd,
   doneSubtitle,
@@ -131,6 +132,9 @@ export class CastTexts {
     return roll ? poolRollText(roll) : '';
   });
   readonly plain = computed(() => isPlainCast(this.s.cast(), this.choices.kind()));
+  readonly showsText = computed(() =>
+    appliedNothing(this.s.cast(), this.choices.kind(), !!this.s.data.npcName),
+  );
   readonly after = computed<SlotAfter | null>(() => slotAfter(this.s.cast(), this.choices.rows()));
   readonly shieldLost = computed(() =>
     shieldLostText(this.s.cast(), this.s.data.shieldFree, this.s.data.shieldName),

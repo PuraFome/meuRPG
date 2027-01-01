@@ -7,11 +7,11 @@ import { create } from '@bufbuild/protobuf';
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   CombatantKind,
-  LastingEffectOutcome,
   SpellCastSchema,
   SpellTargetsSchema,
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { LastingEffectOutcome } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ActionEconomy, SpellDetailsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';

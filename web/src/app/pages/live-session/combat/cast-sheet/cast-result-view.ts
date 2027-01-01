@@ -5,6 +5,7 @@ import {
   type SpellCast,
   type SpellTargetResult,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { LastingEffectOutcome } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import {
   ActionEconomy,
   type MetamagicOption,
@@ -247,6 +248,26 @@ export function isPlainCast(c: SpellCast | null, kind: SpellKind): boolean {
         !t.pendingDamageId && t.outcome === AttackOutcome.UNSPECIFIED && !t.save && !t.effectTextPt,
     )
   );
+}
+
+/**
+ * The cast applied nothing to anybody, so its result shows the spell's own text (#1568): a plain spell, or targets with
+ * no damage, attack, save nor effect. Not a failed cast, a zone, nor the creatures the app adds for a character.
+ */
+export function appliedNothing(c: SpellCast | null, kind: SpellKind, npc: boolean): boolean {
+  if (!c || c.failed || c.zoneLaid || (!npc && SUMMONING_SPELLS.has(c.spellKey))) {
+    return false;
+  }
+  const untouched = c.targets.every(
+    (t) =>
+      !t.pendingDamageId &&
+      t.outcome === AttackOutcome.UNSPECIFIED &&
+      !t.save &&
+      !t.effect &&
+      !t.effectTextPt &&
+      t.lastingEffect !== LastingEffectOutcome.APPLIED,
+  );
+  return untouched && (kind === 'plain' || c.targets.length > 0);
 }
 
 /** The roll of the first damage group: its dice, the sum a typed roll may be. */
