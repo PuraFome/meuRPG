@@ -2,6 +2,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { TestBed } from '@angular/core/testing';
+import { onTestFinished } from 'vitest';
 
 import {
   CombatantKind,
@@ -415,6 +416,38 @@ describe('PendingDamages: one card for one roll', () => {
     expect(document.activeElement).toBe(line(s));
     expect(line(s)!.getAttribute('aria-hidden')).toBeNull();
     expect(live(s)).toBe('');
+  });
+
+  /** A button outside the card takes the focus while the call is on its way, as a question that opens does. */
+  function focusGoesElsewhere(s: ReturnType<typeof setup>) {
+    s.answers(api.applyDamage);
+    const answer = api.applyDamage.getMockImplementation() as (...args: unknown[]) => unknown;
+    const outside = document.body.appendChild(document.createElement('button'));
+    onTestFinished(() => outside.remove());
+    api.applyDamage.mockImplementation(async (...args: unknown[]) => {
+      await Promise.resolve(); // after the menu gave the focus back to its trigger
+      outside.focus();
+      return answer(...args);
+    });
+    return outside;
+  }
+
+  it('leaves the focus outside the card where it is and announces the closing line', async () => {
+    const s = setup(cone());
+    const outside = focusGoesElsewhere(s);
+    await press(s, s.button('Aplicar nos 3'));
+    expect(document.activeElement).toBe(outside);
+    expect(live(s)).toBe('Dano aplicado em Brisa, Folha e Toren.');
+    expect(line(s)!.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('leaves the focus outside the card where it is when a row is left waiting', async () => {
+    const s = setup([damage('b', 'brisa'), damage('f', 'folha')]);
+    const outside = focusGoesElsewhere(s);
+    await press(s, s.more('b'));
+    await press(s, s.button('Aplicar só em Brisa', s.overlay));
+    expect(s.rows()[0]).toContain('39 aplicado');
+    expect(document.activeElement).toBe(outside);
   });
 
   it('does nothing on a press of "Aplicar nos N" while it gives a reason for being off', async () => {
