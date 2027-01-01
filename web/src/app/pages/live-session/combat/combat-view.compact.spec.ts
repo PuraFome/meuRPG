@@ -210,6 +210,19 @@ describe('CombatView: the rail at 1280 and off turn on a phone', () => {
     ]);
   });
 
+  it('says on the "Ações" tab what the table waits of the player (#1920)', async () => {
+    const mine = await mount(LAPTOP);
+    const tab = (el: Element) => el.querySelector('app-session-rail > app-tab-list [role="tab"]')!;
+    expect(tab(mine.el).getAttribute('aria-label')).toBe('Ações, sua vez');
+    expect(tab(mine.el).querySelector('.tl__badge--wait')?.textContent).toBe('Sua vez');
+    const other = await mount(LAPTOP, 'g');
+    expect(tab(other.el).querySelector('.tl__badge')).toBeNull();
+    other.view.state().asked.set({ icon: 'shield', title: 'Você foi atingido', line: 'x' });
+    other.fixture.detectChanges();
+    expect(tab(other.el).getAttribute('aria-label')).toBe('Ações, espera você');
+    expect(tab(other.el).querySelector('.tl__badge--wait')?.textContent).toBe('Espera você');
+  });
+
   it('says on a phone, off turn, what the character still has', async () => {
     const { el } = await mount([PHONE_QUERY], 'g');
     expect(el.querySelector('app-session-rail')?.textContent?.replace(/\s+/g, ' ')).toContain(

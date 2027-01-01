@@ -65,6 +65,16 @@ describe('TurnPanel: the turn bar from 1024px', () => {
     expect(el.querySelector('.banner app-end-turn .end--filled')).not.toBeNull();
   });
 
+  it('says a hit where "Em seguida" stands, in a live region (#1920)', () => {
+    const calm = setup().el.querySelector('.banner__sub')!;
+    expect(calm.querySelector('[role="status"]')?.textContent).toBe('');
+    const text = 'O Goblin 1 acertou você: 5 de dano cortante.';
+    const { el } = setup({}, { hurt: { id: '1', text } });
+    const sub = el.querySelector('.banner__sub')!;
+    expect(sub.querySelector('[role="status"]')?.textContent).toBe(text);
+    expect(sub.textContent).not.toContain('Em seguida');
+  });
+
   it('puts one chip with the form and its time under the title, and no card for the form', () => {
     const { el } = setup(
       { wildShapeBeastKey: 'monster:wolf', wildShapeBeastNamePt: 'Lobo' },
