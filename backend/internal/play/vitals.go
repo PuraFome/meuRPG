@@ -174,7 +174,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if run.check.dc == 0 { // a combatant of the open combat: no cast outside it holds the concentration
 		run.check.dc = asked.dc
 	}
-	run.after, run.corrected = adjusted, vitalsdiff.Corrected(before, adjusted)
+	run.after, run.corrected = adjusted, vitalsdiff.NumbersOf(before).HitPoints() != vitalsdiff.NumbersOf(adjusted).HitPoints()
 	s.tellAdjusted(h, call.m.CampaignID, *run)
 	return nil
 }

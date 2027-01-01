@@ -18,6 +18,7 @@ import (
 type Numbers struct {
 	HitPointsCurrent   int32   `json:"hit_points_current"`
 	HitPointsTemporary int32   `json:"hit_points_temporary"`
+	HitPointsMax       int32   `json:"-"`                          // to compare, never kept: no correction sets it
 	SpellSlotsUsed     []int32 `json:"spell_slots_used,omitempty"` // index 0 is spell level 1
 	PactSlotsUsed      int32   `json:"pact_slots_used,omitempty"`
 	HitDiceUsed        int32   `json:"hit_dice_used"`
@@ -29,10 +30,12 @@ type Numbers struct {
 	WildShapeHP    int32  `json:"wild_shape_hp,omitempty"`
 }
 
-func numbersOf(v *playv1.CharacterVitals) Numbers {
+// NumbersOf are the numbers of a character's vitals.
+func NumbersOf(v *playv1.CharacterVitals) Numbers {
 	n := Numbers{
 		HitPointsCurrent:   v.GetHitPointsCurrent(),
 		HitPointsTemporary: v.GetHitPointsTemporary(),
+		HitPointsMax:       v.GetHitPointsMax(),
 		PactSlotsUsed:      v.GetPactSlots().GetUsed(),
 		HitDiceUsed:        v.GetHitDiceUsed(),
 		WildShapeBeast:     v.GetWildShape().GetBeastKey(),
@@ -59,25 +62,24 @@ func numbersOf(v *playv1.CharacterVitals) Numbers {
 	return n
 }
 
+// HitPoints are the current, temporary and maximum ones and the beast form's: a correction that moved one of them is said.
+func (n Numbers) HitPoints() [4]int32 {
+	return [4]int32{n.HitPointsCurrent, n.HitPointsTemporary, n.HitPointsMax, n.WildShapeHP}
+}
+
 // Payload is a character_vitals_adjusted event's payload: the numbers
 // before and after, so the history can tell what the master changed and,
 // later, undo it, and what the change asked of a concentration.
 func Payload(before, after *playv1.CharacterVitals, asked Asked) ([]byte, error) {
-	asked.Corrected = Corrected(before, after)
 	b, err := json.Marshal(struct {
 		Before Numbers `json:"before"`
 		After  Numbers `json:"after"`
 		Asked
-	}{numbersOf(before), numbersOf(after), asked})
+	}{NumbersOf(before), NumbersOf(after), asked})
 	if err != nil {
 		return nil, fmt.Errorf("encode the event payload: %w", err)
 	}
 	return b, nil
-}
-
-// Corrected says whether the hit points are not the same: current, temporary, maximum or a beast form's.
-func Corrected(a, b *playv1.CharacterVitals) bool {
-	return DamageTaken(a, b) > 0 || DamageTaken(b, a) > 0 || a.GetHitPointsMax() != b.GetHitPointsMax()
 }
 
 // HealRequest is the change of a player's character's vitals that a heal of amount makes, and the hit points it regains: up to
@@ -163,9 +165,8 @@ func SaveDC(taken int32) int32 {
 // Asked is what a change of hit points asked of a concentration, as its event keeps it, so that a retry of the change
 // answers the same DC: the DC and, for a spell cast outside a combat, its cast.
 type Asked struct {
-	DC        int32  `json:"concentration_dc,omitempty"`
-	CastID    string `json:"cast_id,omitempty"`
-	Corrected bool   `json:"corrected,omitempty"` // set by Payload, for a retry to say it again
+	DC     int32  `json:"concentration_dc,omitempty"`
+	CastID string `json:"cast_id,omitempty"`
 }
 
 // IsDown says whether the vitals are of a character at 0 hit points.

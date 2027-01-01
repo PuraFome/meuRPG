@@ -73,7 +73,7 @@ func TestBeastDamageRequestSharesTheBlow(t *testing.T) {
 	}
 }
 
-func TestCorrected(t *testing.T) {
+func TestHitPointsSayWhatMoved(t *testing.T) {
 	t.Parallel()
 	of := func(hp, temp, top, beast int32) *playv1.CharacterVitals {
 		v := &playv1.CharacterVitals{HitPointsCurrent: hp, HitPointsTemporary: temp, HitPointsMax: top}
@@ -82,7 +82,7 @@ func TestCorrected(t *testing.T) {
 		}
 		return v
 	}
-	was := of(20, 3, 30, 11)
+	was := NumbersOf(of(20, 3, 30, 11)).HitPoints()
 	for _, tc := range []struct {
 		name string
 		now  *playv1.CharacterVitals
@@ -95,8 +95,8 @@ func TestCorrected(t *testing.T) {
 		{"the beast's", of(20, 3, 30, 4), true},
 		{"the form ended", of(20, 3, 30, -1), true},
 	} {
-		if got := Corrected(was, tc.now); got != tc.want {
-			t.Errorf("%s: Corrected() = %t, want %t", tc.name, got, tc.want)
+		if got := NumbersOf(tc.now).HitPoints() != was; got != tc.want {
+			t.Errorf("%s: moved = %t, want %t", tc.name, got, tc.want)
 		}
 	}
 }
