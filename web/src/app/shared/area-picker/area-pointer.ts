@@ -19,7 +19,7 @@ function touchLike(kind: string): boolean {
 
 /**
  * The mouse and the finger on the area map: the mouse moves the template and a release places it. A finger or a pen chooses on
- * the browser's own `click`, which a pan, a pinch, a long press and the touch that stops a scroll do not make.
+ * the browser's own `click`, which a pan, a pinch and the touch that stops a scroll do not make.
  */
 export class AreaPointer {
   /** Older Safari's click has no `pointerType`: the last pointer that went down says it. */
