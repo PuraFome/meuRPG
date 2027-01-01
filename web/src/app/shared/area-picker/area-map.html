@@ -2,6 +2,8 @@
   <p class="hint" [id]="id + '-hint'">{{ hint() }}</p>
 }
 
+<ng-container *ngTemplateOutlet="tooFar; context: { $implicit: over() }" />
+
 <app-area-window #win [columns]="columns()" [focus]="origin() ?? body()?.held?.[0] ?? null" [off]="readOnly()">
 <app-combat-map
   class="map"
@@ -69,10 +71,11 @@
       tabindex="0"
       [attr.aria-label]="mapLabel()"
       [attr.aria-describedby]="readOnly() ? null : id + '-hint'"
-      (pointerdown)="gesture($event).down($event)"
+      (pointerdown)="pointer.down($event); gesture($event).down($event)"
+      (click)="pointer.click($event)"
       (pointermove)="gesture($event).move($event)"
       (pointerup)="gesture($event).up($event)"
-      (pointerleave)="onPointerLeave($event)"
+      (pointerleave)="pointer.leave($event)"
       (pointercancel)="onPointerCancel()"
       (keydown)="onKeydown($event)"
     ></div>
@@ -93,12 +96,16 @@
 </div>
 </app-area-window>
 
-@if (refusal()) {
-  <div class="mr-notice mr-notice--danger" role="alert">
-    <mat-icon aria-hidden="true">error</mat-icon>
-    <p><strong>Fora do alcance.</strong> {{ refusal() }}</p>
-  </div>
-}
+<ng-container *ngTemplateOutlet="tooFar; context: { $implicit: under() }" />
+
+<ng-template #tooFar let-why>
+  @if (why) {
+    <div class="mr-notice mr-notice--danger" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <p><strong>Fora do alcance.</strong> {{ why }}</p>
+    </div>
+  }
+</ng-template>
 
 <ng-template #own>
   @if (wall(); as w) {

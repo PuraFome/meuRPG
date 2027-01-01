@@ -163,7 +163,7 @@ export class AreaMap {
   private readonly window = viewChild(AreaWindow);
   /** The hover came from the keyboard, so the hint follows it (a mouse that only passes over does not rewrite it). */
   private readonly hoverByKey = signal(false);
-  private readonly pointer = new AreaPointer({
+  protected readonly pointer = new AreaPointer({
     readOnly: () => this.readOnly(),
     pickUnder: (event) => this.pickAt(squareUnder(event, this.columns(), this.rows())),
     hover: this.hover,
@@ -181,8 +181,12 @@ export class AreaMap {
   protected gesture(e: PointerEvent): WallDrag | AreaPointer {
     return this.wall()?.ring === false && e.pointerType === 'mouse' ? this.wallDrag : this.pointer;
   }
+  private readonly phone = computed(() => !!this.window()?.phone());
   /** "Fora do alcance." and why, after a tap outside the range. */
   protected readonly refusal = signal('');
+  /** The refusal is drawn over the map, and on a phone, where nothing above the map may move, under it. */
+  protected readonly over = computed(() => (this.phone() ? '' : this.refusal()));
+  protected readonly under = computed(() => (this.phone() ? this.refusal() : ''));
   protected readonly list = new CenterList({
     readOnly: () => this.readOnly(),
     options: () => this.options(),
@@ -276,14 +280,12 @@ export class AreaMap {
     edgeMarkOf(this.shown(), this.leaves(), this.columns(), this.rows()),
   );
   /** On a phone, the point's square holds a creature drawn here. */
-  protected readonly occupied = computed(
-    () => !!this.window()?.phone() && holdsToken(this.origin(), this),
-  );
+  protected readonly occupied = computed(() => this.phone() && holdsToken(this.origin(), this));
   /** The dashed line from the caster to the point, with its length ("7,5 m"). */
   protected readonly line = computed(() => {
     const to = this.origin();
     const from = to && this.nearest(to);
-    return areaLine(from, to, this.columns(), this.rows(), this.occupied());
+    return areaLine(from, to, this.columns(), this.rows(), this.phone());
   });
   /** A player on a map with fog is not told where it ends: the steps of a point are not held at the edge. */
   private readonly edge = computed(() => (!this.master() && this.fog() ? -1 : this.columns()));
@@ -307,7 +309,7 @@ export class AreaMap {
       nearFt: this.nearFt(),
       rangeFt: this.rangeFt(),
       distanceFt: pick ? this.distanceOf(pick) : 0,
-      touch: !!this.window()?.phone(),
+      touch: !!this.window()?.touch(),
     });
   });
   protected readonly mapLabel = computed(() =>
@@ -334,7 +336,7 @@ export class AreaMap {
       if (p && this.wall()) {
         this.lastWall.set(p);
       }
-      if (p && untracked(() => this.filled())) {
+      if (p && untracked(() => this.filled() && !this.phone())) {
         untracked(() => this.say(this.placed()));
       }
     });
@@ -411,10 +413,6 @@ export class AreaMap {
 
   // ---- pointer ----
 
-  protected onPointerLeave(event: PointerEvent): void {
-    this.pointer.leave(event);
-  }
-
   protected onPointerCancel(): void {
     this.pointer.cancel();
     this.wallDrag.cancel();
@@ -455,6 +453,7 @@ export class AreaMap {
       event.preventDefault();
       this.setHover(next, true);
       this.say(next);
+      this.window()?.keep(next);
     }
   }
 
@@ -475,6 +474,7 @@ export class AreaMap {
       this.rows(),
     );
     this.tap({ kind: 'point', square });
+    this.window()?.keep({ kind: 'point', square });
   }
 
   // ---- the live region ----
@@ -483,7 +483,8 @@ export class AreaMap {
     if (!pick) {
       return;
     }
-    const p = this.preview();
+    // On a phone the count is said by the line over the buttons alone.
+    const p = this.phone() ? null : this.preview();
     const seen = p && samePick(pick, this.placed()) ? p.targets.length : null;
     this.announcer.say(
       announcement(

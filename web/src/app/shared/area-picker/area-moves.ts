@@ -19,6 +19,8 @@ import { metersFixed } from '../../core/units';
 
 /** Half a square: from a square's corner to its center, or to its side. */
 const HALF = 0.5;
+/** A length nearer than this to its caster, in squares, would sit on a token. */
+const CLEAR_SPAN = 3;
 
 /** Sides of a square when a big map is zoomed in on a wide screen; the first step fits the map to the screen. */
 const CELL_PX_NEAR = 22;
@@ -81,7 +83,8 @@ export function turnedDirection(from: AreaPick | null, turn: number): AreaPick {
 }
 
 /** The dashed line from the caster (the square it holds nearest to the point) to the point, with its length ("7,5 m"), in
- * squares of the map: from centre to centre, or with `sides` from the side of one square to the side of the other. */
+ * squares of the map: from centre to centre, or with `sides` from the side of one square to the side of the other, and then
+ * the length of a line under 3 squares sits a square above both (below, on the first row), clear of their tokens. */
 export function areaLine(
   caster: Square | null,
   origin: Square | null,
@@ -96,6 +99,8 @@ export function areaLine(
   const b = squareCenter(origin, columns, rows);
   const span = Math.max(Math.abs(origin.col - caster.col), Math.abs(origin.row - caster.row));
   const cut = sides && span ? HALF / span : 0;
+  const top = Math.min(caster.row, origin.row);
+  const clear = top > 0 ? top - 1 : Math.max(caster.row, origin.row) + 1;
   return {
     x1: a.x + (b.x - a.x) * cut,
     y1: a.y + (b.y - a.y) * cut,
@@ -103,7 +108,7 @@ export function areaLine(
     y2: b.y - (b.y - a.y) * cut,
     label: metersFixed(rangeFt(caster, origin)),
     mx: (a.x + b.x) / 2,
-    my: (a.y + b.y) / 2,
+    my: sides && span < CLEAR_SPAN ? ((clear + HALF) / rows) * 100 : (a.y + b.y) / 2,
   };
 }
 
@@ -124,7 +129,7 @@ export function edgeMarkOf(
 }
 
 /** The square under a pointer. */
-export function squareUnder(event: PointerEvent, columns: number, rows: number): Square {
+export function squareUnder(event: MouseEvent, columns: number, rows: number): Square {
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
   return squareAt(
     (event.clientX - rect.left) / Math.max(rect.width, 1),

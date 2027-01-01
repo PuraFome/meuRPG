@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import type { AreaPick } from '../../core/combat/area-flow';
 import type { Square } from '../../core/combat/combat-grid';
 import { watchUnit } from '../combat-map/measure-unit';
 import { PHONE_QUERY, mediaQuery } from '../map-view/media-query';
@@ -28,7 +29,7 @@ const HALF = 0.5;
  *   finger pans by the browser's own scrolling.
  * - **Wider:** the whole map, with the zoom over its corner when it has more than `BIG_MAP_COLUMNS` columns.
  *
- * A tap never moves the window: only a step of the zoom and `show` do.
+ * A tap never moves the window: only a step of the zoom, `show` and `keep` do.
  */
 @Component({
   selector: 'app-area-window',
@@ -93,6 +94,9 @@ export class AreaWindow {
   readonly off = input(false);
 
   readonly phone = mediaQuery(PHONE_QUERY);
+  private readonly coarse = mediaQuery('(pointer: coarse)');
+  /** A finger is what picks: on a phone, and on a wider screen with a coarse pointer. */
+  readonly touch = computed(() => this.phone() || this.coarse());
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
   /** The side of a square of the whole map in this box, in px (0 until it is measured). */
   private readonly fit = watchUnit(
@@ -127,6 +131,26 @@ export class AreaWindow {
         untracked(() => this.show(this.focus()));
       }
     });
+  }
+
+  /** Brings a picked square that left a phone's window back into it. */
+  keep(pick: AreaPick): void {
+    if (pick.kind !== 'point') {
+      return;
+    }
+    const { square } = pick;
+    const box = this.scroller().nativeElement;
+    const px = this.cell();
+    const out = (at: number, from: number, size: number) =>
+      at * px! < from || (at + 1) * px! > from + size;
+    if (
+      this.phone() &&
+      px !== null &&
+      (out(square.col, box.scrollLeft, box.clientWidth) ||
+        out(square.row, box.scrollTop, box.clientHeight))
+    ) {
+      this.show(square);
+    }
   }
 
   /** Scrolls the window, never the page, to have the square in its middle. */
