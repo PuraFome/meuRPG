@@ -383,7 +383,7 @@ func (s *Service) AdjustVitals(ctx context.Context, tx pgx.Tx, campaignID, chara
 	if err := s.saveStateChange(ctx, tx, r.row.ID, before, after); err != nil {
 		return nil, nil, err
 	}
-	countsOnlyAtZero(after)
+	after.DeathSuccesses, after.DeathFailures = saved.DeathSuccesses, saved.DeathFailures // a fall at exhaustion 6 writes three
 	after.Revision = saved.Revision
 	after.UpdatedAt = timestamppb.New(saved.UpdatedAt)
 	return before, after, nil

@@ -528,7 +528,6 @@ func (s *Service) restEaseExhaustion(ctx context.Context, tx pgx.Tx, campaignID 
 // the view cannot show (the usage of a slot level or a resource the sheet lost) is kept as it was, except that a long
 // rest clears every slot level.
 func (s *Service) writeVitals(ctx context.Context, q *charactersdb.Queries, row vitalsRow, after *playv1.CharacterVitals, clearSlots bool) (charactersdb.UpsertVitalsRow, error) {
-	countsOnlyAtZero(after)
 	used, created := restedSlots(row, after, clearSlots)
 	pactUsed := conv.OrZero(row.PactSlotsUsed)
 	if p := after.GetPactSlots(); p != nil {
@@ -558,6 +557,7 @@ func (s *Service) writeVitals(ctx context.Context, q *charactersdb.Queries, row 
 	if err != nil {
 		return charactersdb.UpsertVitalsRow{}, wrap("save vitals", err)
 	}
+	after.DeathSuccesses, after.DeathFailures = saved.DeathSuccesses, saved.DeathFailures
 	return saved, nil
 }
 

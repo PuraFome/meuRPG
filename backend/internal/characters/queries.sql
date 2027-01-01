@@ -376,7 +376,7 @@ ON CONFLICT (character_id) DO UPDATE SET
         WHEN excluded.hit_points_current = 0 AND character_vitals.exhaustion_level >= 6 THEN 3 ELSE 0 END,
     revision = character_vitals.revision + 1,
     updated_at = excluded.updated_at
-RETURNING revision, updated_at;
+RETURNING revision, updated_at, death_successes, death_failures;
 
 -- name: GetResourcesUsed :one
 -- The stored used counts of a character's resources, as a JSON object {key: n}. No row when the

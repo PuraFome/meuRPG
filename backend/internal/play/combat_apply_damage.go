@@ -340,11 +340,10 @@ func (f *applyDamageFlow) countFailures(ctx context.Context, dmg combat.DamageRe
 	if !f.down { // a fall starts the counts over; what the combatant held is the undo's
 		target.DeathSuccesses, target.DeathFailures = 0, 0
 	}
-	_, after, added, err := f.s.addDeathFailures(ctx, f.c, target, f.p.Critical, kills, clamp32(dmg.Excess, 0, math.MaxInt32))
+	_, after, added, err := f.s.addDeathFailures(ctx, f.c, target, f.p.Critical, kills, clamp32(dmg.Excess, 0, math.MaxInt32), f.out.vitals)
 	if err != nil {
 		return err
 	}
-	recount(target.CharacterID, after.Successes, after.Failures, f.out.vitals)
 	f.made.DeathBefore, f.made.Death, f.made.FailuresAdded, f.made.DeathHidden = deathOf(f.target), after, added, f.c.rules.DeathSavesHidden
 	return nil
 }

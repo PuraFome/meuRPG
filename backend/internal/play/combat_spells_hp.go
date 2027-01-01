@@ -445,10 +445,9 @@ func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *ca
 	h.DeathBefore = deathOf(t.c)
 	if err := s.writeDeathSaves(ctx, c, t.c, playdb.SetCombatantDeathSavesParams{
 		DeathSuccesses: 0, DeathFailures: combat.DeathSaveGoal, DeathSaveRolled: t.c.DeathSaveRolled, Defeated: false,
-	}); err != nil {
+	}, after); err != nil {
 		return nil, fmt.Errorf("fail the death saves: %w", err)
 	}
-	recount(t.c.CharacterID, 0, combat.DeathSaveGoal, after)
 	return after, s.breakConcentration(ctx, c, &t.c, nil)
 }
 

@@ -136,10 +136,9 @@ func (u *undoer) setDeath(ctx context.Context, who playdb.Combatant, d *deathSta
 	if d == nil {
 		return nil
 	}
-	if err := u.s.writeDeathSaves(ctx, u.c, who, playdb.SetCombatantDeathSavesParams{DeathSuccesses: d.Successes, DeathFailures: d.Failures, DeathSaveRolled: d.Rolled, Defeated: d.Dead}); err != nil {
+	if err := u.s.writeDeathSaves(ctx, u.c, who, playdb.SetCombatantDeathSavesParams{DeathSuccesses: d.Successes, DeathFailures: d.Failures, DeathSaveRolled: d.Rolled, Defeated: d.Dead}, u.vitals...); err != nil {
 		return fmt.Errorf("put back the death saves: %w", err)
 	}
-	recount(who.CharacterID, d.Successes, d.Failures, u.vitals...)
 	return nil
 }
 

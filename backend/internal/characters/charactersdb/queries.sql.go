@@ -5037,7 +5037,7 @@ ON CONFLICT (character_id) DO UPDATE SET
         WHEN excluded.hit_points_current = 0 AND character_vitals.exhaustion_level >= 6 THEN 3 ELSE 0 END,
     revision = character_vitals.revision + 1,
     updated_at = excluded.updated_at
-RETURNING revision, updated_at
+RETURNING revision, updated_at, death_successes, death_failures
 `
 
 type UpsertVitalsParams struct {
@@ -5054,8 +5054,10 @@ type UpsertVitalsParams struct {
 }
 
 type UpsertVitalsRow struct {
-	Revision  int32
-	UpdatedAt time.Time
+	Revision       int32
+	UpdatedAt      time.Time
+	DeathSuccesses int32
+	DeathFailures  int32
 }
 
 // Saves a character's vitals: the first save creates the row with revision
@@ -5078,7 +5080,12 @@ func (q *Queries) UpsertVitals(ctx context.Context, arg UpsertVitalsParams) (Ups
 		arg.Now,
 	)
 	var i UpsertVitalsRow
-	err := row.Scan(&i.Revision, &i.UpdatedAt)
+	err := row.Scan(
+		&i.Revision,
+		&i.UpdatedAt,
+		&i.DeathSuccesses,
+		&i.DeathFailures,
+	)
 	return i, err
 }
 
