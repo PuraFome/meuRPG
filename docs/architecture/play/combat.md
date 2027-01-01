@@ -378,7 +378,7 @@ Every list of targets of the turn options follows what is being done (`targetOrd
 What attacks, asks a saving throw or deals damage, a grapple or a shove, and a feature aimed at enemies show the other side of who acts first.
 Everything else shows their own side first.
 Each side is in the order of the fight, and Lay on Hands lists the paladin before them all.
-In every one of these lists a player's character at 0 hit points has the `state` that `Combatant.state` holds for the caller (`stateWordFor`).
+In every one of these lists but those of a grapple and a shove (`ContestTarget` has no `state`), a player's character at 0 hit points has the `state` that `Combatant.state` holds for the caller (`stateWordFor`).
 The "Alvo" of an NPC's attack (`NpcCard`, `defaultTarget`) starts on a hostile creature (hostile: the party against the enemies by `side`).
 Among those the attack can target, one in reach comes first, then one that stands (not down, dying, stable, dead or defeated).
 Who has fallen is read from the combat (`Combatant.state` and `defeated`), for every creature.

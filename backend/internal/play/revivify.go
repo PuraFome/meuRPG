@@ -244,7 +244,7 @@ func (s *Service) previewSees(ctx context.Context, m authz.Membership, sc revivi
 // listRevivifyTargets fills the preview: a player's list holds only the creatures the spell
 // reaches and they see; the master also gets the reason for each one it does not reach.
 func listRevivifyTargets(res *playv1.PreviewRevivifyResponse, spec rules.ReviveSpec, sc revivifyScene, sees combatViewer) {
-	for _, t := range sc.d.cs {
+	for _, t := range targetOrder(sc.d.cs, sc.caster, false) {
 		if !canBeDead(t) || t.ID == sc.caster.ID {
 			continue
 		}
