@@ -88,4 +88,27 @@ describe('PlayerVitals: what the card says when the hit points change', () => {
     fixture.detectChanges();
     expect(say(fixture)).toBe('O mestre ajustou: 14 de 21 pontos de vida, 0 temporários.');
   });
+
+  it('leaves the hit to the turn card and the strip while a fight says it (#1920)', () => {
+    const { fixture, vitals } = setup();
+    fixture.componentRef.setInput('saidElsewhere', true);
+    fixture.componentRef.setInput('lastHit', hit);
+    vitals(2, 12);
+    fixture.detectChanges();
+    expect(say(fixture)).toBe('');
+    vitals(3, 21);
+    fixture.detectChanges();
+    expect(say(fixture)).toBe('21 de 21 pontos de vida, 0 temporários.');
+  });
+
+  it('says no hit either when the log arrives after the numbers (#1920)', () => {
+    const { fixture, vitals } = setup();
+    fixture.componentRef.setInput('saidElsewhere', true);
+    vitals(2, 12);
+    fixture.detectChanges();
+    expect(say(fixture)).toBe('12 de 21 pontos de vida, 0 temporários.');
+    fixture.componentRef.setInput('lastHit', hit);
+    fixture.detectChanges();
+    expect(say(fixture)).toBe('');
+  });
 });
