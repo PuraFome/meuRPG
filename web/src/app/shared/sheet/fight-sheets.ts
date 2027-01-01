@@ -12,8 +12,7 @@ import { RollAnimator } from '../roll-overlay/roll-animator';
  * Where a sheet of a fight stands, as the turn's end asks it:
  * - `unsent`: something is still to be sent, so it closes and the page says the turn passed;
  * - `waits`: a request is in the air, a held d20 asks or a damage is still to roll, so it stays until that is settled;
- * - `result`: it shows what happened, so it closes with no word, by the turn that showed it;
- * - `settled`: nothing is left in it to do or to read, so it closes with its own turn, with no word;
+ * - `result`, `settled`: it shows what happened, or has nothing left to do or to read, so it closes with its turn, with no word;
  * - `apart`: the turn does not end it (a window, an offer, a notice of what the master undid);
  * - `detail`: a spell's description over another sheet, which goes with that one.
  */
@@ -61,8 +60,8 @@ export function fightOn(e: Encounter | null): string {
  * On a player's page what they opened also closes when the turn it was opened for passes (opened off turn: when the player's
  * own turn has come and passed), as `Standing` says: one with something unsent tells `passed`, one with a request, a held d20
  * or a damage to roll stays until that is settled, and one with a result closes with no word, by the turn that showed it (a
- * result that comes after its turn passed belongs to the turn on screen when it comes).
- * A turn that goes back (an undo) did not pass. A description over a sheet goes with it.
+ * late result belongs to the turn on screen when it comes). A turn that goes back (an undo) did not pass. A description
+ * over a sheet goes with it.
  */
 @Injectable({ providedIn: 'root' })
 export class FightSheets {
@@ -128,13 +127,25 @@ export class FightSheets {
     if (!turn || !untracked(this.open).includes(held)) {
       return;
     }
-    const came = standing === 'result' && held.was !== 'result';
-    held.was = standing;
     if (standing === 'apart' || standing === 'detail') {
       held.turn = null;
       held.over = false;
+      held.was = standing;
       return;
     }
+    this.follow(held, turn, standing);
+    if (held.over && standing !== 'waits') {
+      this.shutWithDetails(held);
+      if (standing === 'unsent') {
+        this.passed();
+      }
+    }
+  }
+
+  /** The turn the sheet belongs to, and whether that one is over. */
+  private follow(held: Held, turn: SeenTurn, standing: Standing): void {
+    const came = standing === 'result' && held.was !== 'result';
+    held.was = standing;
     if (!held.turn || came) {
       held.turn = turn.mine || standing === 'result' || standing === 'settled' ? turn : null;
       held.over = false;
@@ -143,12 +154,6 @@ export class FightSheets {
       held.over = same ? held.turn.mine && !turn.mine : !turn.back(held.turn);
       // The latest read of the same turn is kept: a joint turn's members may arrive late.
       held.turn = same && !held.over ? turn : held.turn;
-    }
-    if (held.over && standing !== 'waits') {
-      this.shutWithDetails(held);
-      if (standing === 'unsent') {
-        this.passed();
-      }
     }
   }
 

@@ -39,7 +39,6 @@ export function damageLeft(owed: OwedBy): Signal<boolean> {
   effect(() => {
     const e = owed.state.encounter();
     const ids = owed.ids().join(' ');
-    // The server knows no combatant who left the fight, so nothing of theirs is known to be gone.
     if (ids && e && !playsTurn(e) && e.combatants.some((c) => c.id === owed.actorId)) {
       untracked(() => void read(ids));
     }

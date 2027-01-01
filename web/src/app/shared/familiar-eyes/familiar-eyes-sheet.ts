@@ -65,12 +65,7 @@ export class FamiliarEyesSheet {
   private readonly key = newKey();
 
   constructor() {
-    sheetSends(
-      () => this.busy(),
-      () => this.cancel(),
-    );
-    // A request in the air cannot be dismissed (Esc, the backdrop, ✕, Cancelar): its answer is always shown.
-    effect(() => this.sheet.lock(this.busy()));
+    sheetSends(this.busy, () => this.cancel());
   }
 
   protected async confirm(): Promise<void> {
