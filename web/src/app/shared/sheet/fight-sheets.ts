@@ -12,11 +12,12 @@ import { RollAnimator } from '../roll-overlay/roll-animator';
  * Where a sheet of a fight stands, as the turn's end asks it:
  * - `unsent`: something is still to be sent, so it closes and the page says the turn passed;
  * - `waits`: a request is in the air, a held d20 asks or a damage is still to roll, so it stays until that is settled;
- * - `result`: it shows what happened, so it closes with no word;
+ * - `result`: it shows what happened, so it closes with no word, by the turn that showed it;
+ * - `settled`: nothing is left in it to do or to read, so it closes with its own turn, with no word;
  * - `apart`: the turn does not end it (a window, an offer, a notice of what the master undid);
  * - `detail`: a description over another sheet, which goes with that one.
  */
-export type Standing = 'unsent' | 'waits' | 'result' | 'apart' | 'detail';
+export type Standing = 'unsent' | 'waits' | 'result' | 'settled' | 'apart' | 'detail';
 
 /** The turn on screen, as a player's page reads it. */
 export type SeenTurn = ReturnType<typeof playerTurn>;
@@ -42,6 +43,8 @@ interface Held {
   turn: SeenTurn | null;
   /** That turn is over: it closes as soon as nothing in it waits. */
   over: boolean;
+  /** Where it stood at the last look: a result that has just come belongs to the turn on screen. */
+  was: Standing | null;
 }
 
 /** The fight on screen, as its sheets know it: `''` when there is none or it is over. */
@@ -57,7 +60,8 @@ export function fightOn(e: Encounter | null): string {
  *
  * On a player's page what they opened also closes when the turn it was opened for passes (opened off turn: when the player's
  * own turn has come and passed), as `Standing` says: one with something unsent tells `passed`, one with a request, a held d20
- * or a damage to roll stays until that is settled, and one with a result closes with no word, by the turn that showed it.
+ * or a damage to roll stays until that is settled, and one with a result closes with no word, by the turn that showed it (a
+ * result that comes after its turn passed belongs to the turn on screen when it comes).
  * A turn that goes back (an undo) did not pass. A description over a sheet goes with it.
  */
 @Injectable({ providedIn: 'root' })
@@ -124,13 +128,16 @@ export class FightSheets {
     if (!turn || !untracked(this.open).includes(held)) {
       return;
     }
+    const came = standing === 'result' && held.was !== 'result';
+    held.was = standing;
     if (standing === 'apart' || standing === 'detail') {
       held.turn = null;
       held.over = false;
       return;
     }
-    if (!held.turn) {
-      held.turn = turn.mine || standing === 'result' ? turn : null;
+    if (!held.turn || came) {
+      held.turn = turn.mine || standing === 'result' || standing === 'settled' ? turn : null;
+      held.over = false;
     } else {
       const same = sameTurn(held.turn, turn);
       held.over = same ? held.turn.mine && !turn.mine : !turn.back(held.turn);
@@ -203,6 +210,7 @@ export class FightSheets {
       close,
       turn: turn?.mine ? turn : null,
       over: false,
+      was: null,
     };
     this.open.update((all) => [...all, held]);
     // Closing by itself, it is no longer judged, however long it takes to leave the screen.

@@ -250,6 +250,19 @@ describe('a sheet that still has something to settle (#1879)', () => {
     expect(noticeOf(m)).toContain('A vez passou.');
   });
 
+  it('closes with its turn, and says nothing, when nothing is left to do or to read', async () => {
+    const m = await openOne((v) => v.openAttack('attack:longsword'));
+    const standing = signal<Standing>('waits');
+    TestBed.inject(FightSheets).tell(m.opened[0].ref, () => standing());
+    await show(m, PASSED());
+
+    standing.set('settled');
+    await settle(m.fixture);
+
+    expect(m.opened[0].closed).toBe(true);
+    expect(noticeOf(m)).toBe('');
+  });
+
   it('keeps a result until the turn passes, and closes it with no notice', async () => {
     const m = await openOne((v) => v.openAttack('attack:longsword'));
     TestBed.inject(FightSheets).tell(m.opened[0].ref, () => 'result');
@@ -262,19 +275,12 @@ describe('a sheet that still has something to settle (#1879)', () => {
     expect(noticeOf(m)).toBe('');
   });
 
-  it.each([
-    ['after the turn passed', false],
-    ['as the turn passes', true],
-  ])('keeps a result that comes %s, until the next turn passes', async (_, atOnce) => {
+  it('keeps a result that comes after the turn passed, until the next turn passes', async () => {
     const m = await openOne((v) => v.openAttack('attack:longsword'));
     const standing = signal<Standing>('waits');
     TestBed.inject(FightSheets).tell(m.opened[0].ref, () => standing());
-    await show(m, fight({ ...ZONE, revision: 3 }));
-
-    if (atOnce) {
-      standing.set('result');
-    }
     await show(m, PASSED());
+
     standing.set('result');
     await settle(m.fixture);
     expect(m.opened[0].closed).toBe(false);

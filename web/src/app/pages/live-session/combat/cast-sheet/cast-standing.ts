@@ -45,7 +45,7 @@ function castStanding(cast: CastStood, left: () => boolean): Standing {
     return 'waits';
   }
   if (damage.owed()) {
-    return left() ? 'result' : 'waits';
+    return left() ? 'settled' : 'waits';
   }
   if (waiting.on()) {
     return waitStanding(waiting.wait) ?? 'waits';

@@ -50,13 +50,13 @@ function standing({ data, s, question, vanish }: AttackAsking, left: () => boole
     return 'apart';
   }
   if (s.asking()) {
-    return question.offer() || !vanish.notice() ? 'waits' : 'result';
+    return question.offer() || !vanish.notice() ? 'waits' : 'settled';
   }
   if (s.busy()) {
     return 'waits';
   }
   if (s.stage() === 'damage') {
-    return left() ? 'result' : 'waits';
+    return left() ? 'settled' : 'waits';
   }
   if (s.stage() === 'done') {
     return awaitsReaction(s.pending()) || s.roll()?.heldForReaction ? 'waits' : 'result';

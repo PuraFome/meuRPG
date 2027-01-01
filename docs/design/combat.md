@@ -206,8 +206,9 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 - A die's face typed and not sent goes with the sheet.
 - One stays while its request is on the way, while a held d20 asks, while a cast or a contest waits for the other side or while its damage is still to roll.
 - A damage the master rolls, applies or discards is no longer waited for.
-- It closes when that is settled.
-- One that shows its result closes with the turn and says nothing.
+- With nothing left to read when that is settled (the damage is the master's now, the question is gone, the wait ended), it closes if its turn has passed.
+- One that shows its result closes with the turn that showed it and says nothing.
+- A result that comes after its turn passed stays to be read, and closes with the turn that is on screen when it comes.
 - A window or an offer (a reaction, an opportunity attack, a readied action, a saving throw, a contest to answer) is not ended by the turn while it asks.
 - Its result closes with the turn that showed it.
 - The answer to a save at a turn's end lets that turn pass, so its result closes with the turn that follows.

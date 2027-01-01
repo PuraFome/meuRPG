@@ -240,7 +240,7 @@ describe('AttackSheet: the master undoes', () => {
     s.fight({}, 'g');
     await s.draw();
 
-    expect(standing()).toBe('result');
+    expect(standing()).toBe('settled');
   });
   it('tells the turn where it stands: unsent, waiting for its damage, then with its result', async () => {
     const standing = watchStanding();
