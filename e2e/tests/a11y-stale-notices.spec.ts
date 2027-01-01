@@ -77,8 +77,9 @@ for (const [scheme, width, lines] of [['light', 390, 2], ['dark', 390, 2], ['dar
 
 const alreadyRolled = (page: Page) => page.getByRole('alert').filter({ hasText: 'Sua iniciativa já foi rolada.' });
 
-test('a recusa numa tela que outra já passou à frente sai quando o turno muda', { tag: ['@MR-013', '@RN-19'] }, async ({ browser }) => {
-  test.setTimeout(240_000);
+/** One player with two tabs: the first tab's roll arrives after the second tab's, is refused, and the refusal leaves
+ * when the fight begins. */
+async function lateRefusal(browser: Browser): Promise<void> {
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste') });
   const player = await browser.newContext({ storageState: authStatePath('Jogador Teste') });
   const m = await master.newPage();
@@ -120,4 +121,9 @@ test('a recusa numa tela que outra já passou à frente sai quando o turno muda'
     await master.close();
     await player.close();
   }
+}
+
+test('a recusa numa tela que outra já passou à frente sai quando o turno muda', { tag: ['@MR-013', '@RN-19'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await lateRefusal(browser);
 });
