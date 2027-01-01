@@ -188,6 +188,10 @@ export class DamageBreakdown {
   }
 
   protected question(r: DamagePartRoll): string {
+    // The fall counts on the roll: a damage its steps change gets the question alone.
+    if (this.after() !== undefined) {
+      return `Tirar ${this.the(r.labelPt)} do dano?`;
+    }
     return `Tirar ${this.the(r.labelPt)}? O dano cai de ${this.amount()} para ${Math.max(0, this.amount() - partTotal(r))}.`;
   }
 

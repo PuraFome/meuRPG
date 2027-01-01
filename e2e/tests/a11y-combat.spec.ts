@@ -168,9 +168,21 @@ async function scanCombatScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expectScreenPasses(p, `Mover, longe demais ${where}`);
     await p.getByRole('button', { name: 'Cancelar' }).click();
 
-    // The end: the master's confirmation in place, then the summary for both.
+    // The end, with a damage waiting: Goblin 1 hits Pensantus as a reaction, from the square beside, and nothing applies it.
+    const beside = { campaignId, encounterId: enc.id, combatantId: id('Goblin 1'), col: (own.col ?? 0) - 1, row: own.row ?? 0 };
+    await combatRPC(m, 'MoveCombatant', { ...beside, forced: true });
+    const hit = await callRPC(m, 'meurpg.play.v1.CombatService/RollAttack', {
+      campaignId, encounterId: enc.id, attackerId: id('Goblin 1'), attackKey: 'basic:0', targetId: id('Pensantus'),
+      idempotencyKey: crypto.randomUUID(), d20Face: 20, asReaction: true,
+    });
+    expect(hit.ok(), await hit.text()).toBeTruthy();
+    const pendingDamageId = ((await hit.json()).pendingDamage as { id: string }).id;
+    await rollDamageRPC(m, campaignId, enc.id, pendingDamageId);
+    await waitForEncounterRevision([m], await getEncounterRPC(m, campaignId));
+
+    // The master's confirmation in place, then the summary for both.
     await m.getByRole('button', { name: 'Encerrar combate' }).click();
-    await expect(m.getByRole('alertdialog', { name: 'Encerrar o combate?' })).toBeVisible();
+    await expect(m.getByRole('alertdialog', { name: 'Encerrar o combate?' })).toContainText(/Será descartado: \d+ de dano em Pensantus\./);
     await expectScreenPasses(m, `Encerrar o combate, confirmação ${where}`);
     await m.getByRole('button', { name: 'Encerrar combate' }).last().click();
     await expect(m.getByRole('heading', { name: 'Combate encerrado' })).toBeVisible();

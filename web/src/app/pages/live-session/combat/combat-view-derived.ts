@@ -369,7 +369,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
     return this.own()?.concentrationSpellNamePt ?? '';
   });
   /** The damages that wait, for the master: those of the one the options were asked for, apart from the others'. */
-  private readonly damages = computed(() =>
+  protected readonly damages = computed(() =>
     masterDamages(
       this.isMaster() ? this.encounter() : null,
       this.options(),

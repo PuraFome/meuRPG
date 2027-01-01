@@ -11,6 +11,7 @@ import {
   SpellEffectKind,
   SpellEffectOutcome,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { landingAmount } from './amount-ignoring';
 import type { AdvantageSource, RollMode } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { LastingEffectOutcome } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ActionEconomy } from '../../../gen/meurpg/rules/v1/rules_pb';
@@ -445,9 +446,9 @@ function rollLines(p: PendingDamage, roll: DiceRoll): string[] {
 /** The big line of a rolled damage: "7 de energia", "8 de cura", "6 de frio. Esperando o mestre aplicar". */
 function damageSummary(p: PendingDamage): string {
   if (p.healing) {
-    return `${p.amount} de cura`;
+    return `${landingAmount(p)} de cura`;
   }
-  const base = `${p.amount} de ${sumTypePt(p) || 'dano'}`;
+  const base = `${landingAmount(p)} de ${sumTypePt(p) || 'dano'}`;
   return p.status === PendingDamageStatus.ROLLED ? `${base}. Esperando o mestre aplicar` : base;
 }
 

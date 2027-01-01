@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { landingAmount } from '../../../../core/combat/amount-ignoring';
 import { type Signal, computed, signal } from '@angular/core';
 
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -143,7 +144,7 @@ export class ReleaseResult {
         p.status === PendingDamageStatus.APPLIED || p.status === PendingDamageStatus.ROLLED;
       return {
         id: p.id,
-        line: `${label} · ${this.actionName}${rolled ? `: dano ${p.amount}` : ''}`,
+        line: `${label} · ${this.actionName}${rolled ? `: dano ${landingAmount(p)}` : ''}`,
       };
     }),
   );

@@ -39,7 +39,7 @@ let nextWhy = 0;
     @if (asking()) {
       <div class="ask" role="alertdialog" aria-labelledby="next-title" aria-describedby="next-text">
         <p class="ask__title" id="next-title">
-          {{ healing() ? 'Há cura sem rolar' : 'Há dano sem aplicar' }}. Passar o turno mesmo assim?
+          {{ healing() ? healingTitle() : 'Há dano sem aplicar' }}. Passar o turno mesmo assim?
         </p>
         <p class="ask__text" id="next-text">
           {{ healing() ? 'A cura que ficou esperando é descartada.' : 'O dano que ficou esperando é descartado.' }}
@@ -211,7 +211,14 @@ export class NextTurn {
 
   /** What the turn still owes ("Falta aplicar 5 de dano"), or `null`. */
   readonly pendingNote = input<string | null>(null);
-  protected readonly healing = computed(() => this.pendingNote() === HEALING_OWED_NOTE);
+  /** Only healing waits, to be rolled or applied. */
+  protected readonly healing = computed(() => {
+    const note = this.pendingNote();
+    return note === HEALING_OWED_NOTE || /^Falta aplicar \d+ de cura$/.test(note ?? '');
+  });
+  protected readonly healingTitle = computed(() =>
+    this.pendingNote() === HEALING_OWED_NOTE ? 'Há cura sem rolar' : 'Há cura sem aplicar',
+  );
   readonly busy = input(false);
   /** The button's words: "Próximo turno", or "Encerrar o turno de Pensantus" while the master acts for a character (C8-01). */
   readonly label = input('Próximo turno');
