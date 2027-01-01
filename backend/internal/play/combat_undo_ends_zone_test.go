@@ -158,7 +158,7 @@ func TestUndoEnds_TheConcentrationEndedAfterTheAreaGoesBackFirst(t *testing.T) {
 	if d := difference(ended, w.picture(t)); len(d) != 0 {
 		t.Errorf("after the undo of the concentration's end the combat differs from the one with the area ended:\n%v", d)
 	}
-	c.wantNoWeb(t)
+	c.wantNoArea(webSpell)(t)
 	if got := lastUndoable(t, c.armed); got != press {
 		t.Fatalf("offered %q after it, want the end of the area %q", got, press)
 	}
