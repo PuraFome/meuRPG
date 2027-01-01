@@ -416,7 +416,7 @@ describe('GroupCheckSheet: what ends it (#1879)', () => {
   const answered = () => groupCheck({ youRoll: false, members: [member({ answered: true })] });
 
   it.each([
-    ['the master ends the check', () => groupCheck({ ...asking(), open: false })],
+    ['the master ends the check', () => groupCheck({ ...asking(), open: false, youRoll: false })],
     ['the master replaces it', () => groupCheck({ ...asking(), id: 'check-2' })],
     ['the same player answers on another page', answered],
   ])('closes with its roll unsent when %s', async (_, next) => {
@@ -462,7 +462,7 @@ describe('GroupCheckSheet: what ends it (#1879)', () => {
     roll();
     await settle();
 
-    state.apply(groupCheck({ ...asking(), open: false }));
+    state.apply(groupCheck({ ...asking(), open: false, youRoll: false }));
     await settle();
 
     expect(close).not.toHaveBeenCalled();
