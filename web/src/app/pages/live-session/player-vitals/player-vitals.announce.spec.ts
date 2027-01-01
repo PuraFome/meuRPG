@@ -36,6 +36,24 @@ describe('PlayerVitals: what the card says when the hit points change', () => {
     );
   });
 
+  it('says what the temporary hit points took, and what is left of them', () => {
+    const { fixture } = setup();
+    fixture.componentRef.setInput('lastHit', { ...hit, amount: 5, temporaryTaken: 5 });
+    fixture.componentRef.setInput(
+      'vitals',
+      pensantusVitals({
+        revision: 2,
+        hitPointsCurrent: 21,
+        hitPointsMax: 21,
+        hitPointsTemporary: 3,
+      }),
+    );
+    fixture.detectChanges();
+    expect(say(fixture)).toBe(
+      'A Espada voadora 2 acertou você: 9 de dano cortante, tudo nos PV temporários (restam 3). 21 de 21 pontos de vida, 3 temporários.',
+    );
+  });
+
   it('keeps "O mestre ajustou" for the master\'s own adjustment, also after a hit was announced', () => {
     const { fixture, vitals } = setup();
     fixture.componentRef.setInput('lastHit', hit);

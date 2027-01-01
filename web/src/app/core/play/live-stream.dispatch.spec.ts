@@ -261,9 +261,27 @@ describe('LiveStream: what each message hands the page', () => {
     ],
     [
       'attackHit',
-      { kind: 'attackHit', id: 'p1', actorLabel: 'Goblin', amount: 7, damageTypePt: 'cortante' },
+      {
+        kind: 'attackHit',
+        id: 'p1',
+        actorLabel: 'Goblin',
+        amount: 7,
+        damageTypePt: 'cortante',
+        noAttackRoll: false,
+        temporaryTaken: 0,
+      },
       'onAttackHit',
-      [{ kind: 'attackHit', id: 'p1', actorLabel: 'Goblin', amount: 7, damageTypePt: 'cortante' }],
+      [
+        {
+          kind: 'attackHit',
+          id: 'p1',
+          actorLabel: 'Goblin',
+          amount: 7,
+          damageTypePt: 'cortante',
+          noAttackRoll: false,
+          temporaryTaken: 0,
+        },
+      ],
     ],
   ];
 

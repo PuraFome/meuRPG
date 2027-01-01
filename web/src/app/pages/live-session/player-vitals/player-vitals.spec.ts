@@ -450,3 +450,28 @@ describe('PlayerVitals "Gastar dados de vida" (decisions batch 2 B 6)', () => {
     expect(sheetOpen).not.toHaveBeenCalled();
   });
 });
+
+describe('PlayerVitals: the temporary hit points in a fight (#1919)', () => {
+  function render(temporary: number, compact: boolean) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(PlayerVitals);
+    fixture.componentRef.setInput(
+      'vitals',
+      pensantusVitals({ hitPointsCurrent: 24, hitPointsMax: 24, hitPointsTemporary: temporary }),
+    );
+    fixture.componentRef.setInput('sheet', { armorClass: 12, summary: 'Mago 4', senses: [] });
+    fixture.componentRef.setInput('campaignId', 'camp');
+    fixture.componentRef.setInput('compact', compact);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return el.querySelector('.hp .mr-tag')?.textContent?.trim() ?? '';
+  }
+
+  it('says them in a tag under the bar, and only while there are some', () => {
+    expect(render(8, true)).toBe('+8 temporários');
+    expect(render(0, true)).toBe('');
+    // Outside a fight the card has its own tile for them.
+    expect(render(8, false)).toBe('');
+  });
+});

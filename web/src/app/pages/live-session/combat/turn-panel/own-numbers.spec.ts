@@ -25,6 +25,16 @@ describe('OwnNumbers', () => {
     expect(text).toContain('CA 17');
   });
 
+  it('says the temporary hit points apart, after the hit points, only while there are some', () => {
+    const { text, el } = render({ hitPoints: { current: 24, max: 24, temporary: 8 } }, {});
+    expect(text).toMatch(/PV 19 de 28 ?\+8 temporários/);
+    expect(el.querySelector('.num--temp')).not.toBeNull();
+    const none = render({ hitPoints: { current: 24, max: 24, temporary: 0 } });
+    expect(none.text).not.toContain('temporários');
+    // The combatant's number is the master's: it is read from nowhere else.
+    expect(render({}, { hitPointsTemporary: 5 }).text).not.toContain('temporários');
+  });
+
   it('shows the floor, and the shield added only above it', () => {
     const floor = { armorClassMin: 16, armorClassBonus: 5 };
     expect(render({ armorClass: 10 }, floor).text).toContain('CA 16');

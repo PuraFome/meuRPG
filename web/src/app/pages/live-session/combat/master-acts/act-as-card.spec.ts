@@ -34,6 +34,25 @@ describe('ActAsCard', () => {
   });
 });
 
+describe('ActAsCard with temporary hit points', () => {
+  it('writes them in a line of the tile of the hit points, only while there are some', () => {
+    const tile = (temporary: number) => {
+      TestBed.resetTestingModule();
+      const fixture = TestBed.createComponent(ActAsCard);
+      fixture.componentRef.setInput(
+        'who',
+        combatant({ id: 'p', label: 'Pensantus', hitPointsTemporary: temporary }),
+      );
+      fixture.componentRef.setInput('title', 'Vez do Pensantus');
+      fixture.componentRef.setInput('hitPoints', { current: 24, max: 24 });
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('.tile__temp')?.textContent;
+    };
+    expect(tile(8)?.trim()).toBe('+8 temporários');
+    expect(tile(0)).toBeUndefined();
+  });
+});
+
 describe('ActAsCard of a surprised character', () => {
   it('does not tell the master to play the turn beside a button that is off (#1901)', () => {
     TestBed.inject(MasterHides).current.set({ surprised: () => ['p'] } as never);

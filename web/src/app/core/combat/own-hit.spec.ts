@@ -1,4 +1,4 @@
-import { ownHitOf } from './own-hit';
+import { ownHitOf, ownHitSentence, temporaryTakenWords } from './own-hit';
 
 describe('ownHitOf', () => {
   it("says the attack's damage, with who did it", () => {
@@ -17,5 +17,47 @@ describe('ownHitOf', () => {
     expect(ownHitOf({ id: 'a', actorLabel: '', amount: 5, damageTypePt: '' }).text).toBe(
       'Alguém acertou você: 5 de dano.',
     );
+  });
+});
+
+describe('ownHitSentence', () => {
+  const hit = (over: object = {}) =>
+    ownHitOf({
+      id: 'a',
+      actorLabel: 'Goblin 1',
+      amount: 5,
+      damageTypePt: 'cortante',
+      noAttackRoll: false,
+      temporaryTaken: 0,
+      ...over,
+    });
+
+  it('names nobody when nobody rolled an attack', () => {
+    const text = ownHitSentence(
+      hit({ actorLabel: '', amount: 14, damageTypePt: 'fogo', noAttackRoll: true }),
+      0,
+    );
+    expect(text).toBe('Você levou 14 de dano de fogo.');
+  });
+
+  it('says what the temporary hit points took, and what is left of them when they took it all', () => {
+    expect(ownHitSentence(hit(), 0)).toBe('O Goblin 1 acertou você: 5 de dano cortante.');
+    expect(ownHitSentence(hit({ amount: 12, temporaryTaken: 8 }), 0)).toBe(
+      'O Goblin 1 acertou você: 12 de dano cortante, 8 nos PV temporários.',
+    );
+    expect(ownHitSentence(hit({ temporaryTaken: 5 }), 3)).toBe(
+      'O Goblin 1 acertou você: 5 de dano cortante, tudo nos PV temporários (restam 3).',
+    );
+    expect(ownHitSentence(hit({ temporaryTaken: 5 }), 0)).toBe(
+      'O Goblin 1 acertou você: 5 de dano cortante, tudo nos PV temporários.',
+    );
+    expect(ownHitSentence(hit({ actorLabel: '', noAttackRoll: true, temporaryTaken: 5 }), 3)).toBe(
+      'Você levou 5 de dano cortante, tudo nos PV temporários (restam 3).',
+    );
+  });
+
+  it('writes nothing of the temporary hit points when they took none', () => {
+    expect(temporaryTakenWords(5, 0)).toBe('');
+    expect(temporaryTakenWords(0, 0)).toBe('');
   });
 });
