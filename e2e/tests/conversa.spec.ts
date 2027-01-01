@@ -190,7 +190,8 @@ test('a caixa de escrever fica dentro da janela quando a conversa é longa', { t
     for (let i = 1; i <= 16; i++) {
       lastLine = `Linha ${i}: o corredor segue frio e as tochas tremem sobre as pedras molhadas do chão`;
       await say(master, lastLine);
-      await expect(lineOf(master, lastLine)).toBeVisible();
+      // On the other page: the author's page draws a line before the server has stored it, and a reload would cut the send off.
+      await expect(lineOf(pensantus, lastLine)).toBeVisible();
     }
     for (const page of [master, pensantus]) {
       for (const size of chatSizes) {
