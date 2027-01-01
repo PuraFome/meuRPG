@@ -325,6 +325,7 @@ func (a *armed) rpcEvents(t *testing.T, kinds ...string) string {
 		if err := json.Unmarshal([]byte(a.rpcClean(t, string(plain))), &v); err != nil {
 			t.Fatal(err)
 		}
+		sortKeptRows(v)
 		var flat strings.Builder
 		enc := json.NewEncoder(&flat)
 		enc.SetEscapeHTML(false)
@@ -356,6 +357,14 @@ func rpcAnyTarget(v any, labels map[string]string) {
 			m["target_id"] = "<a row of the casting>"
 		}
 	}
+}
+
+// sortKeptRows puts in order the rows an event keeps for its undo: those of one casting are made at one instant, so they are
+// read in the order of random ids.
+func sortKeptRows(v any) {
+	m, _ := v.(map[string]any)
+	rows, _ := m["restore"].([]any)
+	slices.SortFunc(rows, func(a, b any) int { return strings.Compare(fmt.Sprint(a), fmt.Sprint(b)) })
 }
 
 // rpcSortIDs sorts the lists of strings in a payload, which are lists of ids made at one instant.
