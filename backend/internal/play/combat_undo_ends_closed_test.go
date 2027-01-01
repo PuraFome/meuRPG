@@ -56,7 +56,7 @@ func TestUndoEnds_TheLineOfAnEndThatCameWithAnActionIsNoStep(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a, e, kind := run(t)
-			a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_ended'`)
+			a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended'`)
 			a.wantStepOffered(t, e, kind)
 		})
 	}
@@ -65,8 +65,8 @@ func TestUndoEnds_TheLineOfAnEndThatCameWithAnActionIsNoStep(t *testing.T) {
 // wantNoEndMarked requires that no end of the session's events carries the mark of a step.
 func (a *armed) wantNoEndMarked(t *testing.T) {
 	t.Helper()
-	a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_ended'`)
-	if n := a.countOf(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_ended' AND payload ? 'turn'`); n != 0 {
+	a.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended'`)
+	if n := a.countOf(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended' AND payload ? 'turn'`); n != 0 {
 		t.Errorf("%d ends are marked as a step, want none", n)
 	}
 }
@@ -128,7 +128,7 @@ func TestUndoEnds_AnEndWithNoMarkClosesTheWay(t *testing.T) {
 			k := setup(t)
 			k.act(t)
 			k.press(t)
-			k.a.execSQL(t, `UPDATE session_events SET payload = payload - 'turn' WHERE kind = 'lasting_ended'`) // as older releases wrote it
+			k.a.execSQL(t, `UPDATE session_events SET payload = payload - 'turn' WHERE kind = 'lasting_effect_ended'`) // as older releases wrote it
 			events := k.a.countOf(t, `SELECT count(*) FROM session_events`)
 			wantEndNotOffered(t, k.a, k.e)
 			if n := k.a.countOf(t, `SELECT count(*) FROM session_events`); n != events {
@@ -191,6 +191,6 @@ func TestUndoEnds_AnAreaOfAForgottenSpellClosesTheWay(t *testing.T) {
 	zone := c.oneZone(t, c.master, webSpell).GetId()
 	c.execSQL(t, `UPDATE spell_zones SET spell_key = 'spell:forgotten', def = NULL`)
 	c.endZone(t, zone)
-	c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_ended'`)
+	c.wantWritten(t, `SELECT count(*) FROM session_events WHERE kind = 'lasting_effect_ended'`)
 	wantEndNotOffered(t, c.armed, e)
 }

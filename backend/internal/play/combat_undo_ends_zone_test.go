@@ -40,7 +40,7 @@ func TestUndoEnds_EndingAnAreaGoesBack(t *testing.T) {
 			c, e, _ := webOverTheGoblin(t)
 			return endCase{a: c.armed, e: e, act: c.poisons(e, "Brisa"), press: c.endArea(webSpell), took: func(t *testing.T) {
 				t.Helper()
-				c.wantNoWeb(t)
+				c.wantNoArea(webSpell)(t)
 			}}
 		},
 		"a Grease, which nobody concentrates on": func(t *testing.T) endCase {
