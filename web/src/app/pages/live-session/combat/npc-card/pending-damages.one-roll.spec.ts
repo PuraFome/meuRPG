@@ -10,6 +10,7 @@ import {
   PendingDamageStatus,
   ReactionKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { DamageStepKind } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
@@ -279,7 +280,7 @@ describe('PendingDamages: one card for one roll', () => {
     s.el.querySelector('span[role=status]')!.textContent!.trim();
 
   /** Presses a button and reads the answer: the menu's items are in the overlay. */
-  async function press(s: ReturnType<typeof setup>, b: HTMLButtonElement) {
+  async function press(s: ReturnType<typeof setup>, b: HTMLElement) {
     b.click();
     await s.settle();
     await s.settle();
@@ -608,5 +609,76 @@ describe('PendingDamages: one card for one roll', () => {
     TestBed.tick();
     expect(s.text().split('Nuvem de Adagas')).toHaveLength(2);
     expect(s.text()).toContain('Zona de magia: Nuvem de Adagas');
+  });
+
+  const step = (
+    kind: DamageStepKind,
+    before: number,
+    after: number,
+    type = 'damage-type:cold',
+  ) => ({
+    half: true,
+    amount: 19,
+    amountAfterSteps: after,
+    steps: [{ kind, before, after, labelPt: 'Traço', sourceKeys: ['race:x'], damageTypeKey: type }],
+  });
+  const tickOf = (s: ReturnType<typeof setup>, who: string) =>
+    s.el.querySelector<HTMLInputElement>(`input[aria-label$=": ${who}"]`)!;
+  const sent = () => api.applyDamage.mock.calls.map((c) => [c[2], c[5]]);
+
+  it('gives each row that resists its own tick, for that target alone', async () => {
+    const half = step(DamageStepKind.RESISTANCE, 19, 9);
+    const s = setup([damage('f', 'folha', half), damage('t', 'toren', half)]);
+    expect(s.el.querySelectorAll('.who .step__toggle')).toHaveLength(2);
+    expect(s.el.querySelector('.after')).toBeNull();
+    expect(tickOf(s, 'Toren').parentElement!.textContent!.trim()).toBe('Ignorar a resistência');
+    await press(s, tickOf(s, 'Toren'));
+    const [folha, toren] = s.rows();
+    expect(folha).toContain('33 de 33 PV, depois 24 9');
+    expect(toren).toContain('33 de 33 PV, depois 14 19');
+    expect(tickOf(s, 'Folha').checked).toBe(false);
+    s.answers(api.applyDamage);
+    await press(s, s.button('Aplicar nos 2'));
+    expect(sent()).toEqual([
+      ['f', []],
+      ['t', ['race:x']],
+    ]);
+  });
+
+  it.each([
+    ['a vulnerabilidade', step(DamageStepKind.VULNERABILITY, 19, 38), 38],
+    ['a imunidade', step(DamageStepKind.IMMUNITY, 19, 0), 0],
+    ['a redução', step(DamageStepKind.REDUCTION, 19, 14, ''), 14],
+  ])('ignores %s from the row, and "Aplicar só em" sends it', async (word, over, counted) => {
+    const s = setup([damage('b', 'brisa'), damage('t', 'toren', over)]);
+    expect(s.rows()[1]).toContain(`depois ${33 - Math.min(counted, 33)} ${counted}`);
+    expect(s.rows()[1]).toContain(`Ignorar ${word}`);
+    await press(s, tickOf(s, 'Toren'));
+    expect(s.rows()[1]).toContain('depois 14 19');
+    s.answers(api.applyDamage);
+    await press(s, s.more('t'));
+    await press(s, s.button('Aplicar só em Toren', s.overlay));
+    expect(sent()).toEqual([['t', ['race:x']]]);
+  });
+
+  const dying = { fromAmount: 19, hitPointsMax: 15 };
+  const allDown = encounter({
+    currentCombatantId: 'ogro',
+    combatants: enc.combatants.map((c) => ({ ...c, hitPointsCurrent: 0 })),
+  } as never);
+
+  it("says in the row's instant death mark that the character is at 0 already", async () => {
+    const s = setup([damage('b', 'brisa', { instantDeath: dying }), damage('f', 'folha')]);
+    s.setEncounter(allDown);
+    await s.settle();
+    expect(s.rows()[0]).toContain('Ao aplicar, Brisa fica com três falhas');
+  });
+
+  it("brings the instant death mark with the row's tick", async () => {
+    const over = { ...step(DamageStepKind.RESISTANCE, 19, 9), instantDeath: dying };
+    const s = setup([damage('b', 'brisa'), damage('t', 'toren', over)]);
+    expect(s.rows()[1]).not.toContain('Morte instantânea');
+    await press(s, tickOf(s, 'Toren'));
+    expect(s.rows()[1]).toContain('Morte instantânea');
   });
 });
