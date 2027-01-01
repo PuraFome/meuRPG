@@ -53,12 +53,13 @@ const holding = (over: Partial<Combatant> = {}) =>
     ...over,
   });
 
-const webbed = (id: string, label: string, casterId = 'me') =>
-  combatant({
-    id,
-    label,
-    effects: [create(LastingEffectSchema, { id: `on-${id}`, casterId, concentration: true })],
-  });
+const creature = (id: string, label: string, over: Partial<Combatant> = {}) =>
+  combatant({ id, label, ...over });
+
+const goblins = (count: number) =>
+  Array.from({ length: count }, (_, i) => creature(`g${i + 1}`, `Goblin ${i + 1}`));
+
+const on = (count: number) => goblins(count).map((g) => g.id);
 
 const running = (combatants: Combatant[], status = EncounterStatus.ACTIVE) =>
   encounter({ id: 'e1', status, combatants });
@@ -143,47 +144,54 @@ describe('LiveSession: "Ficha" in a fight (#1921)', () => {
   }
 
   it.each([
-    ['one target', [holding(), webbed('g2', 'Goblin 2')], 'Concentração: Teia, em Goblin 2.'],
+    ['one target', [holding({ concentrationTargetIds: on(1) }), ...goblins(1)], ', em Goblin 1'],
     [
       'two targets',
-      [holding(), webbed('g1', 'Goblin 1'), webbed('g2', 'Goblin 2')],
-      'Concentração: Teia, em Goblin 1 e Goblin 2.',
+      [holding({ concentrationTargetIds: on(2) }), ...goblins(2)],
+      ', em Goblin 1 e Goblin 2',
     ],
     [
-      'no target the reader was sent',
-      [holding(), combatant({ id: 'g1', label: 'Goblin 1' })],
-      'Concentração: Teia.',
+      'three targets',
+      [holding({ concentrationTargetIds: on(3) }), ...goblins(3)],
+      ', em Goblin 1, Goblin 2 e mais 1',
     ],
     [
-      "another caster's effect",
-      [holding(), webbed('g1', 'Goblin 1', 'other')],
-      'Concentração: Teia.',
+      'five targets',
+      [holding({ concentrationTargetIds: on(5) }), ...goblins(5)],
+      ', em Goblin 1, Goblin 2 e mais 3',
     ],
     [
-      'only the caster',
-      [holding({ effects: webbed('me', 'Pensantus').effects })],
-      'Concentração: Teia.',
+      'the caster and another',
+      [holding({ concentrationTargetIds: ['me', 'g1'] }), ...goblins(1)],
+      ', em Pensantus e Goblin 1',
     ],
+    ['only the caster', [holding({ concentrationTargetIds: ['me'] })], ''],
     [
-      'the creature a mark is on',
+      'a creature the reader has no combatant for',
+      [holding({ concentrationTargetIds: ['gone', 'g1'] }), ...goblins(1)],
+      ', em Goblin 1',
+    ],
+    ['nobody under it', [holding(), ...goblins(1)], ''],
+    [
+      'an effect card without the list',
       [
-        holding({
-          effects: [
-            create(LastingEffectSchema, {
-              casterId: 'me',
-              concentration: true,
-              markedCombatantId: 'g1',
-            }),
-          ],
+        holding(),
+        creature('g1', 'Goblin 1', {
+          effects: [create(LastingEffectSchema, { casterId: 'me', concentration: true })],
         }),
-        combatant({ id: 'g1', label: 'Goblin 1' }),
       ],
-      'Concentração: Teia, em Goblin 1.',
+      '',
     ],
-    ['none held', [own()], 'Concentração: nenhuma.'],
-  ])('says the concentration of the fight: %s', async (_, combatants, expected) => {
+  ])('says on whom the concentration of the fight is: %s', async (_, combatants, on) => {
     const page = await ficha(running(combatants));
-    expect(page.line()).toBe(expected);
+    expect(page.line()).toBe(`Concentração: Teia${on}.`);
+    expect(page.casts()).toBe(false);
+    expect(page.dice()).toBe(false);
+  });
+
+  it('says none when the fight holds none', async () => {
+    const page = await ficha(running([own()]));
+    expect(page.line()).toBe('Concentração: nenhuma.');
     expect(page.casts()).toBe(false);
     expect(page.dice()).toBe(false);
   });
