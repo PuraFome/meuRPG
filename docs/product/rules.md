@@ -676,7 +676,10 @@ The master sees everything.
 - **What the design accepts.** Splitting a turn with a visible NPC shows that the two tied. The numbers of the copies of an NPC that the players read have no gap made by a copy they have never read: a copy the master brings in hidden takes the lowest number that no copy in the fight has, and a copy the players have read keeps its label. The master's list never has two copies with one label.
 
 **Joint turns.**
-A player sees a group only if it has a player character.
+A player sees a group only if it has a player character or one of its creatures.
+The player's order boxes that group before its turn comes, with the members they see; a defeated member, and a creature that acts with its owner's bonus action, are in no group.
+The box tells this round's order: where a corrected initiative waits for the next round, it says nothing of who shares a turn then.
+The table screen names a shared turn only while it runs.
 A group of NPCs belongs to the master: the player sees the NPCs by name, with no box and no total, and on their turn reads "Vez dos Goblins".
 A hidden member is never named: the turn waits for the master's part as "Falta o mestre".
 A defeated member leaves the shared turn; if it is no longer defeated, it has its part back.

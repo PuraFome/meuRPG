@@ -552,34 +552,6 @@ func idsOf(cs []playdb.Combatant) []string {
 	return out
 }
 
-// npcOnlyGroups are the groups of two or more NPCs, adjacent in the order with
-// the same total, that a player may see: without hidden or defeated members,
-// as lists of IDs. Only for the player's copy, to name a group by its plural.
-func (d *encounterData) npcOnlyGroups(v combatViewer) []*playv1.NpcGroup {
-	if v.master || d.enc.Status != statusActive {
-		return nil
-	}
-	// The runs come from the whole order, so a hidden or defeated combatant in
-	// between never makes two groups one; only then each run is filtered for
-	// the viewer, and kept when it has two or more visible NPCs and no player.
-	var out []*playv1.NpcGroup
-	for _, g := range groupRuns(d.cs) {
-		if slices.ContainsFunc(g, func(c playdb.Combatant) bool { return c.Kind != kindNPC }) {
-			continue
-		}
-		var ids []string
-		for _, c := range g {
-			if !c.Defeated && v.sees(c) {
-				ids = append(ids, c.ID)
-			}
-		}
-		if len(ids) >= 2 {
-			out = append(out, &playv1.NpcGroup{CombatantIds: ids})
-		}
-	}
-	return out
-}
-
 // view builds the Encounter the viewer sees. vitals are the player
 // characters' vitals by character ID; a player only learns from them that a
 // character is down, and the master gets the hit points.
@@ -592,7 +564,7 @@ func (d *encounterData) viewOn(v combatViewer, vitals map[string]*playv1.Charact
 	out := d.encounterHeader(v)
 	turn := d.turnFor(v)
 	out.CurrentCombatantId, out.MasterTurn, out.TurnGroupIds = turn.currentID, turn.masterTurn, turn.groupIDs
-	out.NpcOnlyGroups = d.npcOnlyGroups(v)
+	out.NpcOnlyGroups, out.SharedTurnGroups = d.playerGroups(v)
 	out.HitRiders = append(d.hitRidersView(v, vitals), d.featureOffers(v)...)
 	out.Zones = d.zonesView(v, names)
 	d.sunlightView(v, out)

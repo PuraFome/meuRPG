@@ -676,7 +676,10 @@ O mestre vê tudo.
 - **O que o desenho aceita.** Dividir um turno com um NPC visível mostra que os dois empataram. Os números das cópias de um NPC que os jogadores leem não têm lacuna deixada por uma cópia que eles nunca leram: uma cópia que o mestre traz escondida recebe o menor número que nenhuma cópia do combate tem, e uma cópia que os jogadores já leram fica com o seu nome e o seu número. A lista do mestre nunca tem duas cópias com o mesmo nome e número.
 
 **Turnos conjuntos.**
-Um jogador vê um grupo só se ele tem um personagem de jogador.
+Um jogador vê um grupo só se ele tem um personagem de jogador ou uma criatura dele.
+A ordem do jogador já mostra a caixa desse grupo antes do turno, com os membros que ele vê; um membro derrotado, e uma criatura que age com a ação bônus do dono, não entram em grupo nenhum.
+A caixa conta a ordem desta rodada: quando uma iniciativa corrigida espera a próxima rodada, ela não diz quem divide um turno lá.
+A "Tela da mesa" só nomeia um turno conjunto enquanto ele está em andamento.
 Um grupo de NPCs pertence ao mestre: o jogador vê os NPCs pelo nome, sem caixa e sem total, e no turno deles lê "Vez dos Goblins".
 Um membro escondido nunca é nomeado: o turno espera a parte do mestre como "Falta o mestre".
 Um membro derrotado sai do turno conjunto; se deixa de estar derrotado, tem a parte dele de volta.
