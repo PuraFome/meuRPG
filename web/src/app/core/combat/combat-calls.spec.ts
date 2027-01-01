@@ -1,5 +1,11 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 
+import {
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
+  EncounterStatus,
+} from '../../../gen/meurpg/play/v1/combat_pb';
+
 import { CombatCalls } from './combat-calls';
 import { CombatState } from './combat-state';
 import { encounter } from './combat-testing';
@@ -115,5 +121,100 @@ describe('CombatCalls', () => {
     expect(state.shown()?.round).toBe(7);
     expect(calls.error()).toBe('');
     expect(calls.busy()).toBe(false);
+  });
+});
+
+// A refusal of the past leaves the page (#1918).
+describe('CombatCalls: how long a refusal stays', () => {
+  const refuse = (code = Code.PermissionDenied, details: ConnectError['details'] = []) => {
+    return async () => {
+      throw new ConnectError('no', code, undefined, details as never);
+    };
+  };
+  const pendingDamage = refuse(Code.FailedPrecondition, [
+    {
+      desc: EncounterBlockedSchema,
+      value: { reason: EncounterBlockedReason.PENDING_DAMAGE },
+    },
+  ] as never);
+  /** A read that brings another turn, as the stream's or the re-read's does. */
+  const turned = (state: CombatState, over: object) =>
+    state.applyRead(state.beginRead(), encounter({ revision: 20, ...over }));
+
+  it('goes with the next call that succeeds, whoever made it', async () => {
+    const { calls, state } = setup();
+    await calls.run(refuse());
+    calls.follow();
+    expect(calls.error()).not.toBe('');
+    // A sheet applies its own answer to the combat.
+    state.apply(encounter({ revision: 4 }));
+    calls.follow();
+    expect(calls.error()).toBe('');
+  });
+
+  it('goes with a success of "answered", and stays when that call fails', async () => {
+    const { calls } = setup();
+    await calls.run(refuse());
+    calls.follow();
+    await expect(calls.answered(refuse())).rejects.toBeInstanceOf(ConnectError);
+    calls.follow();
+    expect(calls.error()).not.toBe('');
+    await calls.answered(async () => encounter({ revision: 4 }));
+    calls.follow();
+    expect(calls.error()).toBe('');
+  });
+
+  it('stays through its own re-read, even one with the next turn, and goes with the turn after', async () => {
+    const { calls, state } = setup({
+      get: async () => encounter({ revision: 8, currentCombatantId: 'x' }),
+    });
+    calls.follow();
+    await calls.run(refuse(Code.Aborted));
+    calls.follow();
+    expect(state.shown()?.currentCombatantId).toBe('x');
+    expect(calls.error()).not.toBe('');
+    turned(state, { currentCombatantId: 'y' });
+    expect(calls.follow()).not.toBeNull();
+    expect(calls.error()).toBe('');
+  });
+
+  it("goes with another fight and with the fight's end", async () => {
+    for (const over of [{ id: 'other' }, { status: EncounterStatus.ENDED }]) {
+      const { calls, state } = setup();
+      await calls.run(refuse());
+      calls.follow();
+      turned(state, over);
+      calls.follow();
+      expect(calls.error()).toBe('');
+    }
+  });
+
+  it('about a damage that waits goes when nothing waits any more, whoever applied it', async () => {
+    const { calls } = setup();
+    calls.follow(true);
+    await calls.run(pendingDamage);
+    calls.follow(true);
+    expect(calls.error()).not.toBe('');
+    calls.follow(false);
+    expect(calls.error()).toBe('');
+  });
+
+  it('about a damage the page has not read yet stays until it was seen and gone', async () => {
+    const { calls } = setup();
+    await calls.run(pendingDamage);
+    calls.follow(false);
+    expect(calls.error()).not.toBe('');
+    calls.follow(true);
+    calls.follow(false);
+    expect(calls.error()).toBe('');
+  });
+
+  it('about something else does not go when no damage waits', async () => {
+    const { calls } = setup();
+    calls.follow(true);
+    await calls.run(refuse());
+    calls.follow(true);
+    calls.follow(false);
+    expect(calls.error()).not.toBe('');
   });
 });

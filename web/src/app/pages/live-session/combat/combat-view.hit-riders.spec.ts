@@ -244,7 +244,7 @@ describe('CombatView: the card of a push or a pull (#869)', () => {
   it('says the turn passed when it goes with the turn', async () => {
     const { next, text } = await open([offer()]);
     await next([], { currentCombatantId: 'g1' });
-    expect(text()).toContain('A vez passou: Explosão Repulsiva em Goblin 2 ficou sem resposta.');
+    expect(text()).toContain('A vez passou. Ficou sem resposta: Explosão Repulsiva em Goblin 2.');
   });
 
   it('says nothing when the combat ends, nor on a page that opens later', async () => {
@@ -367,7 +367,7 @@ describe('CombatView: which log line answers which offer (#869)', () => {
     [
       'the turn passes',
       { currentCombatantId: 'g1' },
-      'A vez passou: Explosão Repulsiva em Goblin 2 ficou sem resposta.',
+      'A vez passou. Ficou sem resposta: Explosão Repulsiva em Goblin 2.',
     ],
     ['its hit is undone', {}, 'Explosão Repulsiva em Goblin 2 não vale mais.'],
   ])("does not give a dismissal's line to the second beam when %s", async (_why, over, said) => {
@@ -466,7 +466,7 @@ describe('CombatView: which log line answers which offer (#869)', () => {
     lines.unshift(line('l1'));
     await view.next([], { currentCombatantId: 'g1' });
     expect(view.text()).toContain(
-      'A vez passou: Explosão Repulsiva em Goblin 1 ficou sem resposta.',
+      'A vez passou. Ficou sem resposta: Explosão Repulsiva em Goblin 1.',
     );
   });
 

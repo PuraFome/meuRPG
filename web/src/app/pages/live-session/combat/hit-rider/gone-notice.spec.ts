@@ -1,0 +1,82 @@
+import { GoneNotice } from './gone-notice';
+
+const LONG = 'Onda de Choque em Goblin 1';
+
+const say = (...lapses: [string, boolean][]) => {
+  const notice = new GoneNotice();
+  lapses.forEach(([what, passed], i) => notice.add(`r${i}`, what, passed));
+  return notice.text();
+};
+
+describe('GoneNotice: what left without an answer, in one notice (#1918)', () => {
+  it('says nothing with nothing', () => {
+    expect(new GoneNotice().text()).toBe('');
+  });
+
+  it('names what the turn took with it, one or several', () => {
+    expect(say([LONG, true])).toBe(`A vez passou. Ficou sem resposta: ${LONG}.`);
+    expect(say(['A em B', true], ['C em D', true])).toBe(
+      'A vez passou. Ficaram sem resposta: A em B, C em D.',
+    );
+  });
+
+  it('lists what fits in two lines of a phone, then counts the rest', () => {
+    expect(say([LONG, true], [LONG, true])).toBe(
+      `A vez passou. Ficaram sem resposta: ${LONG} e mais 1.`,
+    );
+    expect(say([LONG, true], [LONG, true], [LONG, true], [LONG, true])).toBe(
+      `A vez passou. Ficaram sem resposta: ${LONG} e mais 3.`,
+    );
+  });
+
+  it('always names at least one, however long', () => {
+    const name = 'Um efeito de nome muito comprido em um monstro de nome também muito comprido';
+    expect(say([name, true], ['A em B', true])).toBe(
+      `A vez passou. Ficaram sem resposta: ${name} e mais 1.`,
+    );
+  });
+
+  it('says what stopped counting within its turn in the words it had', () => {
+    expect(say(['A em B', false])).toBe('A em B não vale mais.');
+    expect(say(['A em B', false], ['C em D', false])).toBe(
+      'A em B não vale mais. C em D não vale mais.',
+    );
+    expect(say([LONG, false], [LONG, false], [LONG, false])).toBe(
+      `${LONG} não vale mais. ${LONG} não vale mais, e mais 1.`,
+    );
+  });
+
+  it('puts the two kinds in the same notice, what the turn took first', () => {
+    expect(say(['C em D', false], ['A em B', true])).toBe(
+      'A vez passou. Ficou sem resposta: A em B. C em D não vale mais.',
+    );
+  });
+
+  it('stays through the turn that follows and goes with the one after', () => {
+    const notice = new GoneNotice();
+    notice.add('r1', 'A em B', true);
+    notice.turned();
+    expect(notice.text()).not.toBe('');
+    notice.turned();
+    expect(notice.text()).toBe('');
+  });
+
+  it('starts that life again when another joins it', () => {
+    const notice = new GoneNotice();
+    notice.add('r1', 'A em B', true);
+    notice.turned();
+    notice.add('r2', 'C em D', true);
+    notice.turned();
+    expect(notice.text()).toBe('A vez passou. Ficaram sem resposta: A em B, C em D.');
+    notice.turned();
+    expect(notice.text()).toBe('');
+  });
+
+  it('is closed whole', () => {
+    const notice = new GoneNotice();
+    notice.add('r1', 'A em B', true);
+    notice.add('r2', 'C em D', true);
+    notice.clear();
+    expect(notice.text()).toBe('');
+  });
+});
