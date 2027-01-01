@@ -160,17 +160,22 @@ func TestUndoEnds_ALaterCorrectionInTheFightGoesBackFirst(t *testing.T) {
 	}
 }
 
-// A correction of a character's vitals is a step of the session that no "Desfazer" takes: it closes the way.
-func TestUndoEnds_ALaterCorrectionOfACharacterClosesTheWay(t *testing.T) {
+// A correction of a character's vitals ("Ajustar") does not close the way: the end is still offered, and its undo is refused
+// when it names the character, as for any action, with nothing written (RN-02).
+func TestUndoEnds_ALaterCorrectionOfACharacterRefusesTheUndo(t *testing.T) {
 	t.Parallel()
 	k := holdOnTwoEnds(t)
+	w := newUndoWatch(t, k.a)
 	k.press(t)
-	k.a.wantPressOffered(t, k.e)
 	k.a.correct(t, k.a.toren, k.a.lower(t, k.a.toren))
-	events := k.a.countOf(t, `SELECT count(*) FROM session_events`)
-	wantEndNotOffered(t, k.a, k.e)
+	press := lastUndoable(t, k.a)
+	events, before := k.a.countOf(t, `SELECT count(*) FROM session_events`), w.picture(t)
+	wantEncounterBlocked(t, k.a.undo(t, k.a.master, k.e, press), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED)
 	if n := k.a.countOf(t, `SELECT count(*) FROM session_events`); n != events {
 		t.Errorf("session events = %d, want %d: the refusal wrote", n, events)
+	}
+	if d := difference(before, w.picture(t)); len(d) != 0 {
+		t.Errorf("the refusal changed the combat:\n%v", d)
 	}
 }
 
