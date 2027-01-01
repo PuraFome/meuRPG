@@ -517,6 +517,8 @@ type undoRun struct {
 	back       []playdb.Combatant        // who a removal that was taken back brought back, the removed one first
 	turnMoved  bool                      // whether the turn or the round went back, with them or with a master's end
 	quiet      bool                      // a master's secret end was taken back
+	open       []actionEvent             // and the lines that went with it which a player reads
+	own        []playdb.ListOwnStatesRow // the characters' own states before the undo
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -540,6 +542,9 @@ func (s *Service) UndoLastAction(
 		return nil, s.dbError(ctx, "read the undone action", err)
 	}
 	out, err := s.finish(ctx, r.m, res, func(ctx context.Context, d *encounterData) {
+		if len(run.open) > 0 { // the log's hint goes to who reads one of them, and to nobody else
+			fogMemoOf(ctx).lines, ev.Secret = run.open, false
+		}
 		s.publishUndoRun(ctx, r.m.CampaignID, d, ev, &run)
 	})
 	if err != nil {
@@ -574,6 +579,9 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	if err != nil {
 		return nil, err
 	}
+	if run.own, err = c.q.ListOwnStates(ctx, c.enc.ID); err != nil {
+		return nil, err
+	}
 	if ev, err = s.rowsBack(ctx, c, run, ev); err != nil { // who a removal took out is there again before anything reads the fight
 		return nil, err
 	}
@@ -586,7 +594,7 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 	// The undo is told to the players who were told of the action it takes back,
 	// and counts for them alone.
 	run.made = actionEvent{Round: c.enc.Round, Secret: ev.Secret, Fogged: ev.Fogged, SeenBy: ev.SeenBy, Actor: ev.Actor, Target: ev.Target, Undone: last.ID, UndoneKind: last.Kind, UndoneAlso: run.alsoUndone, Kept: latejoin.Kept{Corrected: ev.Corrected}}
-	return run.made, run.refuseCorrected(cs, recent, last)
+	return run.made, run.refuseCorrected(ctx, c, cs, recent, last)
 }
 
 // takeBackAction takes one action back with what went with it: the check that its target is as it left it, the
@@ -689,19 +697,6 @@ func (s *Service) takeBackOf(ctx context.Context, c *combatTx, run *undoRun, las
 		return s.takeBackConsumable(ctx, c, last, ev)
 	}
 	return s.takeBack(ctx, c, last.Kind, ev)
-}
-
-// noteSnapBack remembers where the creature the undo puts back stands, if placed: the fog follows it when it moves.
-func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) error {
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return err
-	}
-	if t, ok := combatantByID(cs, id); ok && placed(t) {
-		sq := squareOfCombatant(t)
-		u.snapBack, u.snapped = &sq, id
-	}
-	return nil
 }
 
 // takeBackAround takes back what goes with the action (takeBackCompanions) and makes a held spell the action broke

@@ -543,16 +543,11 @@ func creatureToPutBack(ev actionEvent) string {
 	return ev.Dragged
 }
 
-// refuseCorrected refuses the undo when the action, or an event that went back with it, names a character the master
-// adjusted ("Ajustar") since. Asked after the put-back: the transaction then leaves nothing written.
-func (u *undoRun) refuseCorrected(cs []playdb.Combatant, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
+// refuseCorrected refuses the undo when what went back (wentBack) names a character the master adjusted ("Ajustar") since. Asked
+// after the put-back: the transaction then leaves nothing written.
+func (u *undoRun) refuseCorrected(ctx context.Context, c *combatTx, cs []playdb.Combatant, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
-	went := slices.Clone(last.Payload)
-	for _, e := range recent {
-		if slices.Contains(u.alsoUndone, e.ID) {
-			went = append(went, e.Payload...)
-		}
-	}
+	went, err := u.wentBack(ctx, c, recent, last)
 	for _, e := range recent[:at] {
 		if e.Kind == eventCharacterVitalsAdjusted && e.CharacterID != nil {
 			for _, who := range cs { // a creature's character is its owner's: only who holds no hit points of its own counts
@@ -563,6 +558,45 @@ func (u *undoRun) refuseCorrected(cs []playdb.Combatant, recent []playdb.ListRec
 				}
 			}
 		}
+	}
+	return err
+}
+
+// wentBack is the payloads of the action and of the events that went back with it. Of a removal and a master's end, it is whose
+// own state the step changed: it reads otherwise than before the undo. It keeps the lines a quiet undo takes from the players.
+func (u *undoRun) wentBack(ctx context.Context, c *combatTx, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) ([]byte, error) {
+	went := slices.Clone(last.Payload)
+	for _, e := range recent {
+		if !slices.Contains(u.alsoUndone, e.ID) {
+			continue
+		}
+		went = append(went, e.Payload...)
+		if line, _ := readEvent(e.Payload); u.quiet && logHandlers[e.Kind] != nil && !line.Secret && (!line.Fogged || len(line.SeenBy) > 0) {
+			u.open = append(u.open, line)
+		}
+	}
+	if last.Kind != eventCombatantRemoved && last.Kind != eventLastingEnded {
+		return went, nil
+	}
+	went = nil
+	is, err := c.q.ListOwnStates(ctx, c.enc.ID)
+	for _, was := range u.own {
+		if !slices.Contains(is, was) || slices.ContainsFunc(u.vitals, func(v *playv1.CharacterVitals) bool { return v.GetCharacterId() == was.CharacterID }) {
+			went = append(went, was.ID...)
+		}
+	}
+	return went, err
+}
+
+// noteSnapBack remembers where the creature the undo puts back stands, if placed: the fog follows it when it moves.
+func (u *undoRun) noteSnapBack(ctx context.Context, c *combatTx, id string) error {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	if t, ok := combatantByID(cs, id); ok && placed(t) {
+		sq := squareOfCombatant(t)
+		u.snapBack, u.snapped = &sq, id
 	}
 	return nil
 }

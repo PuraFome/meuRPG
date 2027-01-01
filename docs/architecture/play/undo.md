@@ -106,7 +106,7 @@ So are a cover the master marked (`cover_set`), a creature he hid or showed (`co
 As after an applied damage, the log keeps the line of a beast form that ended.
 A cover mark belongs to the square: a move clears it, and the undo of the move gives back the one of the square it goes back to, not one marked on the square it leaves.
 The undo of a cast that revealed hidden creatures hides them again, a creature the master hid and then showed included: the spell never happened, and the players read less, not more.
-An undo is refused (`UNDO_TARGET_CHANGED`) when "Ajustar" changed hit points that the action also wrote (`checkHolds`), and when a character adjusted after the action is named, by its combatant id, in the stored event that goes back or in one that goes back with it (`refuseCorrected`).
+An undo is refused (`UNDO_TARGET_CHANGED`) when "Ajustar" changed hit points that the action also wrote (`checkHolds`), and when a character adjusted after the action is named, by its combatant id, in the stored event that goes back or in one that goes back with it (`refuseCorrected`); a [removal](#a-removal-from-a-running-fight) and a [master's end](#the-masters-end-of-an-effect-or-an-area) refuse by what the step changed instead.
 A creature or an NPC holds its own hit points, so its owner's "Ajustar" does not refuse it; neither rule applies to the take-out of a part of a group damage.
 The second rule reads no field, so it refuses more than it must: an attack is not undone after an "Ajustar" of its attacker or its target.
 An "Ajustar" that ends a beast form is passed over like any other.
@@ -185,6 +185,7 @@ The same combatants are there: hit points, conditions, effects on them and put b
 Nothing is rolled again, the step before the removal can be undone next, its log line goes, and whoever came back is no longer in `Encounter.left_characters`.
 
 - It is refused (`UNDO_TARGET_CHANGED`, naming who, never a number) when something of who left changed since (hit points, temporary ones too, exhaustion, a creature's own sheet, or what they hold outside the fight, as an effect or the Inspiration die), when a sheet is gone, or when the master corrected one of them; an ended fight refuses it as any undo.
+- Of whoever stays, an "Ajustar" refuses the undo of a removal or of a master's end only on a player's character whose own state the step changed (`ListOwnStates`): hit points, temporary ones, exhaustion, conditions, the effects on it, concentration, what it holds or is held by, a readied action and whom it rides. Any "Ajustar" on such a character refuses. A place in the order or having the turn is not its own state.
 - A newer step of the session (a spell cast from a sheet) is not a refusal of that kind: it closes the chain, as for any undo, unless it has an undo of its own, which goes back first, as for a player's character that came back with `AddCombatants`.
 - Only a removal with a copy can be undone (`lateUndoable`): one made in setup, one recorded with no copy and a creature dismissed from its owner's sheet (`creature_dismissed`) close the chain.
 - A removal that let a waiting action or hit go on is not offered: what went on would stay while its question came back (`combatTx.ranHeld`).
@@ -215,6 +216,7 @@ An end is no step, and closes the chain, when its event has no mark:
 
 "Desfazer" is the master's alone.
 A secret end, and its undo, are told to who reads a difference it makes, and to everybody when the turn or the round moved (RN-10).
+The undo of a secret end also sends the log's hint to who reads a line it takes away, as the press does for the lines it writes (`wentBack`).
 Who sees an NPC that an effect of the end was on reads one, whatever the effect gives: the mode of an attack on it counts the effect, as "Outra fonte".
 They get the hint that the combat changed, with no line and no name.
 
@@ -384,7 +386,7 @@ No message says that something was undone: the page reads it from what it alread
 - **A rider's save.** The push or the prone that opened a rider's save is undoable until `RollMountSave` answers it, and the undo closes the window with it (the window looks at the mount's square and the rider's condition). The roll (`mount_save_rolled`, and `rider_thrown` before it on a fall) is a closing event, so what came before it cannot be undone.
 - **A rider's dismount.** A mount knocked prone or defeated is undoable until the window is answered, and the undo of the prone closes the window with it. The answer (`reaction_answered`) is a closing event, and so is the `rider_thrown` of a pass, so the landing cannot be undone.
 - **A creature a cast pushed.** Each hit keeps the forced move of a failed save (`pushed`, with the square it left); the undo puts the creature back there and the fog follows it (see [Movement](movement.md#forced-movement)).
-- **An area that ended with a concentration.** The event of the change keeps the ids of the areas (`ended_zones`), and every undo that gives that concentration back clears their mark (`endedZonesBack`, see [Spell zones](spell-zones.md)). A change that replaced the concentration with another spell's takes the new area away first and then gives the old one back. A saving throw the old area had open is not opened again. An event without the field gives no area back.
+- **An area that ended with a concentration.** The event of the change keeps the ids of the areas (`ended_zones`), and every undo that gives that concentration back clears their mark (`endedZonesBack`, see [Spell zones](spell-zones.md)). A change that replaced the concentration with another spell's takes the new area away first and then gives the old one back. A saving throw the old area had open is asked again when what is taken back is the master's own end of an effect or of an area, a removal or the end of a turn, and not when it is any other change. An event without the field gives no area back.
 - **The "revealed" lines of an area spell.** Under the table rule that reveals the hidden creatures an area hits, the cast writes a `combatant_hidden_set` line (`by_area`) for each before its own event (`revealCombatants`).
   The event says it revealed the creatures its hits name (`revealed_hits`, read by `revealedIDs`, so that the ids are not written twice) and keeps the lines' ids (`reveal_lines`), and its undo takes the lines back in `undone_also`: the master's log keeps no "revealed" line for a creature hidden again.
   A player's log never listed them once the creature was hidden again, so nothing appears or disappears for a player (RN-10).

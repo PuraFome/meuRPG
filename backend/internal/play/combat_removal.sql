@@ -149,3 +149,12 @@ UPDATE combatants AS c
 SET mounted_on_id = (x->>'mounted_on_id')::uuid, airborne = (x->>'airborne')::boolean
 FROM jsonb_array_elements(COALESCE(NULLIF(sqlc.arg(kept)::jsonb->'riders', 'null'::jsonb), '[]'::jsonb)) AS x
 WHERE c.id = (x->>'id')::uuid;
+
+-- name: ListOwnStates :many
+-- The own state of each player's character of the fight, in one order: its conditions, its concentration, whom it rides, the
+-- effects on it and the grapples it is in. Not its place in the order, its turn nor its economy; its vitals are its sheet's.
+SELECT c.id, c.character_id, jsonb_build_array(c.conditions, c.concentration_spell, c.mounted_on_id,
+    (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM combatant_states AS t WHERE t.combatant_id = c.id AND t.kind = 'effect'),
+    (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.grappled_id) FROM combat_holds AS t WHERE t.grappled_id = c.id OR t.grappler_id = c.id)
+)::text AS state
+FROM combatants AS c WHERE c.encounter_id = $1 AND c.kind = 'player';
