@@ -264,7 +264,7 @@ export class NpcGrappleSheet {
       : (this.initiators()[0]?.id ?? '');
   });
   protected readonly targets = computed(() =>
-    targetOrder(this.combatants(), this.initiatorId(), true).filter((c) => !c.defeated),
+    targetOrder(this.combatants(), this.initiatorId(), true),
   );
   protected readonly targetId = computed(() => {
     const picked = this.pickedTarget();

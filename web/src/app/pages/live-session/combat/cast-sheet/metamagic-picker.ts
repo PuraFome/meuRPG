@@ -93,7 +93,7 @@ let nextId = 0;
                 [checked]="picks().careful.includes(t.id)"
                 (change)="picked.emit({ ...picks(), careful: carefulToggled(t.id) })"
               />
-              <span>{{ t.label }}</span>
+              <span>{{ names().get(t.id) ?? t.label }}</span>
             </label>
           }
         </fieldset>
@@ -270,6 +270,7 @@ export class MetamagicPicker {
   readonly picks = input.required<MetamagicPicks>();
   /** The creatures of the cast that can be picked (not blocked). */
   readonly candidates = input.required<readonly CastTargetRow[]>();
+  readonly names = input(new Map<string, string>());
   /** The first target of the cast: the second one of Twinned Spell is another creature. */
   readonly firstTarget = input<string | null>(null);
   /** The targets already chosen for the spell, for Heightened Spell's target. */

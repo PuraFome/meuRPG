@@ -174,11 +174,17 @@ describe('ZoneMoveSheet without a map', () => {
   it('says the word of a player at 0 hit points and lists the other side first', async () => {
     const s = await openList({
       combatants: [
-        combatant({ id: 'bartolo', label: 'Bartolo', kind: CombatantKind.PLAYER, mine: true }),
+        combatant({
+          id: 'bartolo',
+          label: 'Bartolo',
+          kind: CombatantKind.PLAYER,
+          side: CombatantSide.PARTY,
+        }),
         combatant({
           id: 'brisa',
           label: 'Brisa',
           kind: CombatantKind.PLAYER,
+          side: CombatantSide.PARTY,
           state: CombatantState.DOWN,
         }),
         combatant({

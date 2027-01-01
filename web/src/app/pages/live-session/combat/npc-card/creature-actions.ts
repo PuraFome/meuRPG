@@ -198,12 +198,17 @@ export class CreatureActions {
     // Read as they come, so that none is missed before its action is spent.
     effect(() => this.lists());
     // The targets start on the standing hostile creatures until the master picks his own.
+    let fallen: readonly Combatant[] = [];
     effect(() => {
       const ids = this.foes();
       untracked(() => {
+        const down = this.candidates().filter(isFallen);
+        const fell = down.filter((c) => !fallen.some((b) => b.id === c.id));
+        fallen = down;
         if (this.pickedByHand) {
-          // Keep his picks, drop who left the list.
+          // Keep his picks, drop who left the list and who has fallen since.
           const alive = new Set(this.candidates().map((c) => c.id));
+          fell.forEach((c) => alive.delete(c.id));
           this.chosen.update((s) => new Set([...s].filter((id) => alive.has(id))));
           return;
         }

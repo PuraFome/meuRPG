@@ -69,6 +69,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
       /** A target between the range and the doubled range (120 ft, Hold Person at 60 ft) and one beyond both (130 ft). */
       holdPerson?: boolean;
       targets?: ReturnType<typeof reach>[];
+      people?: ReturnType<typeof combatant>[];
     } = {},
   ) {
     TestBed.resetTestingModule();
@@ -107,7 +108,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state: {
-        encounter: signal(encounter({ combatants: [nael] })),
+        encounter: signal(encounter({ combatants: [nael, ...(over.people ?? [])] })),
         apply: vi.fn(),
       },
       metamagic: over.options ?? [
@@ -202,6 +203,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
     });
     const { settle, check, meta } = open({
       targets: [down, reach('g1', 'Goblin 1', 25)],
+      people: [combatant({ id: 'b', label: 'Brisa', state: CombatantState.DOWN })],
       options: [option('feature:metamagic-careful-spell', 'Magia Cuidadosa', 1)],
     });
     await settle();
