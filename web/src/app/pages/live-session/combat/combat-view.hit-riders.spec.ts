@@ -247,6 +247,20 @@ describe('CombatView: the card of a push or a pull (#869)', () => {
     expect(text()).toContain('A vez passou. Ficou sem resposta: Explosão Repulsiva em Goblin 2.');
   });
 
+  it('is one notice on the master’s page too, gone after the second change of turn', async () => {
+    const { next, el } = await open([offer()], { master: true });
+    const notices = () => [...el.querySelectorAll('[data-testid="rider-gone"]')];
+    await next([], { currentCombatantId: 'g1' });
+    expect(notices()).toHaveLength(1);
+    expect(plain(notices()[0].textContent)).toContain(
+      'A vez passou. Ficou sem resposta: Explosão Repulsiva em Goblin 2.',
+    );
+    await next([], { currentCombatantId: 'g2' });
+    expect(notices()).toHaveLength(1);
+    await next([], { currentCombatantId: brisa.id });
+    expect(notices()).toHaveLength(0);
+  });
+
   it('says nothing when the combat ends, nor on a page that opens later', async () => {
     const ended = await open([offer()]);
     await ended.next([], { status: EncounterStatus.ENDED });
