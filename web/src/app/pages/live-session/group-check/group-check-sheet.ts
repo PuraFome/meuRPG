@@ -224,9 +224,7 @@ export class GroupCheckSheet {
       if (this.busy() || this.held.offer()) {
         return;
       }
-      const told = !!check?.verdictKnown || !!this.own()?.passedKnown;
-      const over =
-        !check || check.id !== this.openedFor || (!check.open && (this.stage() === 'roll' || told));
+      const over = this.over(check);
       const elsewhere =
         this.openedToRoll && answered && !this.rolledHere && !this.follow.vanish.notice();
       if (over || elsewhere) {
@@ -249,6 +247,15 @@ export class GroupCheckSheet {
       }
     });
     effect(() => this.done()?.nativeElement.focus());
+  }
+
+  /** Whether nothing of `check` is left for this sheet to show. */
+  private over(check: ReturnType<GroupCheckSheet['check']>): boolean {
+    if (!check || check.id !== this.openedFor) {
+      return true;
+    }
+    const told = check.verdictKnown || !!this.own()?.passedKnown;
+    return !check.open && (this.stage() === 'roll' || told);
   }
 
   protected async rollWith(die: CheckDie): Promise<void> {

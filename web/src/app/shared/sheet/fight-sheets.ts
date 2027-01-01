@@ -120,27 +120,30 @@ export class FightSheets {
     }
     if (!held.turn) {
       held.turn = turn.mine || standing === 'result' ? turn : null;
-    } else if (sameTurn(held.turn, turn)) {
-      held.over = held.turn.mine && !turn.mine;
-      // The latest read of the same turn is kept: a joint turn's members may arrive late.
-      held.turn = held.over ? held.turn : turn;
     } else {
-      held.over = !turn.back(held.turn);
+      const same = sameTurn(held.turn, turn);
+      held.over = same ? held.turn.mine && !turn.mine : !turn.back(held.turn);
+      // The latest read of the same turn is kept: a joint turn's members may arrive late.
+      held.turn = same && !held.over ? turn : held.turn;
     }
     if (held.over && standing !== 'waits') {
-      // The descriptions over it go first, so the focus ends where its own closing sends it.
-      const all = untracked(this.open);
-      for (const above of all.slice(all.indexOf(held) + 1)) {
-        if (this.told.get(above.ref)?.standing() !== 'detail') {
-          break;
-        }
-        this.shut(above);
-      }
-      this.shut(held);
+      this.shutWithDetails(held);
       if (standing === 'unsent') {
         this.passed();
       }
     }
+  }
+
+  /** The descriptions over it go first, so the focus ends where its own closing sends it. */
+  private shutWithDetails(held: Held): void {
+    const all = untracked(this.open);
+    for (const above of all.slice(all.indexOf(held) + 1)) {
+      if (this.told.get(above.ref)?.standing() !== 'detail') {
+        break;
+      }
+      this.shut(above);
+    }
+    this.shut(held);
   }
 
   private shut(held: Held): void {
