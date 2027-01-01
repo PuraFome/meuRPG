@@ -10,7 +10,7 @@ import { newSignedInContext } from './support';
 
 type Sided = Combatant & { side?: string };
 const named = (enc: Encounter, label: string) => enc.combatants.find((c) => c.label === label) as Sided;
-const order = (page: Page) => page.getByRole('list', { name: 'Ordem de iniciativa' });
+const order = (page: Page) => page.getByRole('region', { name: 'Ordem', exact: true }).getByRole('list');
 /** Squares between two combatants, a diagonal counting one. */
 const apart = (a: Combatant, b: Combatant) => Math.max(Math.abs((a.col ?? 0) - (b.col ?? 0)), Math.abs((a.row ?? 0) - (b.row ?? 0)));
 

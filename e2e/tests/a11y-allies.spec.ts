@@ -34,8 +34,9 @@ async function scanStart(browser: Browser, colorScheme: 'light' | 'dark', width:
     await openSessionPage(m, campaignId);
     await clickStartCombat(m);
     const dialog = m.getByRole('dialog', { name: 'Iniciar combate' });
+    // Two goblins: the fixture's captain has a token on the map already.
     await dialog.getByRole('button', { name: 'Mais um Goblin', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Mais um Capitão Goblin', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Mais um Goblin', exact: true }).click();
     await dialog.getByRole('checkbox', { name: 'Aliado: Goblin', exact: true }).check();
     await expect(dialog.getByText('Luta do lado do grupo.')).toBeVisible();
     await expectScreenPasses(m, `Iniciar combate, um aliado marcado ${where}`);
