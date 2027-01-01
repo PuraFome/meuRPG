@@ -175,6 +175,15 @@
       flex: 0 1 auto;
       max-height: none;
     }
+
+    // Where the lines and the composer do not both fit, the rail scrolls under the composer, which stays at its foot.
+    .panel__compose {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+      border-radius: 0 0 var(--mr-radius-lg) var(--mr-radius-lg);
+      background: var(--mr-surface);
+    }
   }
 }
 
