@@ -15,9 +15,6 @@ WITH k AS (SELECT $1::jsonb AS j),
 combatant_states_gone AS (
     DELETE FROM combatant_states AS t WHERE t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combatant_states', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
 ),
-readied_actions_gone AS (
-    DELETE FROM readied_actions AS t WHERE t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'readied_actions', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
-),
 opportunity_offers_gone AS (
     DELETE FROM opportunity_offers AS t WHERE t.id IN (SELECT (x->>'id')::uuid FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'opportunity_offers', 'null'::jsonb), '[]'::jsonb)) AS x) RETURNING t.id
 ),
@@ -38,8 +35,8 @@ type ClearForLeaversParams struct {
 	Characters []string
 }
 
-// Before RestoreLeavers: what is still there of the rows it writes, and what the removal gave the characters. A question and
-// a held action that are still there are not deleted (PutBackKept updates them): their answers would go with them.
+// Before RestoreLeavers: what is still there of the rows it writes, and what the removal gave the characters. A question, a held
+// action and a readied one that are still there are not deleted (PutBackKept updates them): what came of them since would go too.
 func (q *Queries) ClearForLeavers(ctx context.Context, arg ClearForLeaversParams) error {
 	_, err := q.db.Exec(ctx, clearForLeavers, arg.Kept, arg.Characters)
 	return err
@@ -61,7 +58,7 @@ SELECT $1, k.j || jsonb_build_object(
     'combatant_states', (SELECT jsonb_agg(x) FROM jsonb_array_elements(COALESCE(NULLIF(k.j->'combatant_states', 'null'::jsonb), '[]'::jsonb)) AS x
         LEFT JOIN combatant_states AS t ON t.id = (x->>'id')::uuid
         WHERE t.id IS NULL OR (to_jsonb(t) || jsonb_build_object('modifiers', COALESCE(NULLIF(t.modifiers, 'null'::jsonb), '[]'::jsonb))) - 'created_at' <> x - 'created_at'),
-    'readied_actions', (SELECT jsonb_agg(x) FROM jsonb_array_elements(COALESCE(NULLIF(k.j->'readied_actions', 'null'::jsonb), '[]'::jsonb)) AS x
+    'readied_actions', (SELECT jsonb_agg(x || jsonb_build_object('left', t.status)) FROM jsonb_array_elements(COALESCE(NULLIF(k.j->'readied_actions', 'null'::jsonb), '[]'::jsonb)) AS x
         LEFT JOIN readied_actions AS t ON t.id = (x->>'id')::uuid
         WHERE t.id IS NULL OR (to_jsonb(t)) - 'created_at' <> x - 'created_at'),
     'reaction_holds', (SELECT jsonb_agg(x || jsonb_build_object('left', t.state)) FROM jsonb_array_elements(COALESCE(NULLIF(k.j->'reaction_holds', 'null'::jsonb), '[]'::jsonb)) AS x
@@ -186,6 +183,11 @@ riders_back AS (
     FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'riders', 'null'::jsonb), '[]'::jsonb)) AS x
     WHERE t.id = (x->>'id')::uuid RETURNING 1
 ),
+readied_back AS (
+    UPDATE readied_actions AS t SET target_id = (x->>'target_id')::uuid, status = CASE WHEN t.status = x->>'left' THEN x->>'status' ELSE t.status END
+    FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'readied_actions', 'null'::jsonb), '[]'::jsonb)) AS x
+    WHERE t.id = (x->>'id')::uuid RETURNING 1
+),
 holds_back AS (
     UPDATE reaction_holds AS t SET state = x->>'state', data = x->'data'
     FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'reaction_holds', 'null'::jsonb), '[]'::jsonb)) AS x
@@ -208,8 +210,8 @@ type PutBackKeptParams struct {
 	At   time.Time
 }
 
-// After RestoreLeavers: the riders who stayed sit again, and the questions and held actions that were still there are as the
-// copy has them, each only while it is as the removal left it. A statement of its own, since one writes a table once.
+// After RestoreLeavers: the riders who stayed sit again, and the questions, held actions and readied ones that were still there
+// are as the copy has them, each only while it is as the removal left it. A statement of its own, since one writes a table once.
 func (q *Queries) PutBackKept(ctx context.Context, arg PutBackKeptParams) error {
 	_, err := q.db.Exec(ctx, putBackKept, arg.Kept, arg.At)
 	return err
@@ -246,7 +248,7 @@ pending_damages_back AS (
     INSERT INTO pending_damages SELECT (jsonb_populate_record(NULL::pending_damages, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'pending_damages', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
 ),
 readied_actions_back AS (
-    INSERT INTO readied_actions SELECT (jsonb_populate_record(NULL::readied_actions, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'readied_actions', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1
+    INSERT INTO readied_actions SELECT (jsonb_populate_record(NULL::readied_actions, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'readied_actions', 'null'::jsonb), '[]'::jsonb)) AS x ON CONFLICT DO NOTHING RETURNING 1
 ),
 combat_holds_back AS (
     INSERT INTO combat_holds SELECT (jsonb_populate_record(NULL::combat_holds, x)).* FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'combat_holds', 'null'::jsonb), '[]'::jsonb)) AS x RETURNING 1

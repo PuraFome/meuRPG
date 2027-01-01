@@ -205,3 +205,35 @@ func goesAndComesBack(t *testing.T, a *armed, u *user, gone, undo func()) {
 		t.Errorf("%d wait(s) left after the undo, want %d", n, waiting)
 	}
 }
+
+// A readied action whose target the removal took, and that its readier lost since, has its target again and stays lost.
+func TestUndoRemoval_AReadiedActionLostSinceStaysLost(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.passTo(t, a.closeFight(t), "Goblin")
+	req := a.readyAttack(t, e)
+	req.CombatantId, req.TargetCombatantId, req.ActionKey = a.id(t, "Goblin"), a.id(t, "Toren"), sword
+	a.mustReady(t, a.master, req)
+	readied := func(want string) {
+		t.Helper()
+		var got string
+		if err := a.h.pool.QueryRow(t.Context(), `SELECT status || ' ' || COALESCE(target_id::text, 'none') FROM readied_actions WHERE encounter_id = $1`, e.GetId()).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("the readied action is %q, want %q", got, want)
+		}
+	}
+	toren := a.id(t, "Toren")
+	a.mustRemove(t, e, "Toren")
+	readied("waiting none")
+	if _, err := a.adjustHP(t, e, "Goblin", func(r *playv1.AdjustCombatantHitPointsRequest) {
+		r.Change = &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: 200}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	readied("lost none")
+	a.undoLast(t, e)
+	a.undoLast(t, e)
+	readied("lost " + toren)
+}
