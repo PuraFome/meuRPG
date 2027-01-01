@@ -17,6 +17,8 @@
   font-size: var(--mr-font-14);
   font-weight: 500;
   line-height: 19px;
+  // One height in every state, so that nothing under the map moves.
+  min-height: 21px;
 
   .mat-icon {
     flex: none;
