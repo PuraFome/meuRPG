@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 import { openSheetTab, endOpenSessionRPC, openSessionPage, openLive, startSessionRPC } from './live-session-support';
-import { adjustVitalsRPC, attackCombatSquares, beginAttackCombatRPC, combatRPC, passTurnsTo, passTurnsToAndWait, pensantusAttacks, tableForCombat, toren } from './combat-support';
+import { adjustVitalsRPC, attackCombatSquares, beginAttackCombatRPC, combatRPC, getEncounterRPC, passTurnsTo, passTurnsToAndWait, pensantusAttacks, tableForCombat, toren } from './combat-support';
 import { tableForLevelUp, toren as levelUpToren } from './levelup-support';
 import { castSheet, choiceCard } from './casting-support';
 import { authStatePath, boxOf, callRPC, newSignedInContext, openActionTab, openCombatLog, openSpentGroup, viaTargetList } from './support';
@@ -18,6 +18,7 @@ import { createEntryRPC } from './content-support';
 import { masterLog } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { goblinHits } from './players-page-support';
 
 /** The gear (#562): the sheet's "Equipamento" with "Equipar" / "Guardar", and the combat's "Sacar ou guardar" with the cost of each change. */
 async function scanGearScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
@@ -1806,25 +1807,28 @@ async function scanConsumableCombatScreens(browser: Browser, colorScheme: 'light
     await outside.getByRole('button', { name: 'Fechar' }).first().click();
     await expect(outside).toBeHidden();
 
-    // TARGET_DEAD on the real stack: in a second combat Brisa is put down at Pensantus's side and the sheet of the potion is opened on his turn; the master
-    // rolls her three death saves (the face 5 fails) as the turns come round, and when the turn is Pensantus's again she is dead and the sheet gives her the potion.
-    const second = await beginAttackCombatRPC(m, table, { Pensantus: 20, Brisa: 15, 'Capitão Goblin': 10, 'Goblin 1': 5, 'Goblin 2': 4 }, { ...attackCombatSquares, Pensantus: [5, 7], Brisa: [4, 7] });
+    // TARGET_DEAD on the real stack: in a second combat Brisa is put down at Pensantus's side and the master rolls two of her death saves (the face 5 fails)
+    // as the turns come round. On his third turn the sheet of the potion is opened and Goblin 1 hits her where she lies: damage at 0 hit points is the third
+    // failure, so the sheet, still open on that turn, gives her the potion.
+    const second = await beginAttackCombatRPC(m, table, { Pensantus: 20, Brisa: 15, 'Capitão Goblin': 10, 'Goblin 1': 5, 'Goblin 2': 4 }, { ...attackCombatSquares, Pensantus: [5, 7], Brisa: [4, 7], 'Goblin 1': [3, 7] });
     await adjustVitalsRPC(m, campaignId, brisaPlayer.characterId, { hitPointsCurrent: 0 });
     const brisaSecond = second.combatants.find((c) => c.label === 'Brisa')!.id;
     await openSessionPage(p, campaignId);
+    for (let save = 1; save <= 2; save++) {
+      await passTurnsTo(m, campaignId, 'Brisa');
+      const rolled = await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: second.id, combatantId: brisaSecond, d20Face: 5 });
+      expect(rolled.combatants.find((c) => c.id === brisaSecond)!.deathFailures ?? 0, `Brisa after save ${save}`).toBe(save);
+      await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
+    }
     const secondItems = await openActionTab(p, 'Itens');
     await secondItems.locator(`[data-item-row="${heal}"]`).getByRole('button', { name: 'Usar Poção de cura' }).click();
     const dying = p.getByRole('dialog', { name: /^Usar / });
     await dying.getByRole('button', { name: 'Dar a…' }).click();
     await expect(dying.getByRole('radio', { name: /Brisa/ })).toBeChecked();
-    for (let save = 1; save <= 3; save++) {
-      await passTurnsTo(m, campaignId, 'Brisa');
-      const rolled = await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: second.id, combatantId: brisaSecond, d20Face: 5 });
-      const brisaNow = rolled.combatants.find((c) => c.id === brisaSecond)!;
-      // The third failure leaves her "Morrendo" for the master, who has not confirmed the death: the combat already refuses her as a receiver.
-      expect(save < 3 ? (brisaNow.deathFailures ?? 0) : brisaNow.state, `Brisa after save ${save}`).toBe(save < 3 ? save : 'COMBATANT_STATE_DYING');
-      await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
-    }
+    await goblinHits({ m, campaignId }, 1, 'Brisa');
+    // The third failure leaves her "Morrendo" for the master, who has not confirmed the death: the combat already refuses her as a receiver.
+    const brisaNow = (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.id === brisaSecond)!;
+    expect(brisaNow.state, 'Brisa after the damage').toBe('COMBATANT_STATE_DYING');
     await dying.getByRole('button', { name: 'Dar a Brisa' }).click();
     const dead = dying.getByRole('alert').filter({ hasText: 'Brisa morreu.' });
     await expect(dead).toContainText('Brisa morreu. Não dá para dar a poção a quem morreu. Nada foi gasto.');

@@ -21,7 +21,7 @@ const noShield = { ...pensantusAttacks, preparedSpellKeys: pensantusAttacks.prep
 export const wizardTable = (browser: Browser, name: string, level = 3) => rollsTable(browser, name, { ...pensantus, level }, noShield, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
 
 /** Goblin 1, which stands beside the player's character (`target`), hits them as a reaction (so it works off its turn) and the master applies `amount`. */
-export async function goblinHits(t: RollsTable, amount = 5, target = 'Vex'): Promise<void> {
+export async function goblinHits(t: Pick<RollsTable, 'm' | 'campaignId'>, amount = 5, target = 'Vex'): Promise<void> {
   const enc = await getEncounterRPC(t.m, t.campaignId);
   const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
   const scope = { campaignId: t.campaignId, encounterId: enc.id };
