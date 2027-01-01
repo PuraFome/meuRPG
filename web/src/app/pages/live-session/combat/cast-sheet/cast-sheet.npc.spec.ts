@@ -172,6 +172,37 @@ describe('CastSheet: an NPC casts', () => {
     expect(s.text()).not.toContain('Voltar à sua vez');
   });
 
+  describe('a player’s cast by the turn (#1772)', () => {
+    const toren = (turn: string, economy: ActionEconomy) => ({
+      ...player,
+      casterId: 't',
+      economy,
+      state: {
+        encounter: signal(encounter({ combatants, currentCombatantId: turn })),
+        apply: vi.fn(),
+      },
+    });
+    const done = async (turn: string, economy: ActionEconomy) => {
+      const s = await open(toren(turn, economy), {}, cast(false));
+      await pick(s);
+      await press(s, 'Conjurar Imobilizar Pessoa');
+      return s;
+    };
+
+    it('says the reaction was used and offers "Fechar" off turn', async () => {
+      const s = await done('g', ActionEconomy.REACTION);
+      expect(s.text()).toContain('Sua reação foi usada.');
+      expect(s.text()).toContain('Fechar');
+      expect(s.text()).not.toContain('Voltar à sua vez');
+    });
+
+    it('reads as ever on the turn', async () => {
+      const s = await done('t', ActionEconomy.ACTION);
+      expect(s.text()).toContain('Sua ação foi usada.');
+      expect(s.text()).toContain('Voltar à sua vez');
+    });
+  });
+
   it('adds where the creatures come from, for a summoning alone', async () => {
     const s = await open(
       { spellKey: 'spell:conjure-woodland-beings', targets: undefined, level: 0 },
