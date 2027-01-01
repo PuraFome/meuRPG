@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -103,6 +106,37 @@ func TestRN20_TheSharedTurnsComeFromTheWholeOrder(t *testing.T) {
 	for name, x := range map[string]playdb.Combatant{"another total": between, "no total yet": waiting} {
 		if got := sharedGroupsOf(combatViewer{userID: "u1"}, pc, x, other); got != "" {
 			t.Errorf("%s: the shared turns = %q, want none", name, got)
+		}
+	}
+}
+
+// The table screen has nothing of a shared turn before it runs: the players' copy tells it, and the screen's order
+// comes out the same with and without it, with only the one on turn marked.
+func TestTheTableScreenSaysNothingOfASharedTurnBeforeItRuns(t *testing.T) {
+	t.Parallel()
+	first, pc, other := groupMember("g", kindNPC, 15), groupMember("pc", kindPlayer, 10), groupMember("pc2", kindPlayer, 10)
+	first.TurnState = turnActing
+	current := first.ID
+	d := &encounterData{
+		enc: playdb.Encounter{ID: "enc-g", Status: statusActive, Round: 1, CurrentCombatantID: &current},
+		cs:  []playdb.Combatant{first, pc, other},
+	}
+	told := d.view(combatViewer{userID: "tv"}, nil, nil, nil, cviewNames)
+	if len(told.GetSharedTurnGroups()) != 1 {
+		t.Fatalf("shared turns = %v, want the one to come", told.GetSharedTurnGroups())
+	}
+	silent, ok := proto.Clone(told).(*playv1.Encounter)
+	if !ok {
+		t.Fatal("proto.Clone() is not an Encounter")
+	}
+	silent.SharedTurnGroups = nil
+	got := tvOrder(told)
+	if !slices.EqualFunc(got, tvOrder(silent), func(a, b *playv1.TvCombatant) bool { return proto.Equal(a, b) }) {
+		t.Errorf("the screen's order = %v, want the one without the shared turns", got)
+	}
+	for i, c := range got {
+		if c.GetOnTurn() != (i == 0) {
+			t.Errorf("%s: on turn = %v", c.GetName(), c.GetOnTurn())
 		}
 	}
 }

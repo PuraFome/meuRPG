@@ -5143,9 +5143,10 @@ type Encounter struct {
 	// then each is filtered for the caller: only the members they see, never a
 	// defeated one nor a creature that acts with its owner's bonus action, and
 	// only a group that keeps a party member and two or more members. Only a
-	// player gets it; the master works the groups out from the totals. It says
-	// nothing of the next round: a total that waits for it (next_round_ids) is not
-	// in these groups.
+	// player gets it; the master works the groups out from the totals. It tells
+	// this round's order: the totals that wait for the next one (next_round_ids)
+	// are not in these groups, so where the next round's order differs they do not
+	// carry over to it.
 	SharedTurnGroups []*NpcGroup `protobuf:"bytes,38,rep,name=shared_turn_groups,json=sharedTurnGroups,proto3" json:"shared_turn_groups,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache

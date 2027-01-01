@@ -137,7 +137,7 @@ function sharesTurn(e: Encounter, a: Combatant, b: Combatant): boolean {
  * only the totals of the players, so a box is a run of players with the same
  * total (an NPC-only group never shows a box: RN-20), plus the ones the server
  * names in the group on turn when it holds a player's character, or in a shared
- * turn of this round that has not run. A
+ * turn of this round, whether it is still to come, running or over. A
  * defeated one that has left the turn that is running is in no box and breaks
  * none: it comes right after the box its neighbours form around it.
  */
