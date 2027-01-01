@@ -1514,8 +1514,9 @@ export const ProgressionService: GenService<{
    * AwardXP gives experience to some characters of the campaign. Only the
    * master may call it.
    *
-   * The total is the sum of the defeated NPCs' XP (ENEMIES: the encounter must
-   * be ENDED, and it can be given once, unless the award is undone), the gold
+   * The total is the XP of the defeated NPCs that are not on the party's side
+   * (ENEMIES: the encounter must be ENDED, and it can be given once, unless the
+   * award is undone), the gold
    * (GOLD: 1 XP per gold piece), or the amount (MANUAL). Each character gets
    * total / number of characters, rounded down (question 46): the XP that
    * does not split is lost, and the response says how much (`lost_xp`).

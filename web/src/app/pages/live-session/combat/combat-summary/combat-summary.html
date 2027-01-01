@@ -24,7 +24,7 @@
     </div>
     <div class="stat">
       <dt>Derrotados</dt>
-      <dd>{{ defeated().length }} de {{ npcs().length }}</dd>
+      <dd>{{ beaten().length }} de {{ enemies().length }}</dd>
     </div>
     @if (isMaster()) {
       <div class="stat">
@@ -42,7 +42,7 @@
 <div class="cols" [class.cols--one]="!isMaster()" [class.cols--xp]="xpBlock()">
   <section class="mr-panel cols__out" aria-labelledby="out-title">
     <h2 class="mr-panel__title" id="out-title">Derrotados</h2>
-    @if (defeated().length === 0 && dead().length === 0) {
+    @if (fallen().length === 0 && dead().length === 0) {
       <p class="mr-muted">Ninguém caiu neste combate.</p>
     } @else {
       <ul class="mr-list">
@@ -58,7 +58,7 @@
             </span>
           </li>
         }
-        @for (c of defeated(); track c.id) {
+        @for (c of fallen(); track c.id) {
           <li class="mr-list__row line">
             <app-combatant-token [initial]="initial(c)" [npc]="!creature(c)" [creature]="creature(c)" [defeated]="true" [size]="28" />
             <span class="mr-list__text">
@@ -66,7 +66,7 @@
               <span class="mr-list__sub">{{ sub(c) }}</span>
             </span>
             <span class="line__right">
-              @if (isMaster() && xpState() !== 'none') {
+              @if (isMaster() && xpState() !== 'none' && givesXp(c)) {
                 <span class="line__xp">{{ xp(c) }}</span>
               }
               <span class="line__out"><mat-icon aria-hidden="true">close</mat-icon>Derrotado</span>

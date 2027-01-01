@@ -2355,7 +2355,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
 
   /**
    * The XP the NPC gives when defeated (the sheet's xp_value, copied when it
-   * joined the fight): the end-of-combat summary adds up the defeated ones.
+   * joined the fight): the end-of-combat summary adds up the defeated NPCs that
+   * are not on the party's side.
    * Only the master gets it, and only for an NPC; for a player (RN-20) and for
    * a player's character it is 0.
    *

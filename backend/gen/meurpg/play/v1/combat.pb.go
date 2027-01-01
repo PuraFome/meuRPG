@@ -8073,7 +8073,8 @@ type Combatant struct {
 	// does not get the key.
 	ConcentrationSpellNamePt string `protobuf:"bytes,34,opt,name=concentration_spell_name_pt,json=concentrationSpellNamePt,proto3" json:"concentration_spell_name_pt,omitempty"`
 	// The XP the NPC gives when defeated (the sheet's xp_value, copied when it
-	// joined the fight): the end-of-combat summary adds up the defeated ones.
+	// joined the fight): the end-of-combat summary adds up the defeated NPCs that
+	// are not on the party's side.
 	// Only the master gets it, and only for an NPC; for a player (RN-20) and for
 	// a player's character it is 0.
 	XpValue int32 `protobuf:"varint,35,opt,name=xp_value,json=xpValue,proto3" json:"xp_value,omitempty"`
