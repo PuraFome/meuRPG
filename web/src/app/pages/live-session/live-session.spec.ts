@@ -60,6 +60,7 @@ import { XpMode } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   CharacterExperienceSchema,
   GetCampaignExperienceResponseSchema,
+  ListXPAwardsResponseSchema,
 } from '../../../gen/meurpg/progression/v1/progression_pb';
 import {
   FakeMapsClient,
@@ -448,6 +449,56 @@ describe('LiveSession', () => {
     it('does not read the XP for a player (only the master has "Dar XP" here)', async () => {
       await render();
       expect(xpExperience).not.toHaveBeenCalled();
+    });
+
+    const overAtLoad = () =>
+      vi.spyOn(TestBed.inject(CombatClient).turn, 'get').mockResolvedValue(
+        encounter({
+          id: 'done',
+          status: EncounterStatus.ENDED,
+          combatants: [combatant({ id: 'g', label: 'Goblin 1', defeated: true, xpValue: 50 })],
+        }),
+      );
+    const withHistory = () => {
+      const api = TestBed.inject(ProgressionClient) as unknown as {
+        listAwards: ReturnType<typeof vi.fn>;
+      };
+      api.listAwards.mockResolvedValue(create(ListXPAwardsResponseSchema, { awards: [] }));
+    };
+
+    it('keeps a fight that was over at load closed for a player (#1911)', async () => {
+      overAtLoad();
+      const el = await render();
+      expect(el.querySelector('app-highlights-card')).toBeNull();
+      expect(el.textContent).not.toContain('Combate encerrado');
+      expect(el.textContent).not.toContain('XP do combate ainda não dado');
+    });
+
+    it('gives the master the quiet XP line for a fight over at load, which opens the summary (#1911)', async () => {
+      asMaster();
+      overAtLoad();
+      withHistory();
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      expect(el.textContent).not.toContain('Combate encerrado');
+      button(el, 'XP do combate ainda não dado').click();
+      await settle(fixture);
+      expect(el.textContent).toContain('Combate encerrado');
+      button(el, 'Voltar à sessão').click();
+      await settle(fixture);
+      expect(el.textContent).not.toContain('Combate encerrado');
+      expect(button(el, 'XP do combate ainda não dado')).toBeTruthy();
+    });
+
+    it('draws no line for the master in a campaign that gives no XP for enemies (#1911)', async () => {
+      asMaster();
+      overAtLoad();
+      withHistory();
+      xpExperience.mockResolvedValue(
+        create(GetCampaignExperienceResponseSchema, { xpMode: XpMode.MILESTONES, characters: [] }),
+      );
+      const el = await render();
+      expect(el.textContent).not.toContain('Experiência do combate');
     });
 
     it('lets everything that depends on XP know when the stream says it changed, and ignores what it does not know', async () => {

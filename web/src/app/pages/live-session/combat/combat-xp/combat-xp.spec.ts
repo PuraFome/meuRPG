@@ -553,4 +553,31 @@ describe('CombatXp (E7-06)', () => {
     await ready(fixture);
     expect(experience).toHaveBeenCalledTimes(1);
   });
+
+  it('is only the quiet line as a reminder, and asks for the summary; nothing once given (#1911)', async () => {
+    const { fixture, el } = setup();
+    fixture.componentRef.setInput('reminder', true);
+    const asked = vi.fn();
+    fixture.componentInstance.openSummary.subscribe(asked);
+    await ready(fixture);
+    expect(el.querySelector('app-xp-actions')).toBeNull();
+    el.querySelector<HTMLButtonElement>('button.later')!.click();
+    expect(asked).toHaveBeenCalled();
+    expect(dialogOpen).not.toHaveBeenCalled();
+
+    listAwards.mockResolvedValue(
+      create(ListXPAwardsResponseSchema, {
+        awards: [
+          create(XPAwardSchema, {
+            id: 'a1',
+            mode: XPAwardMode.XP_AWARD_MODE_ENEMIES,
+            encounterId: 'enc-1',
+          }),
+        ],
+      }),
+    );
+    TestBed.inject(XpChanges).bump();
+    await ready(fixture);
+    expect(text(el).trim()).toBe('');
+  });
 });
