@@ -179,14 +179,6 @@ func TestUndoEnds_ALaterCorrectionOfACharacterRefusesTheUndo(t *testing.T) {
 	}
 }
 
-// wantPressOffered requires that the last event, the press, is what "Desfazer" offers.
-func (a *armed) wantPressOffered(t *testing.T, e *playv1.Encounter) {
-	t.Helper()
-	if got, want := a.log(t, a.master, e).GetUndoableEventId(), a.lastEvent(t); got != want {
-		t.Fatalf("the master is offered %q after the press, want the press %q", got, want)
-	}
-}
-
 // An area of a spell the catalog no longer knows ends as it always did, and its end closes the way: nothing could be
 // given back of it.
 func TestUndoEnds_AnAreaOfAForgottenSpellClosesTheWay(t *testing.T) {
