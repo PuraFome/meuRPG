@@ -38,12 +38,13 @@ import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { FlatDamage } from '../attack-figure/flat-damage';
 import { figureLine, isFlatDamage } from '../../../../core/combat/attack-figures';
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
+import { pendingCard, landedAmount, totalOf, headlineOf } from './pending-damage-card';
 import { appliedText, hitPointsText } from './pending-damage-card';
 import type { DamageOutcome } from './npc-outcome';
 import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
 import { secondGone, secondLeftText } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
+import { settledNote } from './settled-note';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import type { DamageChoice } from '../../../../core/combat/combat-client-types';
 import { type TypedField, typedEntries } from '../../../../core/combat/typed-fields';
@@ -115,6 +116,10 @@ export class PendingDamages {
   readonly named = input(false);
   /** The card says what was done in its own line: the note here is not said too. */
   readonly quiet = input(false);
+  /** With no result over the card (a reload), each damage still to settle is headed by its attack and target. */
+  readonly headed = input(false);
+  /** A take-out left the damage (its id) waiting for the sum of one type. */
+  readonly awaitsSum = output<string>();
   /** What was done with a damage, for that line. */
   readonly outcome = output<DamageOutcome>();
   /** A damage was applied or discarded: the card stays on screen for its note. */
@@ -125,32 +130,21 @@ export class PendingDamages {
   protected readonly typing = signal(false);
   protected readonly error = signal('');
   protected readonly discarding = signal<string | null>(null);
-  /** What was just settled, for the live region ("Dano de 5 aplicado…"). */
-  protected readonly settled = signal('');
   /** "Aplicar outro valor" (E6-31): the damage whose number the master is typing, and the text. */
   protected readonly other = signal<string | null>(null);
   protected readonly otherText = signal('');
   /** The reminder after a hit on someone who concentrates (RN-22): the save DC. */
-  protected readonly reminder = signal('');
+  protected readonly reminder = settledNote(this.encounter);
   /** The sources of resistance the master told the app to leave out, by damage. */
   protected readonly ignored = signal<Readonly<Record<string, readonly string[] | undefined>>>({});
   private readonly keys = new Map<string, string>();
   /** The damage of the last request, as it was then: a refusal is about that state of it. */
   private readonly tried = signal<PendingDamage | null>(null);
 
-  /** The note of a settled damage belongs to the turn it was settled on: once the turn passes, it goes. */
-  private readonly turnKey = computed(
-    () => `${this.encounter().round}:${this.encounter().currentCombatantId}`,
-  );
+  /** What was just settled, for the live region. */
+  protected readonly settled = settledNote(this.encounter, this.pendings);
 
   constructor() {
-    effect(() => {
-      this.turnKey();
-      untracked(() => {
-        this.settled.set('');
-        this.reminder.set('');
-      });
-    });
     // The damage moved on (the player rolled it first, someone else settled it): the refusal is stale.
     effect(() => {
       const p = this.tried();
@@ -194,7 +188,12 @@ export class PendingDamages {
     const own = this.figureAttacks();
     const attack =
       own?.attackerId === p.attackerId ? own.attacks.find((a) => a.key === p.attackKey) : undefined;
-    return { ...card, figure: figureLine(p, attack, card.weapon), fixed: isFlatDamage(p) };
+    return {
+      ...card,
+      headline: this.headed() ? headlineOf(card, attack?.namePt) : '',
+      figure: figureLine(p, attack, card.weapon),
+      fixed: isFlatDamage(p),
+    };
   }
   /** The take-out on its way (the damage's id), and what the server refused. */
   protected readonly taking = signal<string | null>(null);
@@ -445,6 +444,9 @@ export class PendingDamages {
           reason: part.reason,
         });
         this.state().apply(res.encounter);
+        if (res.pending.status === PendingDamageStatus.AWAITING_GROUP_SUM) {
+          this.awaitsSum.emit(p.id);
+        }
         // The panel and its button are gone with the card that waits for the sum: the focus goes to that card's head.
         afterNextRender(() => this.sumHead()?.nativeElement.focus(), { injector: this.injector });
       } catch (err) {

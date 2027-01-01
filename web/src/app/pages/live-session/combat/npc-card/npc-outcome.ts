@@ -8,6 +8,8 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
+  untracked,
 } from '@angular/core';
 
 import { type Encounter, type PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -39,10 +41,11 @@ function lineOf(
   { pending, done, after }: DamageOutcome,
   own: ReturnType<typeof resultOf>,
   now: Encounter,
+  attackNamePt = '',
 ): AttackLine {
   const names = pendingCard(pending, after ?? now, [pending], [], []);
   return {
-    head: own?.head || `${names.weapon} em ${names.target}`,
+    head: own?.head || `${names.weapon || attackNamePt} em ${names.target}`,
     said: own ? `${own.said} ${done}` : done,
     hp: hitPointsText(after?.combatants.find((c) => c.id === pending.targetId)),
   };
@@ -64,15 +67,17 @@ function lineOf(
   `,
   template: `
     <app-npc-result
-      [result]="result()"
+      [result]="gone() ? null : result()"
       [line]="line()"
       [waiting]="waiting()"
       [beside]="last()?.beside ?? ''"
     >
       <app-pending-damages
         [flat]="!!result() && !line()"
-        [quiet]="!waiting()"
+        [quiet]="!drawn().length"
+        [headed]="!result()"
         (outcome)="done.set($event)"
+        (awaitsSum)="awaitSum($event)"
         (settledNote)="settledNote.emit()"
         [pendings]="drawn()"
         [figureAttacks]="figureAttacks()"
@@ -109,15 +114,23 @@ export class NpcOutcome {
     readonly attackerId: string;
     readonly attacks: readonly Attack[];
   } | null>();
+  /** The options on screen, and whether a newer read of them is out. */
+  readonly read = input.required<unknown>();
+  readonly reading = input.required<boolean>();
   readonly settledNote = output<void>();
 
-  protected readonly drawn = computed(() =>
-    this.pendings().filter((p) => !this.elsewhere().includes(p.id)),
-  );
   /** What was done with the damage last settled here: a new roll, turn or undo forgets it. */
   protected readonly done = linkedSignal<unknown, DamageOutcome | null>({
     source: () => [this.subjectId(), this.last(), this.undone.count()],
     computation: () => null,
+  });
+  /** The damages to draw. The one just done with goes at once: the options that still list it are from before. */
+  protected readonly drawn = computed(() => {
+    const done = this.done()?.pending;
+    return this.pendings().filter(
+      (p) =>
+        !this.elsewhere().includes(p.id) && !(p.id === done?.id && (p === done || this.reading())),
+    );
   });
   /** The rolls made: two identical misses are still two views. */
   private readonly rolls = linkedSignal<LastRoll | null, number>({
@@ -138,25 +151,54 @@ export class NpcOutcome {
       now.listed || (before?.source.id === now.id && before.value === true),
   });
 
-  /** A damage waits: the form gives it its place. Gone from the options after they listed it, it was settled elsewhere. */
-  readonly waiting = computed(
-    () => this.drawn().length > 0 || (!!this.owed() && (this.listed() || !this.wasListed())),
-  );
+  private readonly readAtRoll = linkedSignal<LastRoll | null, unknown>({
+    source: () => this.last(),
+    computation: () => untracked(() => this.read()),
+  });
+  /** The damage the roll owes was settled elsewhere: the options listed it and no longer do, or a read made after the roll
+   * never had it. It is not said here: the form comes back with no line. */
+  protected readonly gone = linkedSignal<
+    { id: string; listed: boolean; missing: boolean },
+    boolean
+  >({
+    source: () => {
+      const newer = this.read() !== this.readAtRoll() && !this.reading();
+      const id = this.owed();
+      const listed = this.listed();
+      return { id, listed, missing: !!id && !listed && (this.wasListed() || newer) };
+    },
+    computation: (now, before) =>
+      now.missing || (!now.listed && before?.source.id === now.id && before.value === true),
+  });
+
+  /** A damage waits: the form gives it its place. */
+  readonly waiting = computed(() => this.drawn().length > 0 || (!!this.owed() && !this.gone()));
 
   /** The line over the form, or `null` while the whole result shows (a damage waits, or a reaction holds the roll). */
   protected readonly line = computed<AttackLine | null>(() => {
     const result = this.result();
     // A duplicate struck is neither a hit nor a miss: the whole result stays, to say what became of it.
-    if (this.waiting() || result?.held || result?.duplicate?.struck) {
+    if (this.waiting() || this.gone() || result?.duplicate?.struck) {
       return null;
     }
     const done = this.done();
     if (done) {
       const own = this.last()?.pending?.id === done.pending.id ? result : null;
-      return lineOf(done, own, this.encounter());
+      // A roll a reaction held has no result of its own: the attack is named from the sheet.
+      const attack = this.figureAttacks()?.attacks.find((a) => a.key === done.pending.attackKey);
+      return lineOf(done, own, this.encounter(), attack?.namePt);
     }
-    return result ? { head: result.head, said: result.said, hp: '' } : null;
+    return result && !result.held ? { head: result.head, said: result.said, hp: '' } : null;
   });
+
+  /** The damage (its id) a take-out left waiting for a sum: its card gets the focus once it is drawn. */
+  private readonly sumWanted = signal('');
+
+  /** "Tirar" undid what was done with the damage: nothing is said of it any more, and it waits again. */
+  awaitSum(id: string): void {
+    this.done.set(null);
+    this.sumWanted.set(id);
+  }
 
   constructor() {
     holdSecondTap(() => {
@@ -165,6 +207,7 @@ export class NpcOutcome {
         .map(String)
         .join('|');
     });
+    this.followTheMaster();
     // "Rolar ataque" leaves with the form when the damage takes its place: the focus goes to the result.
     afterRenderEffect(() => {
       const host = this.host.nativeElement;
@@ -173,5 +216,65 @@ export class NpcOutcome {
         host.querySelector<HTMLElement>('app-npc-result')?.focus({ preventScroll: true });
       }
     });
+  }
+
+  /**
+   * After the master's own press (a roll, a damage done with, a take-out) what it gave is brought into view, as little as
+   * the page and the rail have to move, and the focus that left with the button goes on: to the chosen attack of the form
+   * that came back, or to the sum that is now asked. What only arrives from the table moves nothing.
+   */
+  private followTheMaster(): void {
+    const host = this.host.nativeElement;
+    let rolled = 0;
+    let settled: DamageOutcome | null = null;
+    let show = false;
+    const bring = (to: Element | null) =>
+      to?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    afterRenderEffect(() => {
+      const rolls = this.rolls();
+      const done = this.done();
+      const waiting = this.waiting();
+      const sum = this.sumWanted();
+      // Read so that a head drawn later is found.
+      this.line();
+      this.drawn();
+      if (rolls !== rolled) {
+        rolled = rolls;
+        show = !!this.last();
+      }
+      if (show || done !== settled) {
+        const head = host.querySelector(
+          'app-npc-result :is(.last, .res__head, .res__d20, .dmg__head, .dmg)',
+        );
+        show = !head;
+        bring(head);
+      }
+      if (done !== settled) {
+        settled = done;
+        if (done) {
+          const chosen = host.parentElement?.querySelector<HTMLElement>(
+            'app-attack-choice input:checked',
+          );
+          this.focusAfter(
+            (!waiting && chosen) || host.querySelector<HTMLElement>('app-npc-result'),
+          );
+        }
+      }
+      const head = sum && host.querySelector<HTMLElement>(`app-npc-result [data-sum="${sum}"]`);
+      if (head) {
+        this.sumWanted.set('');
+        bring(head);
+        this.focusAfter(head);
+      }
+    });
+  }
+
+  /** The focus, when it left with the button that was pressed (or is still in this card's result). */
+  private focusAfter(next: HTMLElement | null): void {
+    const page = this.host.nativeElement.ownerDocument;
+    const on = page.activeElement;
+    if (on === page.body || this.host.nativeElement.contains(on)) {
+      next?.focus({ preventScroll: true });
+    }
   }
 }

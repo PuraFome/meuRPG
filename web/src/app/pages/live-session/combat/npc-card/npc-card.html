@@ -40,6 +40,8 @@
     [last]="last()"
     [result]="result()"
     [figureAttacks]="figure.own()"
+    [read]="options()"
+    [reading]="reading()"
     (settledNote)="settledNote.emit()"
   />
 
@@ -130,6 +132,7 @@
   <!-- The damages already applied that can still be undone. -->
   <app-pending-damages
     (settledNote)="settledNote.emit()"
+    (awaitsSum)="outcome.awaitSum($event)"
     [pendings]="[]"
     [applied]="own().all"
     [figureAttacks]="figure.own()"

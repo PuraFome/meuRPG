@@ -31,7 +31,7 @@ export class HiddenKept {
 }
 
 const RESULTS = 'app-attack-result, app-cast-result, app-npc-result';
-const HEADS = '.res__head, .res__d20, .sentence, .tg__head, .part';
+const HEADS = '.res__head, .res__d20, .last, .sentence, .tg__head, .part';
 
 /** Under the result of a hidden creature's attack (#1916). Takes no focus on arriving; when it goes with the focus inside, the result's head takes it. */
 @Component({

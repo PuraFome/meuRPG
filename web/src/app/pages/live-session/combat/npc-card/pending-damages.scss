@@ -236,3 +236,8 @@
   margin: 0;
   font-weight: 700;
 }
+
+// Only a card with no result over it has these words.
+.dmg__title--head:empty {
+  display: none;
+}

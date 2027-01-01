@@ -88,8 +88,6 @@ function plainLine(
   );
 }
 
-/** The target's hit points before and after the damage. A druid in Wild Shape loses the temporary points first, then
- * the beast's ("Lobo: 11 de 11 PV, depois 4"); what the beast cannot take passes to the druid (SRD 5.1, "Wild Shape"). */
 /** "Toren: 5 de 33 PV", or `''` when the reader has no hit points of the target. */
 export function hitPointsText(target: Combatant | undefined): string {
   return target?.hitPointsMax === undefined
@@ -104,6 +102,8 @@ export function appliedText(done: number, rolled: number, typed?: number): strin
     : `${done} de dano ${done === 1 ? 'aplicado' : 'aplicados'} (o dado deu ${rolled}).`;
 }
 
+/** The target's hit points before and after the damage. A druid in Wild Shape loses the temporary points first, then
+ * the beast's ("Lobo: 11 de 11 PV, depois 4"); what the beast cannot take passes to the druid (SRD 5.1, "Wild Shape"). */
 export function effectLine(target: HitPointsTarget, total: number): string {
   const beastCurrent = target.wildShapeHitPointsCurrent;
   const beastMax = target.wildShapeHitPointsMax;
@@ -382,4 +382,15 @@ export function pendingCard(
     ...rollForm(p),
     effect: rolled && target ? effectLine(target, total) : '',
   };
+}
+
+/** "Cimitarra em Pensantus", for a card with no result over it; `''` for one headed already (a sum awaited, applied). */
+export function headlineOf(
+  card: Pick<ReturnType<typeof pendingCard>, 'weapon' | 'target' | 'awaitedSum' | 'applied'>,
+  attackNamePt?: string,
+): string {
+  const weapon = card.weapon || attackNamePt;
+  return weapon && card.target && !card.awaitedSum && !card.applied
+    ? `${weapon} em ${card.target}`
+    : '';
 }

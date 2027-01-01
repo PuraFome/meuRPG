@@ -6,9 +6,10 @@
     @for (s of it.sources; track s.testId) {
       <p class="dmg__trap" [attr.data-testid]="s.testId">{{ s.line }}</p>
     }
+    <b class="dmg__title dmg__title--head">{{ it.headline }}</b>
     @if (it.awaitedSum; as sum) {
       <!-- A part of a typed group was taken out (#835): what the damage did is undone, and the sum of that type alone is awaited. -->
-      <div class="dmg__head" #sumHead tabindex="-1">
+      <div class="dmg__head" #sumHead tabindex="-1" [attr.data-sum]="it.p.id">
         <b class="dmg__title">{{ it.weapon }} no {{ it.target }}</b>
         <span class="badge badge--wait"><mat-icon aria-hidden="true">hourglass_empty</mat-icon>Esperando {{ it.attacker }}</span>
       </div>
