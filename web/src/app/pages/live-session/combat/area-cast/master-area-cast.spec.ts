@@ -612,6 +612,8 @@ describe('MasterAreaCast: an area spell that waits for an answer', () => {
         reactionWindow({
           id: 'cs',
           kind: ReactionKind.COUNTERSPELL,
+          reactorId: 't',
+          reactorLabel: 'Toren',
           reactorIsPlayer: true,
         } as never),
       ],
