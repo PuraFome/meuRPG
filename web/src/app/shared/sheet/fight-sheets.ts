@@ -176,10 +176,6 @@ export class FightSheets {
     this.told.set(ref, { standing, close });
   }
 
-  standingOf(ref: object): Standing | undefined {
-    return this.told.get(ref)?.standing();
-  }
-
   private hold(
     ref: object,
     role: string | undefined,

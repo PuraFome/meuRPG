@@ -65,7 +65,7 @@ import {
 import { FavorSpend } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { FavorSpendBox } from '../../../../shared/favor-spend/favor-spend';
-import { sheetStands } from '../../../../shared/sheet/turn-standing';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands "Procurar armadilhas". */
 export interface TrapSearchData {
@@ -253,9 +253,10 @@ export class TrapSearchSheet {
   protected readonly title = 'Procurar armadilhas';
 
   constructor() {
-    sheetStands(
-      () => (this.busy() || this.held.offer() ? 'waits' : this.result() ? 'result' : 'unsent'),
+    sheetSends(
+      () => this.busy() || this.held.offer(),
       () => this.cancel(),
+      () => this.result(),
     );
     effect(() => this.done()?.nativeElement.focus());
     effect(() => {

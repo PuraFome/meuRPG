@@ -46,7 +46,7 @@ import { LeaveDialog } from '../leave-question/leave-dialog';
 import { asksInSheet } from '../leave-question/sheet-leave';
 import { SheetFrame } from '../sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../sheet/sheet-host';
-import { sheetStands } from '../sheet/turn-standing';
+import { sheetSends } from '../sheet/turn-standing';
 
 const NBSP = '\u00a0';
 
@@ -323,8 +323,8 @@ export class UseConsumableSheet {
   );
 
   constructor() {
-    sheetStands(
-      () => (this.busy() ? 'waits' : 'unsent'),
+    sheetSends(
+      () => this.busy(),
       () => this.close(),
     );
     if (this.blocked() || !this.gives) {

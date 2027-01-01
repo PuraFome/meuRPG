@@ -22,7 +22,7 @@ import { SpendChoice } from './spend-choice';
 import { SpendRows } from './spend-rows';
 import { SpendStepper } from './spend-stepper';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { sheetStands } from '../../../../shared/sheet/turn-standing';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 let nextId = 0;
 
@@ -208,8 +208,8 @@ export class SpendSheet {
   }
 
   constructor() {
-    sheetStands(
-      () => (this.busy() ? 'waits' : 'unsent'),
+    sheetSends(
+      () => this.busy(),
       () => this.cancel(),
     );
   }

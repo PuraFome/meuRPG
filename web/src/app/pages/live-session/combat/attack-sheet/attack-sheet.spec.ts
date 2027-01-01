@@ -23,7 +23,7 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
-import { FightSheets } from '../../../../shared/sheet/fight-sheets';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 import { nextTurn, settle } from '../../../../../test-settle';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -527,20 +527,20 @@ describe('AttackSheet: what it says, and what ends it (#1879)', () => {
     }),
   };
   const rollIt = async () => {
+    const standing = watchStanding();
     const m = setup({ diceMode: DiceMode.PLAYERS_CHOOSE, pending: {}, api });
-    const ref = TestBed.inject(MatDialogRef);
-    expect(TestBed.inject(FightSheets).standingOf(ref)).toBe('waits');
+    expect(standing()).toBe('waits');
     [...m.el.querySelectorAll('button')]
       .find((b) => plain(b.textContent).includes('no app'))!
       .click();
     await m.fixture.whenStable();
     m.fixture.detectChanges();
-    return { ...m, ref };
+    return { ...m, standing };
   };
 
   it('reports a damage to roll as something that waits, and the damage rolled as a result', async () => {
-    const { ref } = await rollIt();
-    expect(TestBed.inject(FightSheets).standingOf(ref)).toBe('result');
+    const { standing } = await rollIt();
+    expect(standing()).toBe('result');
   });
 
   it('keeps its words when the target falls later', async () => {

@@ -19,7 +19,7 @@ import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warn
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { pastRulesArgs } from '../../../../core/combat/combat-client-turn';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
-import { sheetStands } from '../../../../shared/sheet/turn-standing';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the feature sheet. */
 export interface FeatureSheetData {
@@ -143,9 +143,10 @@ export class FeatureSheet {
   });
 
   constructor() {
-    sheetStands(
-      () => (this.busy() ? 'waits' : this.used() ? 'result' : 'unsent'),
+    sheetSends(
+      () => this.busy(),
       () => this.close(),
+      () => this.used(),
     );
     effect(() => this.back()?.nativeElement.focus());
     // A use in the air cannot be dismissed: its answer is always shown.

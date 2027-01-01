@@ -26,3 +26,12 @@ export function sheetStands(standing: () => Standing, close?: () => void): void 
     inject(FightSheets).tell(ref, standing, close);
   }
 }
+
+/** A sheet that sends one thing: it waits while `waits`, shows its result once `done`, and is unsent otherwise. */
+export function sheetSends(
+  waits: () => unknown,
+  close: () => void,
+  done: () => unknown = () => false,
+): void {
+  sheetStands(() => (waits() ? 'waits' : done() ? 'result' : 'unsent'), close);
+}

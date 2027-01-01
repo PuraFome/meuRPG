@@ -17,7 +17,7 @@ import { tight } from '../../core/format/text';
 import { SheetFrame } from '../sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../sheet/sheet-host';
 import { type ChoiceRow, CreatureChoiceList } from '../creatures/creature-choice-list';
-import { sheetStands } from '../sheet/turn-standing';
+import { sheetSends } from '../sheet/turn-standing';
 
 /** What the sheet needs: whose Wild Shape, whether it is a combat (it costs the action there) and the uses the character has. */
 export interface WildShapeSheetData {
@@ -141,8 +141,8 @@ export class WildShapeSheet {
   });
 
   constructor() {
-    sheetStands(
-      () => (this.busy() ? 'waits' : 'unsent'),
+    sheetSends(
+      () => this.busy(),
       () => this.close(),
     );
     void this.load();

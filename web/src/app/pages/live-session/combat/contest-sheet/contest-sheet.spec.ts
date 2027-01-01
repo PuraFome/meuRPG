@@ -715,7 +715,9 @@ describe('ContestSheet', () => {
     s.button('Rolar no app')!.click();
     expect(standing()).toBe('waits');
     await s.settle();
-    s.contests.applyContest(contestView({ status: ContestStatus.RESOLVED, initiatorRoll: checkRoll() }));
+    s.contests.applyContest(
+      contestView({ status: ContestStatus.RESOLVED, initiatorRoll: checkRoll() }),
+    );
     await s.settle();
     expect(standing()).toBe('result');
   });
