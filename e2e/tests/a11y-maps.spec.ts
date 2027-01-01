@@ -2017,3 +2017,43 @@ for (const [colorScheme, width, place] of [
     await scanLight(browser, ['form'], colorScheme, width);
   });
 }
+
+/** The master's "Ver mapa" on a computer and on a phone: the fight's page in full screen, as it opens. */
+async function scanFullFightScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: sizeOf(1280) });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: sizeOf(390) });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const table = await tableForCombat(m, p, `Acessibilidade luta inteira ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { 'Goblin 1': 20, Pensantus: 15, 'Capitão Goblin': 5, 'Goblin 2': 4 });
+    for (const width of [1280, 390]) {
+      const where = `(${colorScheme}, ${width}px)`;
+      await m.setViewportSize(sizeOf(width));
+      await openSessionPage(m, campaignId);
+      await openMap(m);
+      await m.getByRole('button', { name: 'Ver mapa' }).click();
+      const leave = m.getByRole('button', { name: width < 1024 ? 'Fechar o mapa' : 'Sair da tela cheia' });
+      await expect(leave).toBeVisible();
+      await expectScreenPasses(m, `"Ver mapa" do mestre ${where}`);
+      await leave.click();
+      await expect(m.getByRole('button', { name: 'Ver mapa' })).toBeVisible();
+    }
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o "Ver mapa" do mestre passa no axe e nas conferências de layout no tema ${theme}, no desktop e no celular`, { tag: ['@a11y', '@MR-013'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanFullFightScreens(browser, colorScheme);
+  });
+}
