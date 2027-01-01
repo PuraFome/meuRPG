@@ -562,6 +562,42 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['dark', 1280], [
   });
 }
 
+/** The player's order with the box of a shared turn that is not running: the goblins play, and Pensantus and Brisa wait. */
+async function scanOffTurnBoxScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const joint = await jointTable(m, p, `Acessibilidade caixa fora da vez ${Date.now()}`);
+    campaignId = joint.table.campaignId;
+    await beginJointCombat(m, joint);
+    await endPartRPC(m, campaignId, 'Pensantus');
+    await endPartRPC(m, campaignId, 'Brisa');
+    await openSessionPage(p, campaignId);
+    await expect(p.getByRole('heading', { name: 'Vez dos Goblins' })).toBeVisible();
+    await expect(p.getByRole('group', { name: /^Turno conjunto: / }).locator('visible=true')).toHaveCount(1);
+    await expectScreenPasses(p, `A ordem do jogador, a caixa de um turno conjunto fora da vez (${colorScheme}, ${width}px)`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390], ['dark', 1280], ['light', 390]] as const) {
+  test(`a caixa de um turno conjunto fora da vez passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-013'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanOffTurnBoxScreens(browser, scheme, width);
+  });
+}
+
 /** Moving by the circle, jumping, cover and the opportunity attacks (Etapa 9,
  * slice 9.15; E9-05, E9-06, E9-07, E9-13): the "Mover" page with nothing chosen,
  * with a cost and a warning, with a wall refused, "Saltar" (distance, then

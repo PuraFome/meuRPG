@@ -4,9 +4,8 @@ import { combatRPC, getEncounterRPC, startEncounterRPC, tableForCombat, type Com
 import { createCharacterRPC } from './support';
 
 // Setup for the joint-turn specs (MR-013, RN-19, RN-20), through the API. The
-// suite has only two signed-in people, so the joint turn of the table is
-// Pensantus (the player's) and Brisa, an NPC ally the master put on the same
-// total: a group that holds a player's character. The goblins are an
+// joint turn of the table is Pensantus (the player's) and Brisa, an NPC ally the
+// master put on the same total: a group that holds a player's character. The goblins are an
 // NPC-only group on another total.
 
 export interface JointTable {
@@ -30,9 +29,11 @@ export async function jointTable(master: Page, player: Page, name: string, chara
  * Starts the combat with Brisa and two Goblins (all in plain sight), types
  * every initiative so the totals are the same on every run (physical dice:
  * a random roll could tie, and a tie is a joint turn) and begins:
- * `member` (the player's character) and Brisa share one total (11 or more), the goblins share 5.
+ * `member` (a player's character) and Brisa share one total (11 or more), the goblins share 5.
+ * With `alone`, that player's character goes first on a total of its own, and `member` (a second
+ * player's character, with no token on the map yet) is put on the map.
  */
-export async function beginJointCombat(master: Page, joint: JointTable, member = 'Pensantus'): Promise<Encounter> {
+export async function beginJointCombat(master: Page, joint: JointTable, member = 'Pensantus', alone?: string): Promise<Encounter> {
   const { table, brisaId } = joint;
   let enc = await startEncounterRPC(master, table, [
     { characterId: brisaId, count: 1, hidden: false },
@@ -43,13 +44,20 @@ export async function beginJointCombat(master: Page, joint: JointTable, member =
       campaignId: table.campaignId, encounterId: enc.id, combatantId: enc.combatants.find((c) => c.label === label)!.id, d20Face,
     });
   };
-  await submit(member, 12);
+  if (alone) {
+    await submit(alone, 20);
+  }
+  await submit(member, alone ? 10 : 12);
   const total = enc.combatants.find((c) => c.label === member)!.initiative!;
   const bonus = (label: string) => (enc.combatants.find((c) => c.label === label) as { initiativeBonus?: number }).initiativeBonus ?? 0;
   await submit('Brisa', total - bonus('Brisa'));
   await submit('Goblin 1', 5 - bonus('Goblin 1'));
   await submit('Goblin 2', 5 - bonus('Goblin 2'));
-  for (const [label, col, row] of [['Brisa', 7, 3], ['Goblin 1', 9, 9], ['Goblin 2', 14, 10]] as const) {
+  const squares: [string, number, number][] = [['Brisa', 7, 3], ['Goblin 1', 9, 9], ['Goblin 2', 14, 10]];
+  if (alone) {
+    squares.push([member, 8, 9]);
+  }
+  for (const [label, col, row] of squares) {
     enc = await combatRPC(master, 'MoveCombatant', { campaignId: table.campaignId, encounterId: enc.id, combatantId: enc.combatants.find((c) => c.label === label)!.id, col, row });
   }
   return combatRPC(master, 'BeginCombat', { campaignId: table.campaignId, encounterId: enc.id });
