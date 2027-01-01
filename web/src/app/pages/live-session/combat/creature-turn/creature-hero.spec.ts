@@ -215,7 +215,7 @@ describe('the header and the bar of a commanded creature (#874)', () => {
     el.querySelector<HTMLButtonElement>('app-end-part button')!.click();
     TestBed.tick();
     expect(flat(el.querySelector('app-end-part .ask__text'))).toContain(
-      'O Nanquim ainda tem ação.',
+      'O Nanquim ainda tem ação e movimento.',
     );
   });
 

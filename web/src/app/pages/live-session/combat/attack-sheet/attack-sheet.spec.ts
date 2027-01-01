@@ -15,7 +15,7 @@ import {
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
-import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { type Attack, AttackKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
@@ -108,8 +108,6 @@ function setup(opts: {
   fixture.detectChanges();
   return { fixture, el: fixture.nativeElement as HTMLElement };
 }
-
-import { AttackKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
 describe('AttackSheet: the critical total while a physical roll is typed (RN-24)', () => {
   const critical = { criticalRule: CriticalDamageRule.MAX_PLUS_ROLL, criticalMax: 8 };

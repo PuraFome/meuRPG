@@ -458,7 +458,12 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     const rows = [...players.el.querySelectorAll<HTMLElement>('app-order-list li.row')];
     expect(rows.map((r) => textOf(r).includes('Surpreso'))).toEqual([true, true, false]);
 
-    const creatures = setup({ master: true, current: 'h', contests: surprised });
+    const creatures = setup({
+      master: true,
+      current: 'h',
+      contests: surprised,
+      contest: create(ContestTurnStateSchema, { surprised: true }),
+    });
     await settle(creatures.fixture);
     const npc = creatures.el.querySelector<HTMLElement>('app-npc-card')!;
     expect(textOf(npc)).toContain('Surpreso');

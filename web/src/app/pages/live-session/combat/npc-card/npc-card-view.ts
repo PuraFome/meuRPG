@@ -40,6 +40,7 @@ import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import { nowBesideText } from '../../../../core/combat/beside';
 import type { AttackResult } from '../../../../core/combat/combat-client-types';
 import { combatantArmorClass } from '../../../../core/combat/combat-effects';
+import { SURPRISED_WHY } from '../../../../core/combat/surprise';
 
 /** The d20 the master types when the roll has advantage or disadvantage: one field for each die. */
 export const D20_FIELDS: readonly RollField[] = [
@@ -103,6 +104,9 @@ export function rollWhyOf(
     return onlyHealing(pendings)
       ? 'Role a cura anterior antes de rolar outro ataque.'
       : 'Role ou aplique o dano do ataque anterior antes de rolar outro.';
+  }
+  if (options?.contestState?.surprised) {
+    return SURPRISED_WHY;
   }
   const off = (options?.options?.attacks ?? []).find(
     (a) =>

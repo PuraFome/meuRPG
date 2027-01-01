@@ -352,13 +352,19 @@ export function attackName(attack: Attack): string {
   return attack.namePt || attack.name;
 }
 
+/** A spell's attack cantrip. A stat block's attack ("monster:…") may be rolled as a spell attack and is no cantrip. */
 export function isCantrip(attack: Attack): boolean {
-  return attack.kind === AttackKind.SPELL;
+  return attack.kind === AttackKind.SPELL && !attack.key.startsWith('monster:');
 }
 
-/** Whether the line is a cantrip's for the action it takes and for when it may be made: an attack cantrip, or a cantrip made with a weapon (only its roll and damage are a weapon's). */
-export function takesWholeAction(attack: Attack): boolean {
+/** Whether the screens call the line "Truque": an attack cantrip, or a cantrip made with a weapon. */
+export function calledCantrip(attack: Attack): boolean {
   return isCantrip(attack) || !!attack.castSpellKey;
+}
+
+/** Whether the line costs what a cantrip costs, and may be made when one may: a spell attack, a stat block's included, or a cantrip made with a weapon. */
+export function takesWholeAction(attack: Attack): boolean {
+  return attack.kind === AttackKind.SPELL || !!attack.castSpellKey;
 }
 
 /** An attack an extra action may make: a weapon's, with no saving throw and not the whole action. */

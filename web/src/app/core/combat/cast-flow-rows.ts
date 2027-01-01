@@ -392,7 +392,7 @@ function savePart(t: SpellTargetResult, p: PendingDamage | undefined): RowPart {
   }
   const saved = save.outcome === SaveOutcome.SAVED;
   const word = savedWord(saved, !!p?.half);
-  const tone = saved ? 'plain' : 'good';
+  const tone = saved ? 'plain' : 'bad';
   const dc = save.dc > 0 ? `, CD ${save.dc}` : '';
   if (save.roll) {
     // "Sortudo: 1 → 14": a halfling player's 1 the app rolled again by itself; the formula already has the new face.

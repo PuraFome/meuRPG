@@ -16,11 +16,7 @@ import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { awaitsReaction, steps } from '../../../../core/combat/attack-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { type AttackDie, type PairDie } from '../../../../core/combat/combat-client-types';
-import {
-  attackMarksOf,
-  attackName,
-  takesWholeAction,
-} from '../../../../core/combat/combat-options';
+import { attackMarksOf, attackName, calledCantrip } from '../../../../core/combat/combat-options';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { isTheatre } from '../../../../core/combat/theatre';
@@ -263,7 +259,7 @@ export class AttackSheet {
   protected get detail(): string {
     return this.figure.detail(this.opportunityReach);
   }
-  protected readonly cantrip = takesWholeAction(this.attack);
+  protected readonly cantrip = calledCantrip(this.attack);
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
   protected readonly rows = follow.rowsOf(this.s, this.thrown, this.attack);
@@ -304,7 +300,7 @@ export class AttackSheet {
   protected readonly waiting = computed(() => awaitsReaction(this.s.pending()));
   /** What the attack spent: the reaction, one of Extra Attack's attacks (the
    * action stays open for the rest) or the action. */
-  protected readonly spent = follow.spentNow(this.s, this.name, this.cantrip);
+  protected readonly spent = follow.spentNow(this.s, this.name, this.attack);
   protected readonly again = computed(() => !!this.data.resume && !!this.dmg.awaited());
   protected readonly title = computed(() => headingTitle(this.heading()));
   protected readonly subtitle = computed(() => headingSubtitle(this.heading()));

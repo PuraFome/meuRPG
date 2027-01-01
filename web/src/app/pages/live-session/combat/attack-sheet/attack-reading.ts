@@ -5,6 +5,8 @@
 
 import { type Signal, computed, effect, untracked } from '@angular/core';
 
+import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { takesWholeAction } from '../../../../core/combat/combat-options';
 import { OptionsReading } from '../../../../shared/sheet/options-reading';
 import { sheetTargetRows } from './attack-sheet-view';
 import { spentOf } from './attack-spent';
@@ -13,8 +15,9 @@ import type { AttackState } from './attack-state';
 export { OptionsReading };
 
 /** What the attack spent, counted from the options as they were when it rolled. */
-export function spentNow(s: AttackState, name: string, cantrip: boolean): Signal<string> {
-  return computed(() => spentOf({ ...s.data, ...s.far() }, name, cantrip));
+export function spentNow(s: AttackState, name: string, attack: Attack): Signal<string> {
+  const whole = takesWholeAction(attack);
+  return computed(() => spentOf({ ...s.data, ...s.far() }, name, whole));
 }
 
 /**
