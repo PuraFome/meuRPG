@@ -309,6 +309,8 @@ export class PlayerVitals {
   protected readonly announcement = signal('');
   /** The latest attack that hurt this character, from the combat log (`null` outside a combat or without one). */
   readonly lastHit = input<OwnHit | null>(null);
+  /** A fight's turn card and strip say the hits and the master's corrections, so they are not said here too. */
+  readonly saidElsewhere = input(false);
   private hitStarted = false;
   private hitSeen = '';
   private hitSeenAt = 0;
@@ -351,10 +353,11 @@ export class PlayerVitals {
         hit && hit.id !== this.hitAnnounced && this.changedAt - this.hitSeenAt < HIT_WINDOW_MS;
       if (hit && fresh) {
         this.hitAnnounced = hit.id;
-        this.announcement.set(`${ownHitSentence(hit, v.hitPointsTemporary)} ${numbers}`);
+        this.sayHit(hit, v.hitPointsTemporary, numbers);
         return;
       }
-      this.announcement.set(`O mestre ajustou: ${numbers}`);
+      const elsewhere = untracked(() => this.saidElsewhere());
+      this.announcement.set(elsewhere ? numbers : `O mestre ajustou: ${numbers}`);
     });
     // The log can arrive after the hit points: the adjustment just announced was the attack's damage.
     effect(() => {
@@ -373,9 +376,14 @@ export class PlayerVitals {
       if (hit.id !== this.hitAnnounced && this.hitSeenAt - this.changedAt < HIT_WINDOW_MS) {
         this.hitAnnounced = hit.id;
         const left = untracked(() => this.vitals()).hitPointsTemporary;
-        this.announcement.set(`${ownHitSentence(hit, left)} ${this.numbers}`);
+        this.sayHit(hit, left, this.numbers);
       }
     });
+  }
+
+  private sayHit(hit: OwnHit, temporaryLeft: number, numbers: string): void {
+    const elsewhere = untracked(() => this.saidElsewhere());
+    this.announcement.set(elsewhere ? '' : `${ownHitSentence(hit, temporaryLeft)} ${numbers}`);
   }
 
   /** From 0 to above 0 while Ajuda is on: the "Acordado" pill, for WOKE_NOTICE_MS; back to 0 or no Ajuda clears it. */

@@ -128,6 +128,10 @@ export class LiveSessionView {
   });
   /** The latest attack that hurt the player's own character, for the sheet's announcement. */
   readonly ownHit = computed(() => this.parts.combat.ownHit());
+  /** The fight's page or its strip says what hurt the character: the sheet's numbers do not say it again. */
+  readonly hitSaidElsewhere = computed(
+    () => this.ownDeathSaves() !== null && !this.parts.combat.fullPage(),
+  );
   /** Whether it is the turn of the player's own combatant (it acts now): the death saves are rolled then. */
   readonly ownTurn = computed(() => {
     const e = this.parts.combat.encounter();
