@@ -27,14 +27,11 @@ import {
 } from '../../../../shared/combat-map/combat-map';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { ZoneLayer } from '../../../../shared/combat-map/zone-layer/zone-layer';
-import { ZoneLetter } from '../../../../shared/combat-map/zone-layer/zone-letter';
-import { ZoneSwatch } from '../../../../shared/combat-map/zone-layer/zone-swatch';
 import { SunlightLayer } from '../../../../shared/combat-map/sunlight-layer/sunlight-layer';
 import { isTheatre } from '../../../../core/combat/theatre';
 import { turnHolder } from '../../../../core/combat/turn-stand';
 import type { PaintTool, SunChange } from '../../../../core/combat/sunlight-paint';
 import { SunlightControls } from './sunlight-controls';
-import { zoneLegend } from '../../../../core/combat/zone-pattern';
 import { zoneViews } from '../../../../core/combat/zones';
 import { AreaOverlay } from '../../../../shared/area-picker/area-overlay';
 import { lastArea } from '../../../../core/combat/hidden-reveal';
@@ -80,8 +77,6 @@ const CROP_MAX_SHARE = 0.6;
     SunlightControls,
     SunlightLayer,
     ZoneLayer,
-    ZoneLetter,
-    ZoneSwatch,
     MapLines,
   ],
   templateUrl: './combat-map-card.html',
@@ -324,7 +319,6 @@ export class CombatMapCard {
   );
   /** The zones the spells keep, as the server sent them for whoever looks (RN-37): drawn under the tokens and named in the legend. */
   protected readonly zones = computed(() => zoneViews(this.encounter(), this.isMaster()));
-  protected readonly zoneLegend = computed(() => zoneLegend(this.zones()));
   /** The sun controls: the sun is on, the viewer is the master and the combat has a map (on the phone's cropped preview they are there too: "Pintar" swaps the preview for the whole map). */
   protected readonly sunControls = computed(
     () =>

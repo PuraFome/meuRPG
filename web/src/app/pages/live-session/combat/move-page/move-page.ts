@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,9 +38,6 @@ import {
 } from '../../../../core/combat/move-plan';
 import type { WayChoice } from '../../../../core/combat/move-ways';
 import { ownCombatant, roundLabel } from '../../../../core/combat/combat-view';
-import { lastArea } from '../../../../core/combat/hidden-reveal';
-import { zoneLegend } from '../../../../core/combat/zone-pattern';
-import { zoneViews } from '../../../../core/combat/zones';
 import { type MapLayers, NO_LAYERS } from '../../../../core/maps/layers';
 import { metersFixed } from '../../../../core/units';
 import { tieNumbers } from '../../../../core/format/text';
@@ -51,10 +47,6 @@ import {
   type Reach,
 } from '../../../../shared/combat-map/combat-map';
 import { LivePill } from '../../../../shared/live-pill/live-pill';
-import { ZoneLayer } from '../../../../shared/combat-map/zone-layer/zone-layer';
-import { ZoneLetter } from '../../../../shared/combat-map/zone-layer/zone-letter';
-import { ZoneSwatch } from '../../../../shared/combat-map/zone-layer/zone-swatch';
-import { AreaOverlay } from '../../../../shared/area-picker/area-overlay';
 import { MapLayersLegend } from '../../../../shared/map-layers/map-layers-legend';
 import { mediaQuery } from '../../../../shared/map-view/media-query';
 import type { MoveReleaseView } from '../../../../core/combat/move-release';
@@ -84,10 +76,10 @@ import { MapScroll } from './move-page-scroll';
 import { PageWays } from './move-page-ways';
 import { onMap, sideOf, spaceFrame } from './mover-space';
 import { MoveStatus, type MoveSummary } from './move-status';
+import { SpellAreas } from './spell-areas';
 
 /** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
-const ZOOM_PX = { far: 22, near: 30, closer: 40, closest: 52 } as const;
-const ZOOMS = [ZOOM_PX.far, ZOOM_PX.near, ZOOM_PX.closer, ZOOM_PX.closest] as const;
+const ZOOMS = Object.values({ far: 22, near: 30, closer: 40, closest: 52 } as const);
 const DEFAULT_ZOOM = 1;
 
 export type { JumpRequest } from './move-page-view';
@@ -110,7 +102,6 @@ export type { JumpRequest } from './move-page-view';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-move-page',
   imports: [
-    AreaOverlay,
     CombatMap,
     JumpPanel,
     LivePill,
@@ -120,11 +111,8 @@ export type { JumpRequest } from './move-page-view';
     MoveAdjust,
     MoveChoices,
     MoveStatus,
-    NgTemplateOutlet,
     ReleaseBandView,
-    ZoneLayer,
-    ZoneLetter,
-    ZoneSwatch,
+    SpellAreas,
   ],
   templateUrl: './move-page.html',
   styleUrl: './move-page.scss',
@@ -206,12 +194,6 @@ export class MovePage {
   );
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
   protected readonly sessionLabel = computed(() => tieNumbers(`Sessão ${this.sessionNumber()}`));
-  /** What the small map draws of the spells, for the same viewer. */
-  protected readonly zones = computed(() => zoneViews(this.encounter(), this.isMaster()));
-  protected readonly zoneLegend = computed(() => zoneLegend(this.zones()));
-  protected readonly lastArea = computed(() =>
-    this.isMaster() ? lastArea(this.encounter()) : null,
-  );
   /** The height of a high jump has no map: the page is one column, with the content where the eye starts. */
   protected readonly soloHeight = computed(() => this.jumping() && this.kind() === 'high');
   protected readonly own = computed(() => {

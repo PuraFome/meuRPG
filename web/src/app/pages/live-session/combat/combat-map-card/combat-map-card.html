@@ -273,7 +273,7 @@
   }
 
   @if (legend()) {
-    <app-map-layers-legend class="legend" [layers]="layers() ?? emptyLayers" [onMap]="!!fog()">
+    <app-map-layers-legend class="legend" [layers]="layers() ?? emptyLayers" [onMap]="!!fog()" [zones]="zones()" [lastArea]="!!lastArea()">
       @if (fogLegend()?.seen) {
         <li before><span class="mr-swatch mr-swatch--sample" aria-hidden="true"></span>Visto</li>
       }
@@ -300,13 +300,6 @@
           <span class="mr-swatch mr-swatch--sample mr-swatch--unseen" aria-hidden="true"></span>Não
           visto
         </li>
-      }
-      @if (lastArea()) {
-        <li><span class="mr-swatch sw-area" aria-hidden="true"></span>Área da última magia</li>
-        <li><span class="sw-diamond" aria-hidden="true"></span>Ponto de origem</li>
-      }
-      @for (item of zoneLegend(); track item.key) {
-        <li class="legend__zone">@for (l of item.letters; track $index) {<app-zone-letter [letter]="l" />@if (!$last) {<span class="mr-visually-hidden">, </span>}}<span class="mr-visually-hidden">: </span><app-zone-swatch [pattern]="item.pattern" [near]="!!item.near" [dashed]="item.masterOnly" /><span class="legend__name">{{ item.name }}{{ item.masterOnly ? ' só você vê' : '' }}</span></li>
       }
       @if (sunWhole() || sunSquares()) {
         <li class="legend__sun">
