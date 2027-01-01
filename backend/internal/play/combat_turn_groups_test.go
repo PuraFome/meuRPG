@@ -89,3 +89,20 @@ func TestTheSharedTurnsAreOnlyOfARunningCombat(t *testing.T) {
 		}
 	}
 }
+
+// RN-20: the groups are worked out from the whole order and only then filtered, so a hidden combatant that stands
+// between two characters of one total keeps them two turns, whether it has a total of its own or none yet. Filtering
+// first would tell the player that they act together.
+func TestRN20_TheSharedTurnsComeFromTheWholeOrder(t *testing.T) {
+	t.Parallel()
+	pc, other := groupMember("pc", kindPlayer, 10), groupMember("pc2", kindPlayer, 10)
+	between := groupMember("x", kindNPC, 12)
+	between.Hidden = true
+	waiting := between
+	waiting.Initiative = nil
+	for name, x := range map[string]playdb.Combatant{"another total": between, "no total yet": waiting} {
+		if got := sharedGroupsOf(combatViewer{userID: "u1"}, pc, x, other); got != "" {
+			t.Errorf("%s: the shared turns = %q, want none", name, got)
+		}
+	}
+}
