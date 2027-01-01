@@ -125,6 +125,42 @@ func (s *Service) openRevealQuestion(ctx context.Context, c *combatTx, plan area
 	return nil
 }
 
+// hiddenIDs is who SetCombatantHidden is for: combatant_id, or a band in combatant_ids, each once.
+func hiddenIDs(req *playv1.SetCombatantHiddenRequest) ([]string, error) {
+	band, one := req.GetCombatantIds(), req.GetCombatantId()
+	if (one == "") == (len(band) == 0) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send combatant_id or combatant_ids, one of the two"))
+	}
+	if one != "" {
+		band = []string{one}
+	}
+	return orderIDs(band)
+}
+
+// npcToHide is the combatant id names, which must be an NPC: a player's character is never hidden.
+func npcToHide(cs []playdb.Combatant, id string, m authz.Membership) (playdb.Combatant, error) {
+	target, err := findCombatant(cs, id, viewerOf(m))
+	if err == nil && target.Kind != kindNPC {
+		err = connect.NewError(connect.CodeInvalidArgument, errors.New("a player's combatant is never hidden"))
+	}
+	return target, err
+}
+
+// hideOne hides or shows one creature of SetCombatantHidden and returns its event, which the caller's change records. prev is
+// the event of the creature before it, written here beside the one that carries the key.
+func hideOne(ctx context.Context, c *combatTx, m authz.Membership, target playdb.Combatant, hidden bool, prev any) (any, error) {
+	if prev != nil {
+		if err := insertEvent(ctx, c, c.kind, &m.UserID, nil, prev); err != nil {
+			return nil, err
+		}
+	}
+	if err := c.q.SetCombatantHidden(ctx, playdb.SetCombatantHiddenParams{ID: target.ID, Hidden: hidden}); err != nil {
+		return nil, fmt.Errorf("hide the combatant: %w", err)
+	}
+	c.characterID = &target.CharacterID
+	return map[string]any{"combatant_id": target.ID, "hidden": hidden, "round": c.enc.Round}, nil
+}
+
 // revealCombatants makes hidden creatures appear to the players, with the line of
 // the log an area's reveal has ("foi revelado"), and returns the lines' IDs. A creature
 // that is not hidden any more, or left the combat, is left alone.
