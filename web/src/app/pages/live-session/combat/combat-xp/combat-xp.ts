@@ -19,7 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 
 import { XpMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import { CombatantState, type Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { CombatantSide, CombatantState, type Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   XPAwardMode,
   XPBlockedReason,
@@ -112,8 +112,11 @@ export class CombatXp {
   private key = newKey();
   private keyFor = '';
 
+  /** The defeated enemies: who was on the party's side when the fight ended gives no XP. */
   protected readonly defeated = computed(() =>
-    this.encounter().combatants.filter((c) => !isPlayer(c) && !isCreature(c) && c.defeated),
+    this.encounter().combatants.filter(
+      (c) => !isPlayer(c) && !isCreature(c) && c.defeated && c.side !== CombatantSide.PARTY,
+    ),
   );
   protected readonly total = computed(() => this.defeated().reduce((sum, c) => sum + c.xpValue, 0));
   /** "200 + 50 + 50 + 50". */

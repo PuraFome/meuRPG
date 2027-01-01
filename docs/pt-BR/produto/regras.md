@@ -382,6 +382,7 @@ Nos dois primeiros modos, o mestre também dá XP quando quiser.
 
 - **A divisão** é o total dividido pelo número de personagens, arredondado para baixo. O resto se perde de propósito, porque o SRD não diz o que fazer com ele: o app nunca inventa XP, o mestre é avisado de quanto se perdeu, e pode concedê-lo à mão. Uma criatura de ND 0 vale 10 XP na tabela, e o mestre digita 0 para uma que não ataca.
 - **Quem recebe.** Um personagem de jogador vivo da campanha. No fim de um combate o mestre vê o XP de cada inimigo derrotado, a soma, quem recebe (por padrão, quem lutou e não morreu) e a divisão escrita ("350 XP ÷ 3 = 116,67, arredondado para baixo. 2 XP se perdem na divisão."). "Dar 116 XP a cada um" dá o prêmio do combate, e "Agora não" deixa "XP do combate ainda não dado". "Dar XP" funciona a qualquer momento e pede um motivo (até 120 caracteres) e um valor (1 a 1.000.000).
+- **Aliados caídos.** Um NPC derrotado que estava do lado do grupo quando o combate acabou não dá XP, e não entra na conta dos derrotados.
 - **O XP de um NPC** vem preenchido a partir do nível de desafio dele, e o mestre pode digitar outro valor ("Usar 50 XP" volta ao da tabela). Só o mestre o lê (RN-20).
 - **Desfazer.** O mestre desfaz só o último prêmio. Ele fica no histórico como "Desfeito", e o desfazer tira de volta o que cada ficha ganhou.
 - **Histórico.** A campanha inteira lê o histórico (quem deu, quando, por quê, quanto cada um recebeu), e os jogadores são avisados ao vivo quando o XP muda.

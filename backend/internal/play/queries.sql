@@ -1034,9 +1034,10 @@ ORDER BY character_id;
 
 -- name: GetCampaignEncounterXP :one
 -- A combat of the campaign (never another campaign's) with the XP its defeated
--- NPC combatants give. No row: no such combat in the campaign.
+-- NPC combatants give, by their side now: an NPC on the party's side gives
+-- none. No row: no such combat in the campaign.
 SELECT e.name, e.status,
-       COALESCE(SUM(c.xp_value) FILTER (WHERE c.kind = 'npc' AND c.defeated), 0)::INT8 AS xp
+       COALESCE(SUM(c.xp_value) FILTER (WHERE c.kind = 'npc' AND c.defeated AND c.side = 'enemy'), 0)::INT8 AS xp
 FROM encounters AS e
 JOIN game_sessions AS gs ON gs.id = e.game_session_id
 LEFT JOIN combatants AS c ON c.encounter_id = e.id
