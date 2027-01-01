@@ -24,13 +24,17 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
     try {
       const fight = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
       const idOf = (label: string) => fight.combatants.find((c) => c.label === label)!.id;
-      // The effect of a creature is its owner's to read, so the line names the spell alone (RN-10).
-      await addEffectRPC(m, campaignId, fight.id, 'spell:web', [idOf('Goblin 1')], { casterId: idOf('Pensantus'), playerVisible: true });
+      // Three creatures under the web, all the table's to read: the longest line, two names and how many more.
+      await addEffectRPC(m, campaignId, fight.id, 'spell:web', [idOf('Goblin 1'), idOf('Goblin 2'), idOf('Capitão Goblin')], {
+        casterId: idOf('Pensantus'),
+        playerVisible: true,
+        audience: 'EFFECT_AUDIENCE_ALL',
+      });
       await openSessionPage(p, campaignId);
       for (const width of [390, 320]) {
         await p.setViewportSize({ width, height: 844 });
         const panel = await openSheetTab(p);
-        await expect(panel.getByText('Concentração: Teia.', { exact: true })).toBeVisible();
+        await expect(panel.getByText('Concentração: Teia, em Capitão Goblin, Goblin 1 e mais 1.', { exact: true })).toBeVisible();
         await expect(panel.getByRole('button', { name: 'Conjurar fora do combate' })).toHaveCount(0);
         await expect(panel.getByRole('button', { name: 'Gastar dados de vida' })).toHaveCount(0);
         await expectScreenPasses(p, `Ficha do jogador num combate, tema ${theme}, ${width}px`);

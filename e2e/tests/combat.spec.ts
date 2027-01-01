@@ -25,6 +25,7 @@ import {
   type Encounter,
 } from './combat-support';
 import type { CharacterBuild } from './support';
+import { addEffectRPC } from './effects-support';
 import { endOpenSessionRPC, openSessionPage, openSheetTab, clickStartCombat, expectStartCombatOffered } from './live-session-support';
 import { expectScreenPasses } from './a11y-support';
 import { boxOf, callRPC, layoutSize, newSignedInContext, openActionTab, openSpentGroup, pensantus, viaTargetList } from './support';
@@ -1023,6 +1024,10 @@ test('condições e concentração: o mestre marca no menu, o jogador vê as eti
     await expect(panel.getByText('Concentração: Teia.', { exact: true })).toBeVisible();
     await expect(cast).toHaveCount(0);
     await expect(dice).toHaveCount(0);
+    // The web reaches a creature the player sees, under an effect the table reads: the line says on whom it is.
+    const idOf = (label: string) => fight.combatants.find((c) => c.label === label)!.id;
+    await addEffectRPC(m, campaignId, fight.id, 'spell:web', [idOf('Goblin 1')], { casterId: idOf('Pensantus'), playerVisible: true, audience: 'EFFECT_AUDIENCE_ALL' });
+    await expect(panel.getByText('Concentração: Teia, em Goblin 1.', { exact: true })).toBeVisible();
     await p.getByRole('navigation', { name: 'Seções da sessão' }).getByRole('button', { name: 'Cena' }).click();
     await p.getByRole('button', { name: 'Encerrar concentração' }).click();
     await expect(p.getByText('Concentrado em Teia', { exact: true })).toHaveCount(0);
