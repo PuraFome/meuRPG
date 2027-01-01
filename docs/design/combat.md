@@ -171,7 +171,20 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 **The sheets of a fight** (attack, cast, table action, reaction and the rest, the player's and the master's, `shared/sheet/fight-sheets.ts`):
 
 - One closes when its fight ends or another fight is on screen, also with an answer on its way; the answer, when it arrives, opens nothing, throws no dice and does not change the fight on screen, and the result is in the log.
-- A change inside the same fight closes none.
+- On the master's page, also while he acts for a character, a change inside the same fight closes none.
+- On a player's page, one also closes when the turn it was opened for passes.
+- One opened off turn waits for the player's own turn and closes after it passes.
+- One with something still to send closes, and the page says "A vez passou." with "Entendi", where it says that a window closed by itself.
+- A die's face typed and not sent goes with the sheet.
+- One stays while its request is on the way, while a held d20 asks, while a cast waits for an answer or while its damage is still to roll.
+- It closes when that is settled.
+- One that shows its result closes with the turn and says nothing.
+- A window or an offer (a reaction, an opportunity attack, a readied action, a saving throw, a contest to answer) is not ended by the turn while it asks.
+- Its result closes with the turn that showed it.
+- A spell's description, "Ver pelos olhos" and "Palavras de Interrupção" are not ended by the turn.
+- The attack's and the spell's result keep the words they were first shown with.
+- What befalls the target later does not change them.
+- The same answer's damage and held roll are still added to the result.
 - The log, the XP and the highlights are not sheets of a turn and stay.
 
 **What an area did at the change of turn** (RN-37) is told on the master's page, in sight under every tab.
@@ -365,6 +378,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A row of "Magias" still opens the spell's sheet, where a spell that rolls to hit waits for the options too.
   When the screen holds another creature's options (the master's, once the turn went on), a sheet keeps the last ones it read, says "A vez passou. Feche a folha e abra de novo." and sends nothing, but for the cast sheet of a spell that does not roll to hit, which says nothing and still offers "Conjurar".
   It follows the options again when the turn comes back.
+  A player's sheet closes with its turn instead ("The sheets of a fight").
   On the "Agarrar" sheet, a maneuver that can no longer be used goes back to "Só agarrar" and to the list, where the golpes are, and the sheet says "O golpe escolhido não pode mais ser usado. Escolha outro."
   A target and a maneuver that go together are both said.
   "Escapar" stays possible while the server offers it.

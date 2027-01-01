@@ -160,6 +160,14 @@ It fits one screen in its longest state, at 390 x 844 and at 1280 x 800: the fra
   With the field empty nothing is sent ("Digite o resultado do d4 antes de confirmar."). The app's dice draw no field. Another character or another check starts with none: the sentence and the field go with their question, so they are gone when the check is replaced or closed, when the character got the roll from somebody else (the master's form closes) and on the player's result step.
   The result lists each effect's line ("Orientação +1d4: 3"): in the player's "Como foi rolado" and under the character's name in the master's list. For an effect the master hides, the player reads "Outra fonte +1d4: 3"; the master always reads the effect's name.
   A master's roll that waits for an answer about it (Sortudo, Inspiração de Bardo, Golpe de Sorte, a table's reroll rule) closes the row's form with no error: the question is in "Perguntas pendentes".
+- **The sheet of an asked check** with the roll still to make closes when the master ends the check.
+  The card then says "O mestre encerrou o teste." with "Dispensar".
+  It also closes when the master replaces the check.
+  When the player answers on another page, the sheet of the page that did not roll closes.
+  The page that rolled keeps its result until the check ends, and then the sheet closes.
+  A roll on the way or a held d20 keeps the sheet until it is settled.
+  With the DC hidden, the card says nothing after the end to who rolled.
+- **The sheet of a scene's action** with a roll not sent closes when its scene closes or another one opens.
 - **While a combat is on screen the scene blocks are not drawn;** the scene stays open on the server and returns as it was when the combat ends.
 - **Stage** (`scene/stage-player`): the NPCs in the scene are chips on a grid of two columns (three from a host 520 px wide): a 48 px square portrait (contained, never cropped) or the initials, and the name, which wraps when it is long (the chip grows, never cuts it). Whoever speaks has a 2 px `--mr-ink` border on the portrait, a bold name and "Fala agora" in words; empty, the stage disappears. A chip opens the portrait larger.
 - **Clues, hooks and notes:** every form that takes free text carries the "É ficção" notice; no player screen shows the hooks, an unrevealed clue or the name of an undiscovered scene.
