@@ -522,6 +522,33 @@ test('o goblin do mestre ataca: ele vê a CA, aplica o dano (os PV do jogador mu
   }
 });
 
+test('um dano que entra em parte nos PV temporários: o jogador e o mestre leem quanto', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { m, p, table, campaignId, done } = await actingTable(browser, 'PV temporários', captainFirst, [], undefined, {}, captainAdjacent);
+  try {
+    await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsTemporary: 3 });
+    await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    await expect(p.locator('app-player-vitals').getByText('+3 temporários').filter({ visible: true })).toBeVisible();
+
+    const card = m.getByRole('region', { name: /^(Ações do|Vez do) Capitão Goblin$/ });
+    await card.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await card.getByLabel(/Role 1d20 para Cimitarra/).fill('20');
+    await card.getByRole('button', { name: 'Confirmar 20' }).click();
+    await card.getByRole('button', { name: 'Rolar dano' }).click();
+    await card.getByRole('button', { name: 'Aplicar outro valor' }).click();
+    await card.getByLabel('Dano a aplicar').fill('8');
+    await card.getByRole('button', { name: 'Aplicar 8 de dano' }).click();
+
+    await expect(card.getByText(/(Dano de 8 aplicado|8 de dano aplicados), 3 nos PV temporários( \(o dado deu \d+\))?\. Pensantus: 18 de 23 PV · sem temporários\./).first()).toBeVisible();
+    // The sentence is said to a screen reader; the tag is gone with the last of them.
+    await expect(p.getByText('O Capitão Goblin acertou você: 8 de dano cortante, 3 nos PV temporários.').first()).toBeAttached();
+    await expect(p.locator('app-player-vitals').getByText(/\+\d+ temporários/)).toHaveCount(0);
+  } finally {
+    await done();
+  }
+});
+
 test('a ficha de ataque aberta do jogador diz o dano e depois o ataque que o mestre desfaz', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   const { m, p, campaignId, done } = await actingTable(browser, 'Desfazer com a ficha aberta', playerFirst);
