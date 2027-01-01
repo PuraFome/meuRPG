@@ -30,6 +30,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   Only the end of a long name is cut, and a screen reader gets the whole sentence.
   From 1024 px the sentence takes the place of "Em seguida" on the turn's bar.
 - **The master corrects the hit points:** "O mestre ajustou os seus PV." stands in the same place for 8 seconds.
+  The page reads it from the stream's message of the new numbers (`vitals_changed`, field `corrected`), so a message told again says nothing twice.
 - **The 8 seconds** count only while the page is visible, and a newer hit starts them again.
 - **A change of the hit points is said once:** by the card or, on "Ficha", by the strip; the vitals add only what those leave out.
   The strip says no cure, so a cure that comes while the player is on "Conversa" is not said.

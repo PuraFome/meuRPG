@@ -60,7 +60,7 @@ Events, after `ready`:
 | Event | Meaning |
 | --- | --- |
 | `heartbeat` | Every 25 s (`DefaultHeartbeat`); carries the session's hint number ([The hint number](#the-hint-number)); the stream may then look at the waits of the reactions that pass by themselves ([Reactions](reactions.md#the-automatic-pass)) |
-| `vitals_changed` | A character's HP, slots or resources changed; to the master and the owner |
+| `vitals_changed` | A character's HP, slots or resources changed; to the master and the owner. Its `corrected` is true when the master has just changed the current, temporary or maximum hit points by hand (in a beast form, the beast's current ones count); only this message has it, no read of the vitals |
 | `attack_hit` | The master applied the damage of an attack to a player's character (`ApplyPendingDamage`): the pending damage's id, the attacker's name (empty when it is hidden: the sheet says "Alguém acertou você"), the amount that landed and the type in Portuguese. To that character's player only. The sheet says it as the attack's ("A Armadura animada acertou você: 5 de dano de concussão.") and not as "O mestre ajustou", also when the attacker is hidden and its log line is the master's alone; a real adjustment keeps "O mestre ajustou". It carries no hit points: they come with `vitals_changed` |
 | `current_map_changed`, `map_changed`, `token_moved`, `vision_changed`, `trap_noticed` | The map (see [Architecture](../maps/README.md#maps-points-and-tokens)) |
 | `shown_image_changed`, `left_images_changed` | The image on show and the list left with the players |
@@ -336,6 +336,8 @@ The check runs in the same transaction as the write, so two corrections from one
 The "Ajustar" sheet also returns spent uses of resources (`resources_used`), sets the hit dice by size (`hit_dice_used_by_die`, or the older sum `hit_dice_used`, never both) and, for a druid in a beast form, the beast's hit points (`wild_shape_hit_points_current`; 0 ends the form).
 In one transaction `play` locks the session row, checks the key, asks `characters` to store and writes the `session_events` row, and moves the hint number; after `COMMIT` it publishes `vitals_changed`.
 The same key again stores nothing, tells `vitals_changed` again and answers with the HP as they are now (`TestAdjustCharacterVitalsIsIdempotent`, `TestAdjustCharacterVitalsHints`); the same key for another character is `invalid_argument`.
+The message says `corrected` when the hit points are not what they were (`vitalsdiff.Corrected`), after "Ajustar" and after `AdjustCombatantHitPoints` on a character.
+A repeat of "Ajustar" says it again from the event's payload; a repeat of `AdjustCombatantHitPoints` tells the vitals without it (`TestAdjustCharacterVitalsSaysACorrectionOfTheHitPoints`).
 Event numbers come out as 1, 2, 3 without a gap, even for simultaneous corrections (`TestSessionEventsAreOrderedPerSession`).
 A correction during a combat with that character raises the encounter's revision and publishes `encounter_changed`.
 When it takes hit points (temporary and a beast form's among them) from a character that still concentrates, the answer carries the DC of the save (`concentration_dc`): on a cast outside a combat with its `concentration_cast_id`, and in a combat on the combatant's spell with none. The event keeps it, so a retry answers the same. Nothing opens by itself: in a combat the master asks the save with `AskConcentrationSave` ([Combat](combat.md)).
