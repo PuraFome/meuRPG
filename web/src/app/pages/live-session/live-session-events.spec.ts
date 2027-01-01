@@ -79,6 +79,13 @@ function setup(
     tableHandlers(): { onSceneChanged(): void; onStageChanged(): void };
     combatHandlers(g: number): {
       onEncounterChanged(c: { encounterId: string; revision: number }): void;
+      onTurnChanged(t: {
+        encounterId: string;
+        round: number;
+        currentCombatantId: string;
+        masterTurn: boolean;
+        revision: number;
+      }): void;
       onCombatantMoved(m: {
         encounterId: string;
         combatantId: string;
@@ -115,6 +122,34 @@ describe('LiveSessionEvents: reading the whole combat log', () => {
     priv.mapHandlers(1).onVisionChanged('m1');
     priv.combatHandlers(1).onEncounterChanged({ encounterId: 'e1', revision: 0 });
     expect(touchLog).not.toHaveBeenCalled();
+  });
+});
+
+describe('LiveSessionEvents: a turn that begins shared', () => {
+  it("reads the master's combat, though the hint of the same revision follows the event", () => {
+    const player = (id: string, label: string, initiative: number) =>
+      combatant({ id, label, kind: CombatantKind.PLAYER, initiative });
+    const combat = new CombatState();
+    combat.apply(
+      encounter({
+        id: 'e1',
+        combatants: [player('b', 'Brisa', 19), player('t', 'Toren', 19), player('p', 'Nádia', 14)],
+        currentCombatantId: 'p',
+        turnGroupIds: ['p'],
+        revision: 3,
+      }),
+    );
+    const { priv, loader } = setup(() => Promise.resolve(true), true, combat, true);
+    const handlers = priv.combatHandlers(1);
+    handlers.onTurnChanged({
+      encounterId: 'e1',
+      round: 2,
+      currentCombatantId: 'b',
+      masterTurn: false,
+      revision: 4,
+    });
+    handlers.onEncounterChanged({ encounterId: 'e1', revision: 4 });
+    expect(loader.loadCombat).toHaveBeenCalledWith(1);
   });
 });
 

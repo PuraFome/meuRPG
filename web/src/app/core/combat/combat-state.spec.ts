@@ -466,7 +466,7 @@ describe('CombatState', () => {
       ).toBe(true);
     });
 
-    it('starts the same group again in the next round, with nobody having ended their part', () => {
+    it('starts the same group again in the next round by reading it, since the turn is shared', () => {
       const state = new CombatState();
       state.apply(
         encounter({
@@ -477,15 +477,57 @@ describe('CombatState', () => {
         }),
       );
       const round = state.encounter()!.round;
+      expect(
+        state.applyTurn({
+          encounterId: 'enc',
+          round: round + 1,
+          currentCombatantId: 'b',
+          masterTurn: false,
+        }),
+      ).toBe(false);
+    });
+
+    const passTo = (state: CombatState, currentCombatantId: string) =>
       state.applyTurn({
         encounterId: 'enc',
-        round: round + 1,
-        currentCombatantId: 'b',
+        round: 2,
+        currentCombatantId,
         masterTurn: false,
+        revision: 6,
       });
-      const e = state.encounter()!;
-      expect(e.turnGroupIds).toEqual([]);
-      expect(e.combatants.some((c) => c.turnPartEnded)).toBe(false);
+
+    function onPensantus(others: Combatant[]): CombatState {
+      const state = new CombatState();
+      state.apply(
+        encounter({
+          combatants: [...others, pens],
+          currentCombatantId: 'p',
+          turnGroupIds: ['p'],
+          revision: 5,
+        }),
+      );
+      return state;
+    }
+
+    it('reads the combat when a shared turn begins, and does not patch the copy', () => {
+      const state = onPensantus([brisa, toren]);
+      const before = state.encounter();
+      expect(passTo(state, 'b')).toBe(false);
+      expect(state.encounter()).toBe(before);
+    });
+
+    it('reads the combat when a group of NPCs begins, of which the reader is given no current', () => {
+      const state = onPensantus([brisa, toren]);
+      const before = state.encounter();
+      expect(passTo(state, '')).toBe(false);
+      expect(state.encounter()).toBe(before);
+    });
+
+    it('patches a turn of one: a defeated one with the same total shares nothing', () => {
+      const down = combatant({ id: 'd', label: 'Lobo', initiative: 19, defeated: true });
+      const state = onPensantus([brisa, down]);
+      expect(passTo(state, 'b')).toBe(true);
+      expect(state.encounter()).toMatchObject({ currentCombatantId: 'b', turnGroupIds: [] });
     });
   });
 });
