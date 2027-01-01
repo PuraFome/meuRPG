@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { masterLog, openOrderRow } from './combat-layout';
+import { masterLog, openOrderRow, openTurn } from './combat-layout';
 import { closeFight } from './initiative-fix-support';
 import { askToRemove, leaveFight, LOG_LINE } from './leave-fight-support';
 import { openSessionPage } from './live-session-support';
@@ -40,6 +40,8 @@ test(
       const { question, remove } = await askToRemove(m);
       await remove.click();
       await expect(question).toHaveCount(0);
+      await expect(names).toHaveCount(before.length - 3); // Pensantus and the two wolves
+      await openTurn(m); // on a phone the log is under "Turno"
       const masterLine = (await masterLog(m)).getByText(LOG_LINE);
       await expect(masterLine).toBeVisible();
       const playerLine = (await openCombatLog(p)).getByText(LOG_LINE);
