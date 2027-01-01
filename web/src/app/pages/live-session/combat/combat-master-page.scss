@@ -119,17 +119,6 @@
   padding-top: 0;
 }
 
-.unplaced {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mr-space-2);
-
-  p {
-    flex: 1 1 100%;
-    margin: 0;
-  }
-}
-
 // "Combate atualizado agora." after a reload while the turn waits.
 .refreshed {
   margin: 0;

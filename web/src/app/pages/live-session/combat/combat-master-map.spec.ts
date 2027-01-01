@@ -31,6 +31,8 @@ describe('CombatMasterMap', () => {
       acting: none,
       sunPainting: signal(false),
       unplaced: empty,
+      busy: none,
+      onBattlePoint: none,
     } as unknown as CombatMasterMapReads;
     const fixture = TestBed.createComponent(CombatMasterMap);
     fixture.componentRef.setInput('reads', reads);

@@ -3,6 +3,7 @@ import type { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import {
   type AttackDistance,
   type AttackRoll,
+  type CombatantSide,
   type ConcentrationSaveResult,
   type ReactionResult as GenReactionResult,
   type DeathSave,
@@ -23,6 +24,8 @@ export interface JoinSpec {
   readonly characterId: string;
   readonly count?: number;
   readonly hidden?: boolean;
+  /** PARTY for an ally; left out, the server's default (an NPC is an enemy). */
+  readonly side?: CombatantSide;
 }
 
 /** One creature of the bestiary, with how many come and the base name (empty: the creature's Portuguese name). */
@@ -32,6 +35,7 @@ export interface MonsterGroupSpec {
   readonly name?: string;
   /** Whether this kind starts hidden; left out, it takes `monstersHidden`. Only a start reads it. */
   readonly hidden?: boolean;
+  readonly side?: CombatantSide;
 }
 
 /** The hit points of monsters: the creature's average, or each one rolls its dice (RN-29). */

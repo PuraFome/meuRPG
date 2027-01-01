@@ -168,7 +168,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract undoMove(): Promise<boolean>;
   protected abstract setSide(change: { id: string; side: CombatantSide }): Promise<boolean>;
   protected abstract setCover(change: { id: string; cover: CoverDegree }): Promise<boolean>;
-  protected abstract place(id: string): Promise<void>;
+  protected abstract place(ids: readonly string[]): Promise<void>;
   protected abstract askFamiliarEyes(): void;
   protected abstract leave(): void;
 
@@ -203,6 +203,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     acting: this.acting,
     sunPainting: this.sunPainting,
     unplaced: this.unplaced,
+    onBattlePoint: this.onBattlePoint,
     creatureTab: this.creatureTab,
     creatureLocked: this.creatureLocked,
     creaturePending: (id: string) => this.creaturePending(id),
@@ -351,7 +352,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     setParryAsk: (change: { id: string; ask: boolean }) => this.setParryAsk(change),
     setSunlight: (on: boolean) => this.setSunlight(on),
     endCombat: () => this.endCombat(),
-    place: (id: string) => this.place(id),
+    place: (ids: readonly string[]) => this.place(ids),
     counted: (n: number) => this.effectsCount.set(n),
     begin: () => this.begin(),
     leave: () => this.leave(),

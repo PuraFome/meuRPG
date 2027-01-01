@@ -33,7 +33,7 @@
                 <mat-icon aria-hidden="true">hourglass_empty</mat-icon>Esperando {{ waitingFor(c) }}
               </span>
             } @else if (rolls(c)) {
-              <span class="row__sub">{{ sub(c) }}</span>
+              <span class="row__sub">{{ sub(c) }}@if (ally(c)) { · <b>aliado</b>}</span>
             } @else {
               <span class="row__sub">{{ whose(c) }}</span>
             }

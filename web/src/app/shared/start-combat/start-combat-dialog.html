@@ -193,7 +193,9 @@
               [name]="n.name"
               [sub]="npcSub(n)"
               [count]="counts().get(n.id) ?? 0"
-              [hidden]="hiddenAt().get(n.id) ?? true"
+              [hidden]="hiddenAt().get(n.id) ?? !allies().has(n.id)"
+              [ally]="allies().has(n.id)"
+              (allyChange)="setAlly(n.id, $event)"
               (countChange)="setCount(n.id, $event)"
               (hiddenChange)="setHidden(n.id, $event)"
             />

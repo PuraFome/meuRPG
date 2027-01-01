@@ -473,10 +473,14 @@ export class CombatView extends CombatViewItemsDirective {
 
   // ---- moving ----
 
-  /** "Colocar no mapa": the server picks the square, by the rule that places the
-   * NPCs when the combat begins (free floor, away from the players). */
-  protected async place(id: string): Promise<void> {
-    await this.calls.run((current) => this.api.moves.place(this.campaignId(), current.id, id));
+  /** "Colocar no mapa": the server picks each square, by the rule that places the
+   * NPCs when the combat begins. One call each, in order; a refusal stops there. */
+  protected async place(ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      if (!(await this.calls.run((e) => this.api.moves.place(this.campaignId(), e.id, id)))) {
+        return;
+      }
+    }
   }
 
   // ---- the sheets and moving are bound by the template through `sheets` and `moves` ----

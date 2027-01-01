@@ -41,16 +41,10 @@
 } @else {
   <p class="mr-muted" role="status">Carregando o mapa...</p>
 }
-@if (r.unplaced().length > 0) {
-  <div class="mr-notice mr-notice--warning">
-    <mat-icon aria-hidden="true">warning</mat-icon>
-    <div class="unplaced">
-      <p><strong>Sem quadrado no mapa.</strong> Coloque cada um onde ele entra.</p>
-      @for (c of r.unplaced(); track c.id) {
-        <button matButton="outlined" type="button" (click)="r.place(c.id)">
-          Colocar {{ c.label }}
-        </button>
-      }
-    </div>
-  </div>
-}
+<app-unplaced-notice
+  [encounter]="e"
+  [unplaced]="r.unplaced()"
+  [onPoint]="r.onBattlePoint()"
+  [busy]="r.busy()"
+  (place)="r.place($event)"
+/>

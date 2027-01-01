@@ -2,13 +2,14 @@ import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import { combatantInitial } from '../../core/combat/combat-view';
+import { CheckBox } from '../check-box/check-box';
 import { CombatantToken } from '../combatant-token/combatant-token';
 
 /** An NPC's row in "Iniciar combate", and a kind of monster's: how many copies fight (0 is "Fora do
  * combate") and whether they start hidden (question 31: yes, by default). */
 @Component({
   selector: 'app-npc-row',
-  imports: [CombatantToken, MatIconModule],
+  imports: [CheckBox, CombatantToken, MatIconModule],
   template: `
     <app-combatant-token
       class="tk"
@@ -20,7 +21,9 @@ import { CombatantToken } from '../combatant-token/combatant-token';
     <span class="text">
       <span class="name">{{ name() }}</span>
       <span class="sub">{{ sub() }}</span>
-      @if (count() > 0 && !hidden()) {
+      @if (count() > 0 && ally()) {
+        <span class="sub">Luta do lado do grupo.</span>
+      } @else if (count() > 0 && !hidden()) {
         <span class="sub">Você escolheu mostrá-lo aos jogadores desde o início.</span>
       }
     </span>
@@ -47,6 +50,16 @@ import { CombatantToken } from '../combatant-token/combatant-token';
         <mat-icon aria-hidden="true">add</mat-icon>
       </button>
     </span>
+    @if (count() > 0) {
+      <span class="ally">
+        <app-check-box
+          [label]="'Aliado: ' + name()"
+          [checked]="ally()"
+          (toggle)="allyChange.emit(!ally())"
+        />
+        <span aria-hidden="true">Aliado</span>
+      </span>
+    }
     <span class="hide">
       <button
         type="button"
@@ -73,6 +86,7 @@ import { CombatantToken } from '../combatant-token/combatant-token';
       grid-template-columns: 30px minmax(0, 1fr) auto;
       grid-template-areas:
         'tk text step'
+        '. ally ally'
         '. hide hide';
       align-items: center;
       gap: 4px 12px;
@@ -81,8 +95,8 @@ import { CombatantToken } from '../combatant-token/combatant-token';
       border-top: 1px solid var(--mr-rule);
 
       @media (min-width: 768px) {
-        grid-template-columns: 30px minmax(0, 1fr) auto 200px;
-        grid-template-areas: 'tk text step hide';
+        grid-template-columns: 30px minmax(0, 1fr) auto 84px 200px;
+        grid-template-areas: 'tk text step ally hide';
         gap: 12px;
       }
     }
@@ -153,7 +167,18 @@ import { CombatantToken } from '../combatant-token/combatant-token';
       text-align: center;
     }
 
+    .ally {
+      display: flex;
+      grid-area: ally;
+      align-items: center;
+      gap: 12px;
+      min-height: 44px;
+      padding-inline-start: 10px;
+      font-size: var(--mr-font-15);
+    }
+
     .hide {
+      grid-column: hide;
       display: flex;
       grid-area: hide;
       align-items: center;
@@ -232,6 +257,9 @@ export class NpcRow {
   /** The most copies: an NPC's 10, or what the caller says. */
   readonly max = input(10);
   readonly hidden = input(true);
+  /** "Aliado": the copies enter on the party's side. */
+  readonly ally = input(false);
+  readonly allyChange = output<boolean>();
 
   readonly countChange = output<number>();
   readonly hiddenChange = output<boolean>();

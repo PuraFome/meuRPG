@@ -182,7 +182,9 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     await settle();
     const npcRow = () => el.querySelector('app-npc-row')!;
     const tick = async (name: string) => {
-      el.querySelector<HTMLInputElement>(`app-npc-row input[aria-label="Aliado: ${name}"]`)?.click();
+      Array.from(el.querySelectorAll<HTMLInputElement>('app-npc-row input'))
+        .find((i) => i.parentElement!.textContent!.includes(`Aliado: ${name}`))!
+        .click();
       await settle();
     };
     await tick('Guarda');
