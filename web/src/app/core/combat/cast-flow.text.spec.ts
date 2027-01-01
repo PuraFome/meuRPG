@@ -180,6 +180,14 @@ describe('the slot rows and the cast rows, branch by branch', () => {
     expect(withRoll).toMatchObject({ word: 'Falhou', tone: 'good' });
   });
 
+  it('says a waiting damage as it will be applied, and the rolled number when no step reaches the reader', () => {
+    const roll = { diceCount: 1, diceSides: 8, faces: [6], modifier: 3, total: 9, physical: false };
+    const summary = (over: object) =>
+      rowOf({}, { status: PendingDamageStatus.ROLLED, amount: 9, roll, ...over } as never).summary;
+    expect(summary({ amountAfterSteps: 4 })).toBe('4 de dano. Esperando o mestre aplicar');
+    expect(summary({})).toBe('9 de dano. Esperando o mestre aplicar');
+  });
+
   it('writes the darts and the damage of a target: waiting, without dice, healing, rolled', () => {
     const roll = { diceCount: 1, diceSides: 4, faces: [3], modifier: 1, total: 4, physical: false };
     expect(rowOf({ darts: 1 }).lines).toEqual(['1 dardo']);
