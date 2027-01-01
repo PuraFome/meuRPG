@@ -147,9 +147,9 @@ describe('what the master reads of a Hide', () => {
   });
 
   it('words the button by the count', () => {
-    expect(applyLabel('escondida', 3)).toBe('Aplicar: escondida (3 não notam)');
-    expect(applyLabel('escondido', 1)).toBe('Aplicar: escondido (1 não nota)');
-    expect(applyLabel('escondida', 0)).toBe('Aplicar: ninguém é enganado');
+    expect(applyLabel(3)).toBe('Aplicar Furtividade (3 não notam)');
+    expect(applyLabel(1)).toBe('Aplicar Furtividade (1 não nota)');
+    expect(applyLabel(0)).toBe('Aplicar: ninguém é enganado');
   });
 });
 
@@ -197,24 +197,68 @@ describe('what the master reads of a group check', () => {
 });
 
 describe('what the master reads of the surprise', () => {
-  it('shows the passive Perception and the Stealth that beats it, or "Não está escondido: nota"', () => {
-    const rows = surpriseRows(e, [
+  const R = SurpriseSuggestionReason;
+  const goblins = encounter({
+    combatants: Array.from({ length: 7 }, (_, i) =>
+      combatant({ id: `g${i + 1}`, label: `Goblin ${i + 1}`, kind: CombatantKind.NPC }),
+    ),
+  });
+  /** A hider as the server says it: its number, its Stealth and whether that beats the creature's passive Perception. */
+  const hider = (n: number, stealthTotal: number, beats = false) =>
+    create(HiderTotalSchema, { combatantId: `g${n}`, stealthTotal, beats });
+  const detail = (
+    passivePerception: number,
+    reason: SurpriseSuggestionReason,
+    hiders: ReturnType<typeof hider>[] = [],
+  ) =>
+    surpriseRows(goblins, [
       create(SurpriseSuggestionSchema, {
-        combatantId: 'h',
-        passivePerception: 10,
-        suggested: true,
-        reason: SurpriseSuggestionReason.HIDERS_BEAT,
-        hiders: [create(HiderTotalSchema, { combatantId: 'b', stealthTotal: 19, beats: true })],
+        combatantId: 'g1',
+        passivePerception,
+        reason,
+        hiders,
       }),
-      create(SurpriseSuggestionSchema, {
-        combatantId: 't',
-        passivePerception: 11,
-        reason: SurpriseSuggestionReason.NO_HIDERS,
-      }),
-    ]);
-    expect(rows.map((r) => [r.label, r.detail, r.suggested])).toEqual([
-      ['Hobgoblin', 'Percepção passiva 10 · Furtividade de Brisa 19 vence', true],
-      ['Toren', 'Percepção passiva 11 · Não está escondido: nota', false],
-    ]);
+    ])[0].detail;
+
+  it('names whom the creature notices, with each Stealth', () => {
+    expect(detail(14, R.NOTICES, [hider(1, 9), hider(3, 14)])).toBe(
+      'Percepção passiva 14. Nota Goblin 1 (Furtividade 9) e Goblin 3 (Furtividade 14).',
+    );
+    expect(detail(14, R.NOTICES, [hider(1, 9), hider(2, 25, true)])).toBe(
+      'Percepção passiva 14. Nota Goblin 1 (Furtividade 9).',
+    );
+  });
+
+  it('names three and counts the rest', () => {
+    const seven = [1, 2, 3, 4, 5, 6, 7].map((n) => hider(n, n));
+    expect(detail(14, R.NOTICES, seven)).toBe(
+      'Percepção passiva 14. Nota Goblin 1 (Furtividade 1), Goblin 2 (Furtividade 2), ' +
+        'Goblin 3 (Furtividade 3) e mais 4.',
+    );
+  });
+
+  it('says who the master said is in plain sight, in a sentence of its own', () => {
+    // A total over the passive Perception that does not beat: the master said the creature sees that one.
+    expect(detail(14, R.NOTICES, [hider(2, 19)])).toBe(
+      'Percepção passiva 14. Nota Goblin 2, que você disse estar à vista.',
+    );
+    expect(detail(14, R.NOTICES, [hider(1, 14), hider(2, 19)])).toBe(
+      'Percepção passiva 14. Nota Goblin 1 (Furtividade 14). Nota Goblin 2, que você disse estar à vista.',
+    );
+  });
+
+  it('says it notices who does not use Stealth when every hider beats it', () => {
+    const line = 'Percepção passiva 14. Nota quem não usa Furtividade.';
+    expect(detail(14, R.NOTICES, [hider(1, 19, true)])).toBe(line);
+    expect(detail(14, R.NOTICES)).toBe(line);
+  });
+
+  it('says it notices nobody, or that nobody on the other side uses Stealth', () => {
+    expect(detail(9, R.HIDERS_BEAT, [hider(1, 19, true)])).toBe(
+      'Percepção passiva 9. Não nota ninguém: a Furtividade de todos é maior.',
+    );
+    expect(detail(12, R.NO_HIDERS)).toBe(
+      'Percepção passiva 12. Ninguém do outro lado usa Furtividade.',
+    );
   });
 });

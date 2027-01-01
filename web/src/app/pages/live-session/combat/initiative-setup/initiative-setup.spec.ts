@@ -149,6 +149,11 @@ describe('InitiativeSetup', () => {
     expect(text).not.toContain('CA 12');
   });
 
+  it('says nothing of who rolled a total', () => {
+    const { el } = setup();
+    expect(el.textContent).not.toContain('rolou');
+  });
+
   it('says who the master waits for and offers to type the roll', () => {
     const { el } = setup();
     expect(el.textContent).toContain('Esperando Toren');
