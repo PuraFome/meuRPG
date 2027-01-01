@@ -405,12 +405,14 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   The buttons that give a reason for being off do nothing when pressed.
   A creature's damage lands with the roll, and its row says what it took.
   When a player rolled the cast, the card has rows for the characters that wait only.
-  The card closes when none of its damages waits, with a line that names who was applied ("Dano aplicado em Brisa e Toren.").
+  When a call or the roll of this page leaves none of its damages waiting, the card closes with a line that names who was applied ("Dano aplicado em Brisa e Toren.").
   That line takes the focus and is read once.
+  A card whose last damage was settled on another page goes with no line.
   A damage that "Desfazer" brings back waits again in a card.
   The card of a creature's action stays under its result after the last apply.
   The concentration reminders stay, one for each character, until the save is answered or the turn passes.
-  A healing card says "Rolar cura", "cura" and "aplicada" in every sentence, and its rows add the points back.
+  A healing card says "Rolar cura", "cura" and "aplicada" in every sentence.
+  A heal lands with the roll, so a healing card never waits with rows to apply.
   A spell zone's damage names the zone in its own line only ("Zona de magia: Nuvem de Adagas").
 - **Cast sheet:** levels are radio cards with `slot-dots`; a slot with none free is dashed with "Sem espaço livre"; the last slot warns in `warning-surface`.
   With Distant Spell chosen, the targets blocked as too far are the ones the server marks beyond the doubled range, and the row has no number of its own: "Longe demais, mesmo com Magia Distante".
