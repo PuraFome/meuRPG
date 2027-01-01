@@ -268,6 +268,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   A damage the master passed the turn over stays dropped, and is the next step.
   An answered question that has a "Desfazer" of its own goes back first.
   An action that passes the turn goes back with the turn.
+  Removing a combatant from a running fight has one: it puts back who left as it was (RN-22).
   What has no "Desfazer" of its own closes it, also when it passes the turn.
   A rage ended by a damage or by the master's hand comes back with its undo, except a Frenzy.
   "Deixar passar" on Shield, Parry or Hellish Rebuke, and the master's "Sem reação" on a hit, is a step of its own, answered by the player or by the master for them: the first "Desfazer" opens the question again, and the second takes back the attack or the damage that came before.
@@ -852,7 +853,17 @@ The master may take a player's character out of a running fight, at 0 hit points
 It takes what it would have at the fight's end: its effects with the time they have left, and its concentration; an effect under a concentration whose caster fell or keeps no effects, such as a monster, ends.
 What it put on the others stays on them with the time it has left, a count that ran on its turn runs then on the affected one's, and a concentration that goes on keeps the effects it held (a Hunter's Mark goes with who made it); what lasts until a turn of its own ends, even under that concentration, and so does what a concentration that does not go on held. Its areas end and let go of whoever they hold.
 Its creatures, its own mount among them, leave with it; another mount stays, whoever rode it stands on the ground, its grapples end and its open questions close, returning an Inspiration spent on one.
-A damage still to settle that names it, or one of those creatures, is settled first. It may come back as a late entry. The removal cannot be undone.
+A damage still to settle that names it, or one of those creatures, is settled first. It may come back as a late entry.
+
+The master's "Desfazer" takes back a removal from a running fight as one step, whoever left, and the creatures that left with a player's character with it.
+They stand there as before: the same hit points, conditions, effects on them and put by them on others, concentration, areas, initiative and place in the order, square, rider and mount, readied action and turn economy, and the turn is as it was.
+Nothing is rolled again, and what came before the removal can then be undone too.
+A later step of the session goes back first or closes the "Desfazer", as for any action: a player's character that came back with "Adicionar combatentes" goes back first.
+The "Desfazer" is refused, naming who and no number, when a sheet that left changed since (its hit points, or a creature healed on its owner's sheet) or is gone, and when the fight has ended.
+A creature dismissed from its owner's sheet still closes the "Desfazer", and a removal during setup has none.
+The removal's line leaves the log with the undo, and who came back is no longer among those who left at the end of the fight.
+A hidden combatant's removal, its step and its undo are the master's alone.
+What the character explored on the map stays explored, the hit points the removal wrote on a creature's own sheet stay there, and the bard's "Também nas jogadas de aliados" stays off.
 The log says "<nome> saiu do combate.": to everybody for a player's character or a creature the players see, to the master alone for one he keeps hidden. Whoever it is, an NPC, a monster or a creature that left with a character too, the lines written before read the same to each reader as before the removal: the name stays, and a creature that was hidden when it left stays unnamed to the players. The combat highlights and the session summary count them as if they had not left. The same holds for a creature its player sends away in the fight, which writes no line.
 The line also names the creatures that left with a player's character, to everybody who reads it, the table screen included.
 While the fight runs, the master and that character's player are told who left (and with which creatures) until it is in the fight again; the master still is after the end, for who receives XP.

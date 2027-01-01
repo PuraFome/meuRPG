@@ -393,11 +393,18 @@ No other player does (RN-10).
   `expires_round`, `created_round`, `consumed_at`, `cleared_at`.
 - **`combat_surprised`**: the combatants surprised at the start, primary key `combatant_id`.
 
+## `removed_rows`
+
+The copy of who `RemoveCombatant` took out of a running fight, one row for each removal, for the master's undo alone.
+`encounter_id` (`CASCADE`, indexed); `kept` (JSONB: the whole rows that went or changed, one list for each table, by its name); `home` (JSONB: how the removal left the characters and creatures outside the fight, compared before the undo).
+A row goes when its undo writes the rows back, and every row of a fight when the fight ends.
+No copy outlives a release, since a release waits until no session is open, so its rows have every column of today.
+
 ## Who reads
 
 - A hidden combatant, and every row about one (damage, states, holds, offers), never reaches a player; every new NPC is hidden (RN-10, RN-20).
 - Players read their own combatant's turn state, the log lines allowed to them, the pending damage and reactions addressed to them, and the public combat order; they never read `xp_value`, `attack_armor_class`, an NPC's HP numbers, `escape_dc`, `noticed`, `passive` or another player's roll.
 - Death saves follow the table rule `death_saves` (`visible_to_all` or `owner_and_master`), on the combatant, the log, the stream, the highlights and the summary.
-- The master reads everything in this page.
+- The master reads everything in this page but `removed_rows`, which only the undo of the removal reads: no call, stream or log does.
 - The rules a master's call went past (`rules_passed`, with the combatant that broke them) are in the payload of the action's session event, and in a `READIED` window's `trigger`; the master and that combatant's player read them ([the master's warning](../architecture/play/combat.md#the-masters-warning)).
-- The payload of `combatant_removed` in a running fight holds the name of the line (`left`, and `left_user` and `left_character` of a player's character) and `gone`, a list with every combatant whose row was deleted: `id`, `label`, `kind`, `character_id`, `user_id`, `creature_id`, `monster_key`, `summon_attack`, `hidden` and `acts_on_owner_bonus`. The log, the highlights and the summary read them from there. The event of a creature that its player sends away in a running fight (`reason` `creature_dismissed`) holds `gone` alone. A removal in setup writes neither.
+- The payload of `combatant_removed` in a running fight holds the name of the line (`left`, and `left_user` and `left_character` of a player's character) and `gone`, a list with every combatant whose row was deleted: `id`, `label`, `kind`, `character_id`, `user_id`, `creature_id`, `monster_key`, `summon_attack`, `hidden` and `acts_on_owner_bonus`. The log, the highlights and the summary read them from there. A removal that can be undone also holds `removed_rows`, the id of its copy. The event of a creature that its player sends away in a running fight (`reason` `creature_dismissed`) holds `gone` alone. A removal in setup writes neither.

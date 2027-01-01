@@ -268,6 +268,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Um dano que o mestre passou por cima ao encerrar o turno continua descartado, e é o próximo passo.
   Uma pergunta respondida que tem um "Desfazer" próprio volta antes.
   Uma ação que faz o turno passar volta junto com o turno.
+  Remover um combatente de um combate em andamento tem o seu: ele devolve quem saiu como estava (RN-22).
   O que não tem um "Desfazer" próprio fecha o desfazer, também quando faz o turno passar.
   Uma fúria encerrada por um dano ou pela mão do mestre volta com o desfazer dele, menos a de um Frenesi.
   "Deixar passar" no Escudo Arcano, no Aparar ou na Repreensão Infernal, e o "Sem reação" do mestre num acerto, é um passo próprio, respondido pelo jogador ou pelo mestre por ele: o primeiro "Desfazer" abre a pergunta de novo, e o segundo desfaz o ataque ou o dano que veio antes.
@@ -852,7 +853,17 @@ O mestre pode tirar o personagem de um jogador de um combate em andamento, mesmo
 Ele leva o que teria no fim do combate: os efeitos com o tempo que resta e a concentração; um efeito sob uma concentração cujo conjurador caiu ou não guarda efeitos, como um monstro, acaba.
 O que ele pôs nos outros continua neles com o tempo que resta, uma contagem que corria no turno dele passa a correr no turno de quem foi afetado, e uma concentração que segue mantém os efeitos que segurava (a Marca do Caçador sai com quem a fez); o que dura até um turno dele acaba, mesmo sob essa concentração, e também o que era mantido por uma concentração que não segue. As áreas dele acabam e soltam quem seguravam.
 As criaturas dele, inclusive a própria montaria, saem junto; outra montaria fica, quem o montava fica no chão, as agarradas dele acabam e as perguntas abertas se fecham, devolvendo uma Inspiração gasta numa delas.
-Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvido antes. Ele pode voltar como uma entrada tardia. A retirada não pode ser desfeita.
+Um dano ainda por resolver que o cite, ou cite uma dessas criaturas, é resolvido antes. Ele pode voltar como uma entrada tardia.
+
+O "Desfazer" do mestre volta a retirada de um combate em andamento num passo só, quem quer que tenha saído, e com ele as criaturas que saíram com o personagem de um jogador.
+Eles voltam a estar lá como antes: os mesmos pontos de vida, condições, efeitos neles e postos por eles nos outros, concentração, áreas, iniciativa e lugar na ordem, quadrado, quem montava quem, ação preparada e economia do turno, e o turno fica como estava.
+Nada é rolado de novo, e o que veio antes da retirada pode então ser desfeito também.
+Um passo posterior da sessão volta antes ou fecha o "Desfazer", como em qualquer ação: um personagem de jogador que voltou por "Adicionar combatentes" volta antes.
+O "Desfazer" é recusado, dizendo quem e nenhum número, quando uma ficha que saiu mudou desde então (os pontos de vida, ou uma criatura curada na ficha do dono) ou não existe mais, e quando o combate já acabou.
+Uma criatura dispensada pela ficha do dono continua a fechar o "Desfazer", e a retirada durante a preparação não tem "Desfazer".
+A linha da retirada sai do registro com o desfazer, e quem voltou deixa de estar entre os que saíram no fim do combate.
+A retirada de um combatente escondido, o passo dela e o desfazer dela são só do mestre.
+O que o personagem explorou no mapa continua explorado, os pontos de vida que a retirada escreveu na ficha de uma criatura ficam lá, e o "Também nas jogadas de aliados" do bardo continua desligado.
 O registro diz "<nome> saiu do combate.": a todos quando é o personagem de um jogador ou uma criatura que os jogadores veem, só ao mestre quando é uma que ele mantém escondida. Seja quem for, também um NPC, um monstro ou uma criatura que saiu junto com um personagem, as linhas escritas antes continuam iguais para cada leitor: o nome fica, e uma criatura que estava escondida quando saiu continua sem nome para os jogadores. Os destaques do combate e o resumo da sessão contam essas criaturas e personagens como se não tivessem saído. O mesmo vale para uma criatura que o próprio jogador dispensa na luta, sem linha nenhuma no registro.
 A linha também diz o nome das criaturas que saíram com o personagem de um jogador, a todos que a leem, a tela da mesa inclusive.
 Enquanto o combate corre, o mestre e o jogador daquele personagem sabem quem saiu (e com quais criaturas) até ele estar no combate de novo; o mestre continua sabendo depois do fim, para saber quem recebe XP.
