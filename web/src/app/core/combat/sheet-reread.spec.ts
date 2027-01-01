@@ -1,3 +1,4 @@
+import { nextTurn } from '../../../test-settle';
 import { SheetReread } from './sheet-reread';
 
 /** Two reads of one sheet, answered by hand, and what the sheet took. */
@@ -14,7 +15,7 @@ function twoReads() {
   read();
   const answer = async (call: number, res: string) => {
     answers[call](res);
-    await new Promise((done) => setTimeout(done));
+    await nextTurn();
   };
   return { reread, answer, taken };
 }
