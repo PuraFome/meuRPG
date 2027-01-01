@@ -243,7 +243,9 @@ export class TrapDamages {
           this.keyFor(scope, d.id),
         );
         this.combat()?.apply(res.encounter);
-        temporaryWords = temporaryTakenWords(amount, res.pending?.temporaryTaken ?? 0);
+        const target = res.encounter?.combatants.find((c) => c.id === d.combatantId);
+        const taken = res.pending?.temporaryTaken ?? 0;
+        temporaryWords = temporaryTakenWords(amount, taken, target?.hitPointsTemporary);
       } else {
         const res = await this.traps.applyDamage(
           this.campaignId(),

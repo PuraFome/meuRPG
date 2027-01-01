@@ -66,21 +66,22 @@ export function hitShort(hurt: OwnHit | 'correction'): string {
   return hurt === 'correction' ? 'ajuste do mestre' : (hurt.short ?? hurt.text);
 }
 
-/** What the temporary hit points took of a damage: "", ", 8 nos PV temporários" or ", tudo nos PV temporários". */
-export function temporaryTakenWords(amount: number, taken: number): string {
+/** What the temporary hit points took of a damage: "", ", 8 nos PV temporários" or ", tudo nos PV temporários", with what is
+ * left of them when they took it all: ", tudo nos PV temporários (restam 3)". */
+export function temporaryTakenWords(amount: number, taken: number, left = 0): string {
   if (taken <= 0) {
     return '';
   }
-  return taken >= amount ? ', tudo nos PV temporários' : `, ${taken} nos PV temporários`;
+  if (taken < amount) {
+    return `, ${taken} nos PV temporários`;
+  }
+  const rest = left === 1 ? 'resta 1' : `restam ${left}`;
+  return `, tudo nos PV temporários${left > 0 ? ` (${rest})` : ''}`;
 }
 
-/** The whole sentence of a hit, with what the temporary hit points took and, when they took it all, what is left of
- * them: "..., tudo nos PV temporários (restam 3).". */
+/** The whole sentence of a hit, with what the temporary hit points took. */
 export function ownHitSentence(hit: OwnHit, temporaryLeft: number): string {
   const { amount = 0, temporaryTaken = 0 } = hit;
-  const words = temporaryTakenWords(amount, temporaryTaken);
-  const all = words !== '' && temporaryTaken >= amount;
-  const rest = temporaryLeft === 1 ? 'resta 1' : `restam ${temporaryLeft}`;
-  const left = all && temporaryLeft > 0 ? ` (${rest})` : '';
-  return `${hit.text.slice(0, -1)}${words}${left}.`;
+  const words = temporaryTakenWords(amount, temporaryTaken, temporaryLeft);
+  return `${hit.text.slice(0, -1)}${words}.`;
 }

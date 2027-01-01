@@ -201,7 +201,7 @@ describe('TrapDamages', () => {
           useValue: fakeCombatClient({
             applyDamage: async (_c: string, _e: string, _id: string, amount?: number) => (
               calls.push(amount),
-              { encounter: { id: 'enc' } }
+              { encounter: { id: 'enc', combatants: [] } }
             ),
           }),
         },
