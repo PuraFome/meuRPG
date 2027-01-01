@@ -20,7 +20,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { holdSecondTap } from '../attack-sheet/hold-second-tap';
 import { FocusAfter } from '../focus-after';
-import { namedByKind } from '../unplaced/unplaced-notice';
+import { kindsOf, namedByKind } from '../unplaced/unplaced-notice';
 
 /** A creature, or a band in one change, to show or to hide again. */
 export interface Reveal {
@@ -81,7 +81,7 @@ export class BandLine {
               Todos os escondidos {{ hidden().length }}
             </button>
             <mat-divider />
-            @for (kind of kinds(); track kind.key) {
+            @for (kind of kinds(); track kind.members[0].id) {
               <button mat-menu-item type="button" (click)="reveal(kind.members)">
                 {{ kind.label }} @if (kind.members.length > 1) { {{ kind.members.length }} }
               </button>
@@ -154,15 +154,9 @@ export class HiddenBand {
       ? this.encounter().combatants.filter((c) => c.hidden && c.kind === CombatantKind.NPC)
       : [],
   );
-  /** By the bestiary's creature and the name without its number. */
-  protected readonly kinds = computed(() => {
-    const kinds = new Map<string, ReturnType<typeof this.hidden>>();
-    for (const c of this.hidden()) {
-      const key = `${c.bestiaryCreatureKey}|${c.label.replace(/ \d+$/, '')}`;
-      kinds.set(key, [...(kinds.get(key) ?? []), c]);
-    }
-    return [...kinds].map(([key, members]) => ({ key, members, label: namedByKind(members) }));
-  });
+  protected readonly kinds = computed(() =>
+    kindsOf(this.hidden()).map((members) => ({ members, label: namedByKind(members) })),
+  );
   private readonly turn = computed(() => {
     const e = this.encounter();
     return `${e.round}:${e.currentCombatantId}:${e.masterTurn}`;

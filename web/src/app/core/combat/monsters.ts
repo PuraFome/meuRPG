@@ -108,7 +108,7 @@ export function becomesText(base: string, count: number): string {
 }
 
 /**
- * "Bandido 1 a 3", "Bandido 1 e 2", "Ogro": the monsters of one creature as the end-of-combat XP lists them (E10-08 state 9).
+ * "Bandido 1 a 3", "Bandido 1, 2 e 5" (with a gap), "Ogro": the monsters of one creature as the end-of-combat XP lists them (E10-08 state 9).
  * Labels that do not share a base name and a number (a renamed monster) are listed one by one.
  */
 export function groupLabel(labels: readonly string[]): string {
@@ -121,7 +121,8 @@ export function groupLabel(labels: readonly string[]): string {
     return labels.join(', ');
   }
   const numbers = parts.map((p) => Number(p![2])).sort((a, b) => a - b);
-  return numbers.length === 2
-    ? `${base} ${numbers[0]} e ${numbers[1]}`
-    : `${base} ${Math.min(...numbers)} a ${Math.max(...numbers)}`;
+  const run = numbers[numbers.length - 1] - numbers[0] === numbers.length - 1;
+  return numbers.length > 2 && run
+    ? `${base} ${numbers[0]} a ${numbers[numbers.length - 1]}`
+    : `${base} ${listWithE(numbers.map(String))}`;
 }

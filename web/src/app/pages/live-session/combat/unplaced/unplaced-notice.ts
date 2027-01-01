@@ -14,15 +14,19 @@ import { listNames } from '../../../../core/combat/joint-turn';
 import { groupLabel } from '../../../../core/combat/monsters';
 import { FocusAfter } from '../focus-after';
 
-/** "Goblin 1 e 2 e Ogro": the copies of one name together. */
-export function namedByKind(list: readonly Combatant[]): string {
-  const kinds = new Map<string, string[]>();
+/** The copies of one creature together: the same one of the bestiary and the same name without its number. */
+export function kindsOf(list: readonly Combatant[]): Combatant[][] {
+  const kinds = new Map<string, Combatant[]>();
   for (const c of list) {
-    const base = c.label.replace(/ \d+$/, '');
-    kinds.set(base, [...(kinds.get(base) ?? []), c.label]);
+    const key = `${c.bestiaryCreatureKey}|${c.label.replace(/ \d+$/, '')}`;
+    kinds.set(key, [...(kinds.get(key) ?? []), c]);
   }
-  return listNames([...kinds.values()].map(groupLabel));
+  return [...kinds.values()];
 }
+
+/** "Goblin 1 e 2 e Ogro". */
+export const namedByKind = (list: readonly Combatant[]) =>
+  listNames(kindsOf(list).map((kind) => groupLabel(kind.map((c) => c.label))));
 
 /**
  * Who has no square (#1683), the master's alone. Before the combat begins it says where the app will put each NPC; once it
