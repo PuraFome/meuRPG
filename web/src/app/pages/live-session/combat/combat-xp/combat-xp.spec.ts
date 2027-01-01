@@ -410,6 +410,27 @@ describe('CombatXp (E7-06)', () => {
     });
   });
 
+  describe('a fight whose defeated give no XP (#1911)', () => {
+    const worthless = [{ ...goblins[0], xpValue: 0 }, ...party];
+
+    it('leaves no line after "Agora não"', async () => {
+      const { fixture, el } = setup(worthless);
+      await ready(fixture);
+      notNow(el).click();
+      await ready(fixture);
+      expect(text(el)).not.toContain('XP do combate ainda não dado');
+      expect(states.at(-1)).toBe('none');
+    });
+
+    it('has no reminder line', async () => {
+      const { fixture, el } = setup(worthless);
+      fixture.componentRef.setInput('reminder', true);
+      await ready(fixture);
+      expect(text(el)).not.toContain('XP do combate ainda não dado');
+      expect(states.at(-1)).toBe('none');
+    });
+  });
+
   describe('"Agora não"', () => {
     it('leaves the quiet line, with the focus on it, and gives nothing', async () => {
       const { fixture, el } = setup();
