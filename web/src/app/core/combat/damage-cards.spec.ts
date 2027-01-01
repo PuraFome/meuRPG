@@ -131,6 +131,19 @@ describe('damageCards: one card for one roll', () => {
     expect(damageCards([], third, done, order)).toEqual([]);
   });
 
+  it('shows the row of a damage that left the list before its number was known, once it is', () => {
+    const all = [damage('b', 'brisa'), damage('f', 'folha'), damage('t', 'toren')];
+    const first = damageCards(all, [], none, order);
+    const second = damageCards(all.slice(1), first, none, order);
+    expect(second[0].members.map((m) => [m.p.id, m.away])).toEqual([
+      ['b', true],
+      ['f', undefined],
+      ['t', undefined],
+    ]);
+    const third = damageCards(all.slice(1), second, new Map([['b', 39]]), order);
+    expect(third[0].members[0]).toMatchObject({ done: 39 });
+  });
+
   it('makes a member wait again when an undo brings it back', () => {
     const all = [damage('b', 'brisa'), damage('f', 'folha')];
     const first = damageCards(all, [], none, order);

@@ -177,7 +177,8 @@ describe('PendingDamages: one card for one roll', () => {
     const s = setup(cone());
     const [card, toren] = [s.cards()[0], s.more('t')];
     s.answers(api.applyDamage);
-    api.applyDamage.mockImplementationOnce(api.applyDamage.getMockImplementation()!);
+    const answer = api.applyDamage.getMockImplementation() as (...args: unknown[]) => void;
+    api.applyDamage.mockImplementationOnce(answer);
     api.applyDamage.mockImplementationOnce(async () => {
       throw new ConnectError('no', Code.Internal);
     });

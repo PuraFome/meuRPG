@@ -12,6 +12,8 @@ export type Done = number | 'skipped';
 export interface CardMember {
   readonly p: PendingDamage;
   readonly done?: Done;
+  /** It left the list and what became of it is not known (yet): not drawn, but remembered. */
+  readonly away?: true;
 }
 
 /** One card of damage: the members of a roll that the server makes for all of them, or one damage alone. */
@@ -52,10 +54,12 @@ function membersOf(
   order: readonly string[],
 ): CardMember[] {
   const ids = new Set(waiting.map((p) => p.id));
-  const gone = (before?.members ?? []).flatMap(({ p }) => {
-    const what = done.get(p.id);
-    return what === undefined || ids.has(p.id) ? [] : [{ p, done: what }];
-  });
+  const gone = (before?.members ?? [])
+    .filter(({ p }) => !ids.has(p.id))
+    .map(({ p }): CardMember => {
+      const what = done.get(p.id);
+      return what === undefined ? { p, away: true } : { p, done: what };
+    });
   return [...waiting.map((p): CardMember => ({ p })), ...gone].sort(
     (a, b) => order.indexOf(a.p.targetId) - order.indexOf(b.p.targetId),
   );
