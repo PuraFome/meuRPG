@@ -91,7 +91,7 @@ describe('PlayerVitals: what the card says when the hit points change', () => {
 
   it('leaves the hit to the turn card and the strip while a fight says it (#1920)', () => {
     const { fixture, vitals } = setup();
-    fixture.componentRef.setInput('saidElsewhere', true);
+    fixture.componentRef.setInput('saidElsewhere', 'strip');
     fixture.componentRef.setInput('lastHit', hit);
     vitals(2, 12);
     fixture.detectChanges();
@@ -103,12 +103,31 @@ describe('PlayerVitals: what the card says when the hit points change', () => {
 
   it('says no hit either when the log arrives after the numbers (#1920)', () => {
     const { fixture, vitals } = setup();
-    fixture.componentRef.setInput('saidElsewhere', true);
+    fixture.componentRef.setInput('saidElsewhere', 'strip');
     vitals(2, 12);
     fixture.detectChanges();
     expect(say(fixture)).toBe('12 de 21 pontos de vida, 0 temporários.');
     fixture.componentRef.setInput('lastHit', hit);
     fixture.detectChanges();
     expect(say(fixture)).toBe('');
+  });
+
+  // The fight page: a change is said once. The card's line or block is a live region of its own; the bar says only the hit.
+  describe.each([
+    ['card', '', ''],
+    ['bar', '12 de 21 pontos de vida, 0 temporários.', '21 de 21 pontos de vida, 0 temporários.'],
+  ] as const)('with the numbers said by the %s (#1920)', (who, hurt, healed) => {
+    it('for a hit, a cure and a correction', () => {
+      const { fixture, vitals } = setup();
+      fixture.componentRef.setInput('saidElsewhere', who);
+      fixture.componentRef.setInput('lastHit', hit);
+      vitals(2, 12);
+      fixture.detectChanges();
+      expect(say(fixture)).toBe(hurt);
+      // A cure and the master's correction reach the vitals alike: new numbers.
+      vitals(3, 21);
+      fixture.detectChanges();
+      expect(say(fixture)).toBe(healed);
+    });
   });
 });

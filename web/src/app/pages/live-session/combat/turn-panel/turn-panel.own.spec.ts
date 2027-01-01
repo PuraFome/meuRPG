@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { CombatantKind, CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import type { SaidElsewhere } from '../../../../core/combat/hit-news';
 import { TurnPanel } from './turn-panel';
 
 /** The player's own numbers in the turn card on a phone, and what a hit does to them (#1920). */
@@ -10,9 +12,11 @@ describe('TurnPanel: the own numbers and a hit', () => {
   const plain = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
   // A phone: from 1024px the own turn is the bar.
+  let desktop = false;
   beforeEach(() => {
+    desktop = false;
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: false,
+      matches: desktop && query === '(min-width: 1024px)',
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -39,9 +43,11 @@ describe('TurnPanel: the own numbers and a hit', () => {
     fixture.componentRef.setInput('armorClass', 12);
     fixture.componentRef.setInput('hitPoints', { current: 19, max: 24, temporary: 8 });
     fixture.componentRef.setInput('hurt', hit ? { id: '1', text } : null);
+    const said = signal<SaidElsewhere>(false);
+    fixture.componentRef.setInput('numbersSaid', said);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { el, block: () => el.querySelector('app-own-numbers.block') };
+    return { fixture, said, el, block: () => el.querySelector('app-own-numbers.block') };
   }
 
   it('gives the card off the turn a block, in a live region, with the numbers', () => {
@@ -72,5 +78,36 @@ describe('TurnPanel: the own numbers and a hit', () => {
   it('keeps the block for a character that is down on its own turn', () => {
     const { block } = setup('pen', false, { state: CombatantState.DOWN });
     expect(plain(block())).toContain('CA 12');
+  });
+
+  it('reads only what changed, so the line is not news again when the hit leaves', () => {
+    const { block } = setup('g');
+    expect(block()?.getAttribute('aria-atomic')).toBe('false');
+  });
+
+  it('tells who says the numbers: the card, or from 1024px the bar of the own turn', () => {
+    expect(setup('g').said()).toBe('card');
+    expect(setup('pen').said()).toBe('card');
+    desktop = true;
+    TestBed.resetTestingModule();
+    expect(setup('g').said()).toBe('card');
+    const own = setup('pen');
+    expect(own.said()).toBe('bar');
+    expect(own.el.querySelector('app-own-numbers')).toBeNull();
+    own.fixture.destroy();
+    expect(own.said()).toBe(false);
+  });
+
+  it('says a correction once, in the block and on the bar', () => {
+    const sentence = 'O mestre ajustou os seus PV.';
+    for (const turn of ['g', 'pen']) {
+      desktop = turn === 'pen';
+      TestBed.resetTestingModule();
+      const { fixture, el } = setup(turn);
+      fixture.componentRef.setInput('hurt', 'correction');
+      fixture.detectChanges();
+      const statuses = [...el.querySelectorAll('[role=status]')];
+      expect(statuses.filter((s) => plain(s).includes(sentence))).toHaveLength(1);
+    }
   });
 });
