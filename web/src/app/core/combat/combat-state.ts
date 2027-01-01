@@ -277,7 +277,14 @@ export class CombatState {
     }
     if (current && current.id !== next?.id) {
       this.left.add(current.id);
+      this.forgetHit();
     }
+  }
+
+  /** A hit is news of its own fight only. */
+  private forgetHit(): void {
+    this.ownHit.set(null);
+    this.hurt.set(null);
   }
 
   /** Call just before asking the server for the combat; give the ticket to
@@ -390,6 +397,7 @@ export class CombatState {
     this.letGo.clear();
     this.reactionNotice.set(null);
     this.passedAloneIds.set(new Set());
+    this.forgetHit();
     this.known.set(false);
     this.encounter.set(null);
     this.turnLeft.follow(null);

@@ -72,7 +72,10 @@ export class CombatCalls {
     if (said && said.turn !== null) {
       over ||= said.turn !== turn || (said.damage && this.damageShown && damageWaits === false);
     }
-    this.damageShown = damageWaits ?? this.damageShown;
+    // Not while the refusal's own read is out: that read may already show the damage applied.
+    if (!said || said.turn !== null) {
+      this.damageShown = damageWaits ?? this.damageShown;
+    }
     if (!over) {
       return null;
     }

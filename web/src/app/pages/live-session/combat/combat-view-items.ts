@@ -20,6 +20,7 @@ import {
   type PendingDamage,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
+import { waitingQuestion } from '../../../core/combat/waiting-question';
 import { removeErrorWords } from '../../../core/combat/take-out-errors';
 import { focusOpenTab } from './area-turn-notice/area-turn-notice';
 import { CombatItems } from './combat-items';
@@ -365,13 +366,16 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');
 
-  /** "Responder" from another tab: the sheet of what waits opens again. */
+  /** "Responder" from another tab: the sheet of what waits opens again, in the order that gives the strip its title
+   * (`pageQuestion`): a window or an offer, a contest, a held roll. */
   answerAsked(): void {
-    if (this.contest.pending().length > 0) {
-      this.contest.answerPending();
-    } else if (!this.openHeldRoll()) {
+    if (waitingQuestion(this.encounter())) {
       this.sheets.reactions.openAgain();
       this.sheets.opportunities.openAgain();
+    } else if (this.contest.pending().length > 0) {
+      this.contest.answerPending();
+    } else {
+      this.openHeldRoll();
     }
   }
 
