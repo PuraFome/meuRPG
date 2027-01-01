@@ -167,6 +167,16 @@ export function placedHint(
   );
 }
 
+/** The line over the buttons once the place is picked: how many the reader sees in the area (`undefined`: not answered yet). */
+export function seenText(n: number | undefined): string {
+  if (n === undefined) {
+    return 'Vendo quem está na área…';
+  }
+  return n
+    ? `Você vê ${n} ${n === 1 ? 'criatura' : 'criaturas'} na área.`
+    : 'Você não vê ninguém na área.';
+}
+
 /** Why "Confirmar local" is not ready: nothing placed yet. */
 export function notPlacedReason(placement: AreaPlacement): string {
   return placement === AreaPlacement.DIRECTION

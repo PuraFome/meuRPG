@@ -49,6 +49,7 @@ import { AreaList } from '../../../../shared/area-picker/area-list';
 import { AreaCastNote } from '../../../../shared/area-picker/area-cast-note';
 import { AreaNotice } from '../../../../shared/area-picker/area-notice';
 import { AreaRefusal } from '../../../../shared/area-picker/area-refusal';
+import { AreaSeenLine } from '../../../../shared/area-picker/area-seen-line';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { AreaStep } from '../../../../shared/area-picker/area-step';
 import { WallControls } from '../../../../shared/area-picker/wall-controls';
@@ -94,6 +95,7 @@ import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warn
     AreaList,
     AreaNotice,
     AreaRefusal,
+    AreaSeenLine,
     AreaMap,
     AreaStep,
     CastWaitRegion,

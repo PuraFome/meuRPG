@@ -121,6 +121,7 @@
     </div>
   } @else {
   <div foot class="foot" [class.foot--pair]="flow.step() !== 'list'">
+    <app-area-seen-line [flow]="flow" [placement]="placement" />
     @if (release) {
       <p class="footnote" role="status" data-testid="release-foot">{{ foot }}</p>
     }
