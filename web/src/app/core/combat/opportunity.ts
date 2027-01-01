@@ -74,6 +74,11 @@ export function attackWaits(e: Encounter, offer: OpportunityOffer): boolean {
   if (held?.kind === HeldRollKind.WEAPON_ATTACK && held.targetId === offer.moverId) {
     return true;
   }
+  return rolledOnWindow(e, offer);
+}
+
+/** Whether the offer's attack was rolled and waits on a window of its roll: the one who attacks has acted. */
+export function rolledOnWindow(e: Encounter, offer: OpportunityOffer): boolean {
   return holdingWindows(e).some(
     (w) =>
       w.trigger?.actorId === offer.reactorId &&

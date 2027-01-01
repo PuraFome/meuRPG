@@ -9,7 +9,7 @@ import {
 import { EffectPhase } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ofThe } from './move-plan';
 import { listNames, turnMembers } from './joint-turn';
-import { offersToAnswer, reactorIsMasters } from './opportunity';
+import { offersToAnswer, reactorIsMasters, rolledOnWindow } from './opportunity';
 import {
   MASTER_WAIT_TITLE,
   cameToMaster,
@@ -41,7 +41,7 @@ export function heldReason(e: Encounter, open = holdingWindows(e)): string {
   ) {
     return 'Responda ao pedido acima.';
   }
-  if (new Set(open.map((w) => w.reactorId)).size > 1) {
+  if (open.some(mastersRoll) || new Set(open.map((w) => w.reactorId)).size > 1) {
     const offers = offersToAnswer(e).filter((o) => open.some((w) => w.id === o.id));
     return `${tableWaits(e, open, offers).text}.`;
   }
@@ -93,20 +93,27 @@ interface Awaited {
   readonly late: boolean;
 }
 
-/** How long the players' joined names may be before the rest is a count: the band is one line on a phone. */
-const NAMES_FIT = 30;
-
-/** How many of these names fit, always at least one. */
-function fitting(names: readonly string[]): number {
-  let n = 1;
-  while (n < names.length && listNames(names.slice(0, n + 1)).length <= NAMES_FIT) {
-    n++;
-  }
-  return Math.min(n, names.length);
+/** Repreensão Infernal's aggressor's save: the master's own roll. */
+function mastersRoll(w: ReactionWindow): boolean {
+  return w.secondStep && w.prompt.case === 'hellishRebukeSave';
 }
 
-/** Everybody awaited by these windows and offers, each once, in initiative order. An offer's own window says only that
- * it is late. */
+/** How long a group's joined names may be before the rest is a count: the band is one line on a phone. */
+const NAMES_FIT = 30;
+
+/** The names that fit `room`, whole and at least one, then how many more. */
+function cut(names: readonly string[], room = NAMES_FIT): string {
+  let n = 1;
+  while (n < names.length && listNames(names.slice(0, n + 1)).length <= room) {
+    n++;
+  }
+  return names.length > n
+    ? `${names.slice(0, n).join(', ')} e mais ${names.length - n}`
+    : listNames(names);
+}
+
+/** Everybody awaited by these windows and offers, each once, in initiative order. An offer is never late, and the
+ * reactor of one whose attack waits on a window has acted. */
 function awaitedOf(
   e: Encounter,
   windows: readonly ReactionWindow[],
@@ -121,12 +128,14 @@ function awaitedOf(
         masters: !w.reactorIsPlayer && !combatantIsPlayer(e, w.reactorId),
         late: cameToMaster(w),
       })),
-    ...offers.map((o) => ({
-      id: o.reactorId,
-      label: o.reactorLabel,
-      masters: reactorIsMasters(e, o),
-      late: e.reactionWindows.some((w) => w.id === o.id && cameToMaster(w)),
-    })),
+    ...offers
+      .filter((o) => !rolledOnWindow(e, o))
+      .map((o) => ({
+        id: o.reactorId,
+        label: o.reactorLabel,
+        masters: reactorIsMasters(e, o),
+        late: false,
+      })),
   ];
   const once = new Map<string, Awaited>();
   for (const a of all) {
@@ -144,16 +153,21 @@ interface Part {
 
 /** The players' pieces: the late ones the master may answer for, and the others; who comes first opens. */
 function playerParts(players: readonly Awaited[]): Part[] {
-  const named = players.slice(0, fitting(players.map((p) => p.label)));
-  const more = players.length - named.length;
-  const groups = [...new Set(named.map((p) => p.late))];
-  return groups.map((late, i) => {
-    const names = named.filter((p) => p.late === late).map((p) => p.label);
-    const said =
-      more > 0 && i === groups.length - 1 ? `${names.join(', ')} e mais ${more}` : listNames(names);
-    const joined = late ? `responder por ${said}` : `a reação de ${said}`;
+  const groups = [...new Set(players.map((p) => p.late))];
+  return groups.map((late) => {
+    const names = players.filter((p) => p.late === late).map((p) => p.label);
+    const joined = `${late ? 'responder por' : 'a reação de'} ${cut(names, NAMES_FIT / groups.length)}`;
     return { alone: late ? `Falta ${joined}` : `Esperando ${joined}`, joined };
   });
+}
+
+/** Two or more pieces: "Falta …, … e …", with a comma before the last "e" when an earlier piece has its own. */
+function together(parts: readonly Part[]): string {
+  const said = parts.map((p) => p.joined);
+  const head = said.slice(0, -1);
+  return head.some((s) => s.includes(' e '))
+    ? `Falta ${head.join(', ')}, e ${said.at(-1)}`
+    : `Falta ${listNames(said)}`;
 }
 
 /**
@@ -167,7 +181,7 @@ export function tableWaits(
   windows: readonly ReactionWindow[] = holdingWindows(e),
   offers: readonly OpportunityOffer[] = offersToAnswer(e),
 ): { readonly text: string; readonly roll: boolean } {
-  const rolls = windows.filter((w) => w.secondStep && w.prompt.case === 'hellishRebukeSave');
+  const rolls = windows.filter(mastersRoll);
   const aggressors = rolls.flatMap((w) =>
     w.prompt.case === 'hellishRebukeSave' ? [w.prompt.value.aggressorLabel] : [],
   );
@@ -181,7 +195,7 @@ export function tableWaits(
     const roll = `o teste ${ofThe([...new Set(aggressors)])}`;
     parts.push({ alone: `Falta ${roll}`, joined: roll });
   }
-  const mine = listNames(awaited.filter((a) => a.masters).map((a) => a.label));
+  const mine = cut(awaited.filter((a) => a.masters).map((a) => a.label));
   // The Legendary Resistance window has no reactor: it is the master's alone to answer.
   const asked = windows.some(
     (w) => w.kind === ReactionKind.MASTER_CHECK || w.kind === ReactionKind.LEGENDARY_RESISTANCE,
@@ -192,8 +206,7 @@ export function tableWaits(
     parts.push({ alone: 'Esperando a sua resposta', joined: 'a sua resposta' });
   }
   parts.push(...playerParts(awaited.filter((a) => !a.masters)));
-  const text =
-    parts.length > 1 ? `Falta ${listNames(parts.map((p) => p.joined))}` : (parts[0]?.alone ?? '');
+  const text = parts.length > 1 ? together(parts) : (parts[0]?.alone ?? '');
   return { text, roll: rolls.length > 0 };
 }
 

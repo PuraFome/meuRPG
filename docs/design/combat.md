@@ -151,10 +151,12 @@ On a player character's turn the master's "Turno" leads with that character's ca
   Then the master's creatures ("a sua reação (Mago 1)"), or his question ("a sua resposta").
   Then the players, each once, in initiative order: "responder por Pensantus" for the late ones, who the master may answer for, and "a reação de Tor" for the others; the group of who comes first opens.
   An offer's player is named by the character.
-  The names fit 30 characters, at least one of them; the rest is a count ("e mais 2").
+  An offer is never late, and one whose attack waits on a window names that window's reactor alone.
+  The master's creatures, and each group of players, list whole names within 30 characters (15 for each when both groups are there), at least one, and count their own rest ("e mais 2").
   One piece alone reads "Falta …" or "Esperando …" ("Esperando a sua reação: Mago 1"); two or more read "Falta …, … e …".
+  When a piece before the last has its own "e", a comma comes before the last: "…, e …".
   The line of a readied window ("Pensantus está no mapa", "rola o dado") shows only while that player alone is awaited.
-  A master's action held by two or more open windows says the same sentence.
+  A master's action held by the windows of two or more people, or by the master's own roll, says the same sentence.
   A player's line on a sheet is the server's, or "Esperando o mestre.".
   The sheet goes on to the damage when the answer comes, and reads again by itself when a read fails.
   The queue focuses its first card also when that roll arrives on the window the player answered.

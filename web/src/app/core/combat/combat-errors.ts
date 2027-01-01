@@ -237,7 +237,7 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   ],
   [
     EncounterBlockedReason.OPPORTUNITY_PENDING,
-    'Esperando a reação do mestre: um ataque de oportunidade ainda não foi respondido.',
+    'Um ataque de oportunidade ainda espera resposta.',
   ],
   [
     EncounterBlockedReason.NOT_ENDED,
