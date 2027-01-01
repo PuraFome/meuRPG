@@ -7,6 +7,7 @@ import {
   AttackOutcome,
   type AttackRoll,
   type CombatantState,
+  type Encounter,
   EncounterStatus,
   type PendingDamage,
   PendingDamageStatus,
@@ -20,6 +21,7 @@ import {
   stageAfterRoll,
   waitsForSomething,
 } from '../../../../core/combat/attack-flow';
+import { castConditions } from '../../../../core/combat/cast-conditions';
 import { castRows, effectSentence } from '../../../../core/combat/cast-flow';
 import { awaitedLine } from '../../../../core/combat/reaction-master';
 import type { CombatClient } from '../../../../core/combat/combat-client';
@@ -58,6 +60,9 @@ export interface ReleaseResultInput {
   readonly name: string;
   readonly targetLabel: string;
   readonly rolled: ReleaseRolled;
+  /** The page's combat before the use was sent: a player's new conditions are read against it. */
+  readonly before?: Encounter | null;
+  readonly master?: boolean;
   readonly kind: ReadiedKind | undefined;
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
@@ -73,6 +78,14 @@ const missedAll = (cast: SpellCast | undefined) =>
 /** The damages that are still the readier's to roll: the ones that wait, but not one rolled that only waits for the master. */
 export function stillToRoll(pendings: readonly PendingDamage[]): PendingDamage[] {
   return openPendingDamages(pendings).filter((p) => p.status !== PendingDamageStatus.ROLLED);
+}
+
+function conditionsOf(input: ReleaseResultInput): ReadonlyMap<string, string> {
+  const { cast } = input.rolled;
+  const now = input.state.encounter();
+  return cast && now
+    ? castConditions(cast, input.before ?? null, now, input.attackerId, !!input.master)
+    : new Map();
 }
 
 const onlyDamages = (r: ReleaseRolled) => !r.cast && !r.attackRoll && !!r.castResume?.length;
@@ -117,8 +130,15 @@ export class ReleaseResult {
     }
     return out;
   });
+  /** The line of the condition each failed save gave, by combatant id (`castConditions`). */
+  private readonly conditions: ReadonlyMap<string, string>;
   readonly castRows = computed(() =>
-    this.cast ? castRows(this.cast, this.castDamage.pendings(), this.labels()) : [],
+    this.cast
+      ? castRows(this.cast, this.castDamage.pendings(), this.labels()).map((r) => {
+          const line = this.conditions.get(r.id);
+          return line ? { ...r, lines: [...r.lines, line] } : r;
+        })
+      : [],
   );
   readonly nextRoll = computed(() => nextRollOf(this.castDamage.groups(), this.labels()));
   readonly castSentence = computed(() => {
@@ -158,6 +178,7 @@ export class ReleaseResult {
     this.fromDamages = onlyDamages(rolled);
     this.actionName = input.name;
     this.revision = input.state.encounter()?.revision ?? 0;
+    this.conditions = conditionsOf(input);
     this.targetLabel = computed(() => input.targetLabel);
     this.state = new AttackState({
       campaignId: input.campaignId,

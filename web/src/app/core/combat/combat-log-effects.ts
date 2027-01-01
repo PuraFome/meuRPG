@@ -146,9 +146,10 @@ function saveHarm(fx: CombatLogEffect): string {
   if (!zoneMeeting(fx)) {
     return '';
   }
-  const dealt = fx.amount || fx.damageTypePt ? `sofreu ${harmText(fx)}` : null;
+  const dealt = fx.amount || fx.damageTypePt ? harmText(fx) : null;
   const harm = unsettledHarm(fx) ?? dealt;
-  return harm ? `: ${harm}` : '';
+  // A save Resistência Lendária made a success already has a colon.
+  return harm ? `${fx.resisted ? ',' : ':'} ${harm}` : '';
 }
 
 /** The damage of an effect. A damage that waits (a zone's, or one a mark opens when its bearer moves, `reason` moved)
@@ -157,15 +158,11 @@ function damageLine(fx: CombatLogEffect, ctx: LogContext): string {
   const moved = fx.reason === 'moved';
   const met = moved ? 'se moveu' : zoneMeeting(fx);
   const of = moved ? ` de ${fx.sourceNamePt}` : '';
-  const unsettled = met ? unsettledHarm(fx, of) : null;
-  if (unsettled) {
-    return `${upFirst(effectTargets(fx, ctx))} ${met}: ${unsettled}`;
-  }
   const harm = harmText(fx);
-  return (
-    zoneCatch(fx, ctx, `sofreu ${harm}`) ??
-    `${fx.sourceNamePt} causou ${harm} ${effectTargets(fx, ctx, 'a')}`
-  );
+  const said = (met ? unsettledHarm(fx, of) : null) ?? (zoneMeeting(fx) ? harm : null);
+  return said
+    ? `${upFirst(effectTargets(fx, ctx))} ${met}: ${said}`
+    : `${fx.sourceNamePt} causou ${harm} ${effectTargets(fx, ctx, 'a')}`;
 }
 
 const EFFECT_LINES: Partial<Record<CombatLogEffectChange, EffectLine>> = {

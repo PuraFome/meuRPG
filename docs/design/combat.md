@@ -203,12 +203,17 @@ The master casts any spell of the NPC on turn from its card (`npc-card`, `npc-sp
 - **Levels.** One line for each: "Truques", "1º", "2º"…, and for innate casting "À vontade" and "Por dia". It shows the NPC's slots as dots and in words, or where the slot comes from ("Sem espaço de 1º: gasta um de 2º.", "Espaços de pacto de 3º: …"), and folded it names its spells. Levels start folded, unless there is only one.
 - **Rows.** Each spell is one button: the name, "Ação" or "Bônus" with its economy mark, the hourglass for concentration; a legend under the list says the marks. A spell that only the turn's economy turns off keeps its row, with the `gavel`, and one line above the list says why and "O app avisa antes de conjurar.". Any other spell that cannot be cast is off and says why.
 - **"Fora desta lista"** (a fold) names what has no row: the attack cantrips of a full sheet (they are under "Ataque"), the reactions, and the spells that take too long for a fight. A stat block caster's attack cantrips are rows of "Truques" and open the cast sheet, which rolls to hit. A cantrip is an attack whose key is a spell's ("spell:…").
-A creature's own attack that rolls as a spell attack (the lamia's touch, an SRD or a table creature's) is no cantrip: the row, the fold, the attack's sheet and the band of a held one do not call it one.
 A surprised NPC has "Usar" off on its other actions, with the reason of its attack roll.
-In the cast result, a target that failed its save and took the lasting effect reads the condition it gave ("Condição Paralisado."): the master from the effect of this spell and caster, a player only what the target has now and did not have before.
-A cast the app did not apply (no damage, attack, save or effect) has the spell's text folded under the result, outside the region read aloud; a teleport to a picked square is applied.
 - **What a row opens.** On a map, an area spell placed on it opens the master's area dialog (`area-cast/master-area-cast`), with the slot picker above the steps: the lowest free slot is chosen, and another slot asks the preview again, with "Conjurar" waiting for it. A cantrip or a spell cast through a grant has no picker. Revivificar opens its own sheet. Every other spell opens the cast sheet of the players, with the NPC's slots and spell attack bonus.
 - **The cast sheet for an NPC** has the NPC's name at the start of the subtitle, and its target list says "você vê todos", tags the hidden combatants and, without a map, says that the master decides who is in reach. The SRD summoning spells that the app records ask for no target, and a table's own summoning spell draws no list either, since it targets the caster alone. The other SRD conjure spells keep naming a target. The result speaks of the NPC by name ("A ação do Fanático do culto foi usada."), says "A magia foi conjurada: você resolve o efeito." for an effect the app does not apply, adds "As criaturas entram por “Adicionar combatentes”." for an SRD summoning spell (not for a table's own), and closes with "Fechar". The focus goes back to the spell's row, or to its level.
+
+### What a cast's result says
+
+These hold for the master and for a player.
+
+A creature's own attack that rolls as a spell attack (the lamia's touch, an SRD or a table creature's) is no cantrip: the row, the fold, the attack's sheet and the band of a held one do not call it one.
+In the cast result, and in the result of a released held spell, a target that failed its save and took the lasting effect reads the condition it gave ("Condição Paralisado."): the master from the effect of this spell and caster, a player only what the target has now and did not have before.
+A cast the app did not apply (no damage, attack, save or effect) has the spell's text folded under the result, outside the region read aloud; a teleport to a picked square is applied.
 
 ### A cast that waits for an answer
 
@@ -496,7 +501,7 @@ On a phone, when a square is chosen and the cost card would cover it, the page s
 
 The areas Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire and Flaming Sphere keep on the map (RN-37) are a layer of `app-combat-map-card` (`app-zone-layer`), drawn from the squares the server sent, under the tokens and over the fog drawing; it takes no pointer and is `aria-hidden`, because the list is its accessible twin.
 A cast from the screens lays the zone at the point picked on the map, or around the caster.
-The log's line of a zone's saving throw ends in the damage the server sends to that reader ("…: sofreu 5 de dano radiante", "…: o dano ainda vai ser rolado", "…: o dano foi descartado").
+The log's line of a zone's saving throw ends in the damage the server sends to that reader ("…: 5 de dano radiante", "…: o dano ainda vai ser rolado", "…: o dano foi descartado").
 Flaming Sphere takes a free square and asks who is near it (the server's `near_ft`): its two steps are "Onde ela aparece" (hint "Toque num espaço livre a até 18 m de você.") and "Quem está perto dela": one row of steps in the player's sheet, a title over each column in the master's dialog. A refused square says why in a notice under the map, which scrolls into view.
 The picker draws the sphere's one square and, once the server answers, the near squares as the map's zone does, with "A até 1,5 m da esfera" in the legend.
 A square a creature holds, refused by the preview or by the cast, is framed as refused and said under the map ("Goblin 1 está nesse espaço. Escolha um espaço livre.", naming only who the server named, else "Esse espaço está ocupado. Escolha um espaço livre."), "Confirmar local" is off and another square asks again.

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import {
+  type Encounter,
   type HeldRollOffer,
   type PendingDamage,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -116,6 +117,8 @@ export class ReadiedAfter {
   });
   private readonly release: ReleaseAsking;
   private sent: ReadiedSent | null = null;
+  /** The combat at the first send: what a player's new conditions are read against. */
+  private before: Encounter | null = null;
   /** The creature a question of this release names; the only one a sheet that sent nothing knows. */
   private askedTarget = '';
   private owed = false;
@@ -168,6 +171,7 @@ export class ReadiedAfter {
 
   /** The use is on its way to the server. */
   sending(): void {
+    this.before ??= this.h.data.state.encounter();
     this.release.sending(this.h.target());
   }
 
@@ -365,6 +369,7 @@ export class ReadiedAfter {
       name: data.readied?.actionNamePt ?? '',
       targetLabel: combatants.find((c) => c.id === named)?.label ?? '',
       rolled,
+      before: this.before,
       kind: data.readied?.kind,
       diceMode: data.diceMode,
       preference: data.preference,
