@@ -70,7 +70,7 @@ export type OpportunityAnswer = {
  * its ring: it is a keyboard-style focus); the answers are stacked at the same width,
  * the first weapon's "Atacar com <arma>" the one filled button, with a line of numbers per
  * weapon above them ("Espada longa +5 · 1d8 + 3 cortante"). The weapons are read when the
- * prompt opens, and again when the live connection comes back with none listed: until they are in the attack buttons are
+ * prompt opens, and again on a reconnection or a change of the combat log with none listed: until they are in the attack buttons are
  * off and say why, and if a read fails or 10 s pass the prompt says so and offers "Tentar de novo" ("Não atacar" always works, so the offer is
  * never stuck). A chosen attack closes the prompt and hands over to the attack sheet, with
  * the mover as its target. It says what is spent (the reaction), never the target's armor
@@ -125,7 +125,7 @@ export type OpportunityAnswer = {
                 }
               }
             } @else if (readFailed()) {
-              <button matButton="outlined" type="button" class="btn" (click)="read()">Tentar de novo</button>
+              <button matButton="outlined" type="button" class="btn" data-retry (click)="read()">Tentar de novo</button>
             } @else {
               <button matButton="filled" type="button" class="btn btn--off" disabled disabledInteractive>Atacar</button>
             }
@@ -201,8 +201,12 @@ export class OpportunitySheet {
       (e) => !this.busy() && !!ownDie(e, this.data.offer.reactorId),
     );
     void this.read();
-    this.readOnReconnect();
+    this.readOnTick();
     // The safe answer has the focus, and its ring: the sheet opens for a keyboard-style answer.
+    this.focusSafe();
+  }
+
+  private focusSafe(): void {
     afterNextRender(
       () =>
         (
@@ -214,15 +218,15 @@ export class OpportunitySheet {
     );
   }
 
-  /** The live connection came back (`logTick`): with no attacks listed, they are read again. */
-  private readOnReconnect(): void {
+  /** A `logTick` (a reconnection, any change of the log): with no attacks listed, they are read again, quietly. */
+  private readOnTick(): void {
     const opened = this.data.state.logTick();
     effect(() => {
       if (this.data.state.logTick() !== opened) {
         untracked(() => {
           if (!this.attacks() && !this.gone()) {
-            // While the wait runs it goes on; once the sentence is up, this is "Tentar de novo".
-            void this.read(this.readFailed());
+            // The wait, the sentence and "Tentar de novo" stay as they are: only a press starts the 10 s again.
+            void this.read(false);
           }
         });
       }
@@ -253,6 +257,10 @@ export class OpportunitySheet {
       return;
     }
     clearTimeout(this.readTimer);
+    // The list takes "Tentar de novo" off: its focus goes to the safe answer.
+    if (document.activeElement?.hasAttribute('data-retry')) {
+      this.focusSafe();
+    }
     this.options = options;
     this.dieLine.set(maneuverLine(options.maneuverDice, 'attack'));
     // The numbers after the name: "+5 · 1d8 + 3 cortante".

@@ -444,10 +444,13 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   [Spell zones](../architecture/play/spell-zones.md#the-web-onde-fica) has the rules.
 - **Reactions and opportunity attacks** open an `alertdialog` by themselves, with no close button or Esc, and focus on the safe choice ("Deixar passar", "Não atacar"). The result shows only what the player may read: their own numbers, never an NPC's total or armor class.
   The opportunity attack's question reads the attacks when it opens.
-  After 10 s with no answer, or when a read fails, it says "Não deu para ler os seus ataques. Dá para tentar de novo, ou não atacar." and offers "Tentar de novo".
+  After 10 s with no answer, or when the last read fails, it says "Não deu para ler os seus ataques. Dá para tentar de novo, ou não atacar." and offers "Tentar de novo".
   The 10 s do not end a read.
   The first answer that comes while the offer lives lists the attacks, once, whichever read it is of.
   With no attacks listed, the question reads again when the live connection comes back or the combat log changes.
+  Such a read leaves the sentence and "Tentar de novo" where they are: only a press starts the 10 s again.
+  An older read that fails while a newer one is out says nothing.
+  When the list takes a focused "Tentar de novo" off, the focus goes to "Não atacar".
   The opportunity attack's sheet closes with "Fechar" off turn and says "Sua reação foi usada.", also for a d20 held for a question and opened again.
   The question of a table feature lists whom it may be aimed at once the reactor's options are read.
   From a tablet up its dialog opens at its full height, and on a phone it hangs from the bottom, so the answers do not move when the list comes.
