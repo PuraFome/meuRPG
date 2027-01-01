@@ -412,8 +412,7 @@ describe('GroupCheckSheet: what ends it (#1879)', () => {
     return { state, settle, roll };
   }
 
-  const answered = () =>
-    groupCheck({ youRoll: false, members: [member({ answered: true })] });
+  const answered = () => groupCheck({ youRoll: false, members: [member({ answered: true })] });
 
   it.each([
     ['the master ends the check', () => groupCheck({ ...asking(), open: false })],

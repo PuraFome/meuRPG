@@ -114,7 +114,35 @@ const MINE_AGAIN = () => fight({ revision: 7, round: 2 });
 const PASSED_AGAIN = () => fight({ revision: 9, round: 2, currentCombatantId: 'g' });
 
 const feature = { action: { key: 'feature:x', namePt: 'Toque' }, choices: [], targetMax: 0 };
-const OPENERS: readonly [string, (view: any) => unknown][] = [
+/** The members of the screen the openers call; the screen keeps them to itself. */
+interface Openers {
+  readonly dialog: Parameters<typeof openUseConsumable>[0];
+  readonly bottomSheet: Parameters<typeof openUseConsumable>[1];
+  openAttack(key: string): unknown;
+  readonly sheets: {
+    readonly actions: {
+      secondWind(...args: unknown[]): unknown;
+      useFeature(...args: unknown[]): { subscribe(): unknown };
+      tableAction(...args: unknown[]): unknown;
+      openReady(): unknown;
+      conditions(id: string): unknown;
+      spend(): unknown;
+      searchTraps(): unknown;
+      wildShape(): unknown;
+      resource(...args: unknown[]): unknown;
+    };
+    castSheet(key: string): unknown;
+    cast(key: string): unknown;
+    moveZone(...args: unknown[]): unknown;
+  };
+  readonly contest: {
+    openHelp(): unknown;
+    openHide(key: string): unknown;
+    openEscape(): unknown;
+    openAttack(kind: number): unknown;
+  };
+}
+const OPENERS: readonly [string, (view: Openers) => unknown][] = [
   ['attack', (v) => v.openAttack('attack:longsword')],
   ['feature-sheet (second wind)', (v) => v.sheets.actions.secondWind(toren, fight(), 'Retomar', 1)],
   ['use-feature', (v) => v.sheets.actions.useFeature(toren, fight(), feature).subscribe()],
@@ -124,7 +152,10 @@ const OPENERS: readonly [string, (view: any) => unknown][] = [
   ['search traps', (v) => v.sheets.actions.searchTraps()],
   ['wild-shape', (v) => v.sheets.actions.wildShape()],
   ['lay-on-hands', (v) => v.sheets.actions.resource('lay-on-hands', 'k', 't', 'encounter-1')],
-  ['flexible-casting', (v) => v.sheets.actions.resource('flexible-create', 'k', 't', 'encounter-1')],
+  [
+    'flexible-casting',
+    (v) => v.sheets.actions.resource('flexible-create', 'k', 't', 'encounter-1'),
+  ],
   ['bardic-inspiration', (v) => v.sheets.actions.resource('bardic-give', 'k', 't', 'encounter-1')],
   ['help', (v) => v.contest.openHelp()],
   ['hide', (v) => v.contest.openHide('standard:hide')],
@@ -149,14 +180,14 @@ const wide = {
 const SUMMONS = { summonOptions: async () => ({ spells: [{ spellKey: 'spell:summon' }] }) };
 const ZONE = { zones: [create(SpellZoneSchema, { id: 'z', spellNamePt: 'Raio' })] };
 
-async function openOne(open: (view: any) => unknown, over: Partial<MountOptions> = {}) {
+async function openOne(open: (view: Openers) => unknown, over: Partial<MountOptions> = {}) {
   const m = await mount({
     enc: fight(ZONE),
     turnOptions: () => wide,
     creatures: SUMMONS,
     ...over,
   });
-  await open(m.view);
+  await open(m.view as unknown as Openers);
   await settle(m.fixture);
   expect(m.opened).toHaveLength(1);
   return m;
