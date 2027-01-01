@@ -29,6 +29,7 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
         casterId: idOf('Pensantus'),
         playerVisible: true,
         audience: 'EFFECT_AUDIENCE_ALL',
+        playerLabel: 'Teia',
       });
       await openSessionPage(p, campaignId);
       for (const width of [390, 320]) {

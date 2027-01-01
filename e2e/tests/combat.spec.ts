@@ -1026,7 +1026,7 @@ test('condições e concentração: o mestre marca no menu, o jogador vê as eti
     await expect(dice).toHaveCount(0);
     // The web reaches a creature the player sees, under an effect the table reads: the line says on whom it is.
     const idOf = (label: string) => fight.combatants.find((c) => c.label === label)!.id;
-    await addEffectRPC(m, campaignId, fight.id, 'spell:web', [idOf('Goblin 1')], { casterId: idOf('Pensantus'), playerVisible: true, audience: 'EFFECT_AUDIENCE_ALL' });
+    await addEffectRPC(m, campaignId, fight.id, 'spell:web', [idOf('Goblin 1')], { casterId: idOf('Pensantus'), playerVisible: true, audience: 'EFFECT_AUDIENCE_ALL', playerLabel: 'Teia' });
     await expect(panel.getByText('Concentração: Teia, em Goblin 1.', { exact: true })).toBeVisible();
     await p.getByRole('navigation', { name: 'Seções da sessão' }).getByRole('button', { name: 'Cena' }).click();
     await p.getByRole('button', { name: 'Encerrar concentração' }).click();
