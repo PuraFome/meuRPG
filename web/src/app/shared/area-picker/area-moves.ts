@@ -47,35 +47,18 @@ export function originOf(
   return o ? { col: o.col, row: o.row } : pick.square;
 }
 
-/** The square kept on the map, or in the window that stands for it (`from`: its first square). */
-export function clampSquare(
-  s: Square,
-  columns: number,
-  rows: number,
-  from: Square = { col: 0, row: 0 },
-): Square {
-  return keptIn({ col: from.col, row: from.row, cols: columns, rows }, s);
-}
-
 /** The point the arrows move to: from the hover or the placed point, else from the caster (the corner if it is not on the map). */
 export function movedPoint(
   from: AreaPick | null,
   caster: Square | null,
   step: { dc: number; dr: number },
   n: number,
-  columns: number,
-  rows: number,
-  first?: Square,
+  frame: SquareWindow,
 ): AreaPick {
   const base = from?.kind === 'point' ? from.square : (caster ?? { col: 0, row: 0 });
   return {
     kind: 'point',
-    square: clampSquare(
-      { col: base.col + step.dc * n, row: base.row + step.dr * n },
-      columns,
-      rows,
-      first,
-    ),
+    square: keptIn(frame, { col: base.col + step.dc * n, row: base.row + step.dr * n }),
   };
 }
 
@@ -211,7 +194,7 @@ export function arrowPick(
     return null;
   }
   return isPoint
-    ? movedPoint(from, caster, step, event.shiftKey ? SHIFT_STEP : 1, view.cols, view.rows, view)
+    ? movedPoint(from, caster, step, event.shiftKey ? SHIFT_STEP : 1, view)
     : turnedDirection(from, step.dc + step.dr);
 }
 

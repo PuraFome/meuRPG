@@ -192,6 +192,11 @@ export function notPlacedReason(placement: AreaPlacement): string {
     : 'Toque no mapa para escolher o ponto.';
 }
 
+/** What a wall still lacks: its place, then the side that burns. */
+export function wallLack(placed: boolean): string {
+  return placed ? 'Escolha o lado que queima.' : 'Toque no mapa para marcar onde a muralha fica.';
+}
+
 /** "A Bola de Fogo vai até 45 m; esse ponto está a 58,5 m.": the out-of-range refusal (the bold "Fora do alcance." goes before it). */
 export function outOfRangeText(spell: string, rangeFt: number, distanceFt: number): string {
   return tight(

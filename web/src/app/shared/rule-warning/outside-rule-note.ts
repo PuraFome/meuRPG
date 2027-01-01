@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { SideMark } from '../side-mark/side-mark';
 import { MatIconModule } from '@angular/material/icon';
 
 /** The sentence at the foot of one of the master's lists, while a row in it breaks a rule. The list points to it with
@@ -102,6 +101,3 @@ export class RowReason {
 export class OverLimitLine {
   readonly text = input('');
 }
-
-/** What a row of targets may carry after its words: why it breaks a rule, and the mark of the attacker's own side. */
-export const ROW_MARKS = [RowReason, SideMark] as const;

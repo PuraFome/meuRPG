@@ -3,7 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { AreaPlacement } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { AreaFlow } from '../../core/combat/area-flow';
-import { seenText } from '../../core/combat/area-text';
+import { seenText, wallLack } from '../../core/combat/area-text';
 
 /**
  * The one line over the buttons of the place step of the master's dialog: why there is nothing to confirm yet, then how many
@@ -59,9 +59,7 @@ export class AreaSeenLine {
   protected readonly text = computed(() => {
     const flow = this.flow();
     if (flow.wall() && !flow.ready()) {
-      return flow.placed()
-        ? 'Escolha o lado que queima.'
-        : 'Toque no mapa para marcar onde a muralha fica.';
+      return wallLack(!!flow.placed());
     }
     return seenText(flow.preview(), flow.loading(), this.placement(), this.nearFt());
   });

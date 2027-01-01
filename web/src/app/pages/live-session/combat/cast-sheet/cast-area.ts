@@ -17,6 +17,7 @@ import {
   seenText,
   stepOneTitle,
   targetsHeadingOf,
+  wallLack,
 } from '../../../../core/combat/area-text';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { CastExtras } from '../../../../core/combat/combat-client-types';
@@ -40,7 +41,6 @@ function stepWords(
       two: near.stepTwo,
       all: [title, near.stepTwo] as readonly string[],
       next: confirmLabel(placement),
-      notPlaced: notPlacedReason(placement),
     };
   }
   if (wall) {
@@ -49,7 +49,6 @@ function stepWords(
       two: WALL_STEPS[1],
       all: WALL_STEPS,
       next: WALL_NEXT,
-      notPlaced: 'Toque no mapa para marcar onde a muralha fica.',
     };
   }
   return {
@@ -57,7 +56,6 @@ function stepWords(
     two: 'Quem está na área',
     all: [] as readonly string[],
     next: placement === AreaPlacement.CASTER ? 'Ver quem está na área' : confirmLabel(placement),
-    notPlaced: notPlacedReason(placement),
   };
 }
 
@@ -74,10 +72,9 @@ export class CastArea {
   /** Every step's title, for the wall's strip of two steps; empty for the other areas, which show one heading at a time. */
   readonly steps: readonly string[];
   readonly confirmText: string;
-  readonly notPlaced: string;
   /** Why the step's button is off: nothing placed yet, or (a wall) no side picked. */
   readonly notReady = computed(() =>
-    this.flow?.wall() && this.flow.placed() ? 'Escolha o lado que queima.' : this.notPlaced,
+    this.flow?.wall() ? wallLack(!!this.flow.placed()) : notPlacedReason(this.placement),
   );
   /** The line over the buttons once the place is picked. */
   readonly seenLine = computed(() =>
@@ -193,7 +190,6 @@ export class CastArea {
     this.stepTwo = words.two;
     this.steps = words.all;
     this.confirmText = words.next;
-    this.notPlaced = words.notPlaced;
   }
 
   /** What the cast carries for a placed area: the area, and the wall of a spell that lays one. */

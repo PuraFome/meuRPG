@@ -79,7 +79,8 @@ import { MoveStatus, type MoveSummary } from './move-status';
 import { SpellAreas } from './spell-areas';
 
 /** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
-const ZOOMS = Object.values({ far: 22, near: 30, closer: 40, closest: 52 } as const);
+const ZOOM_PX = { far: 22, near: 30, closer: 40, closest: 52 } as const;
+const ZOOMS = [ZOOM_PX.far, ZOOM_PX.near, ZOOM_PX.closer, ZOOM_PX.closest] as const;
 const DEFAULT_ZOOM = 1;
 
 export type { JumpRequest } from './move-page-view';
@@ -234,10 +235,7 @@ export class MovePage {
     );
   });
   /** The limit of the jump that is picked (the server's, running or standing). */
-  protected readonly limit = computed(() => {
-    const jumps = this.jumps();
-    return jumps ? limitFor(jumps, this.kind()) : 0;
-  });
+  protected readonly limit = computed(() => limitFor(this.jumps(), this.kind()));
   /** What a jump can really do: the server's limit, and no more than the movement left (a jump costs its length). */
   protected readonly cap = computed(() => this.ways_.cap(this.limit(), this.leftDft()));
   protected readonly atMin = computed(
@@ -444,7 +442,7 @@ export class MovePage {
     this.kind.set(kind);
     this.chosen.set(null);
     this.disengageChoice.set(false);
-    this.height.set(maxHeight(Math.min(limitFor(this.jumps()!, kind), this.leftDft())));
+    this.height.set(maxHeight(Math.min(limitFor(this.jumps(), kind), this.leftDft())));
   }
 
   protected step(direction: 1 | -1): void {

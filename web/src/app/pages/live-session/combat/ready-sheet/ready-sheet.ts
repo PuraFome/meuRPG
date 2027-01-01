@@ -38,8 +38,7 @@ import {
   readyMoveText,
 } from '../../../../core/combat/ready-text';
 import { isHostile, targetOrder } from '../../../../core/combat/attack-flow';
-import { toldSide } from '../../../../core/combat/target-side';
-import { SideSelect } from '../side-select/side-select';
+import { bySide, toldSide } from '../../../../core/combat/target-side';
 import { downWord } from '../../../../core/combat/combat-view';
 import { joinDots } from '../../../../core/format/text';
 import type { CastChoice } from '../../../../core/combat/ready-choices';
@@ -90,7 +89,7 @@ export interface ReadySheetData {
 @Component({
   selector: 'app-ready-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConditionPicker, MatButtonModule, MatIconModule, ResourcePick, SheetFrame, SideSelect],
+  imports: [ConditionPicker, MatButtonModule, MatIconModule, ResourcePick, SheetFrame],
   templateUrl: './ready-sheet.html',
   styleUrls: ['../resource-pick/resource-sheet.scss', './ready-sheet.scss'],
 })
@@ -153,6 +152,7 @@ export class ReadySheet {
     const attacker = harms ? this.data.combatantId : '';
     return toldSide(rows, all, attacker, !own?.mine, true).rows;
   });
+  protected readonly halves = computed(() => bySide(this.targets()));
   protected readonly conditionKey = signal('');
   protected readonly asksCondition = computed(
     () => this.kind() === 'spell' && needsCondition(this.key() ?? ''),
