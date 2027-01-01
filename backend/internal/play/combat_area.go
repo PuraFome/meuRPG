@@ -580,8 +580,8 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 		return nil, s.dbError(ctx, "list the combatants", err)
 	}
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == ev.Actor })
-	if i < 0 || !placed(cs[i]) {
-		return nil, nil // the caster left the combat meanwhile
+	if i < 0 || !placed(cs[i]) || !v.master && enc.Status == statusEnded {
+		return nil, nil // the caster left the combat meanwhile, or a player asks again once it ended
 	}
 	caster := cs[i]
 	sp, err := s.areaSpellOf(ctx, res.session.CampaignID, caster, ev)
