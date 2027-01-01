@@ -177,7 +177,8 @@ The player's page outside a combat (`live-session.html`, the `player-board` bloc
   A group check that waits for the player lights "Ações" amber with "1" (the count is in words in the tab's name: "Ações, um teste em grupo espera você"), whichever tab is open.
   After the roll the card and the sheet say "Esperando o mestre.", and name the group's result only when the master shows the DC.
   With the DC shown, the card of a check that is not a group's says "Ele encerra um teste de Furtividade quando quiser.".
-  With the DC hidden, open or closed, they say "O resultado do grupo fica com o mestre.", or "O resultado fica com o mestre." for a check judged one by one.
+  With the DC hidden, they say "O resultado do grupo fica com o mestre.", or "O resultado fica com o mestre." for a check judged one by one.
+  The sheet says it with the check open or closed, the card only while it is open.
   A closed check with nothing to show the player leaves no card.
   The master reads "O grupo até agora (só o mestre): 2 de 5 passaram; precisa de 3." while the verdict of a check with a DC is not settled, and "Veredito do grupo (só o mestre):" with the verdict after it.
   Under the card come what the table found (treasure, traps) and "Rolagens da mesa" folded.
