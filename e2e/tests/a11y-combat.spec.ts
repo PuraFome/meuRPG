@@ -1798,6 +1798,7 @@ async function scanAidScreens(browser: Browser, colorScheme: 'light' | 'dark', w
         fight = await combatRPC(m, 'EndTurn', { campaignId, encounterId: fight.id, expectedCombatantId: own });
       }
       await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id });
+      await m.getByRole('button', { name: 'Voltar à sessão' }).click(); // the summary of the fight stands over the tabs
       await showMasterTab(m, 'grupo');
       await expect(p.getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
       await expect(m.locator('app-party-panel').getByText(after.master, { exact: true })).toBeVisible();

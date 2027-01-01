@@ -113,7 +113,7 @@ func exhaustionSixRoad(t *testing.T) toldRoad {
 	a, e := keptStart(t)
 	a.correct(t, a.toren, hpIs(0))
 	return toldRoad{a: a, who: a.toren, owner: a.caio, failures: 3, do: func() {
-		if _, err := a.setExhaustion(t, e, "Toren", 6, 0, false); err != nil {
+		if _, err := a.setExhaustion(t, e, "Toren", 6, 0, true); err != nil {
 			t.Fatalf("SetExhaustion(6) error = %v", err)
 		}
 	}}

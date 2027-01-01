@@ -221,6 +221,8 @@ func mastersKeyAgain(t *testing.T, w *world) {
 	w.toren = must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
 		CampaignId: w.campaign, CharacterId: cur.GetId(), Revision: cur.GetRevision(), Name: cur.GetName(), Sheet: sheet,
 	}))).GetCharacter()
+	w.place(w.fogMap, w.toren.GetId(), 10, 13) // Aid asks reach: the two stand on one square
+	w.place(w.fogMap, w.pens.GetId(), 10, 13)
 	cast := must(caio.casting.CastSpellOutsideCombat(ctx, rq(&playv1.CastSpellOutsideCombatRequest{
 		CampaignId: w.campaign, CasterCharacterId: w.toren.GetId(), SpellKey: "spell:aid", Slot: &playv1.SpellSlot{Level: 2},
 		TargetIds: []string{w.pens.GetId()}, IdempotencyKey: newKey(),
