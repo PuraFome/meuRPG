@@ -2,6 +2,7 @@ import { CombatantKind, ReactionKind } from '../../../gen/meurpg/play/v1/combat_
 import { FeatureTriggerKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter, reactionWindow } from './combat-testing';
 import { slotTitle } from './combat-grid';
+import { awaitedLine } from './reaction-bar';
 import {
   describeRow,
   heldReason,
@@ -554,6 +555,41 @@ describe("the master's card for an effect's saving throw (RN-22)", () => {
     expect(
       windowsBarText(encounter({ combatants, reactionWindows: [late, rebuke()] } as never)),
     ).toBe('Falta responder por Pensantus e o teste da Armadura animada');
+  });
+
+  it("asks the master's own roll of Repreensão Infernal before any wait, late or not", () => {
+    const rebuke = reactionWindow({
+      id: 'save',
+      kind: ReactionKind.HELLISH_REBUKE,
+      secondStep: true,
+      reactorId: 'brisa',
+      reactorLabel: 'Brisa',
+      reactorIsPlayer: true,
+      prompt: { case: 'hellishRebukeSave', value: { aggressorLabel: 'Hobgoblin' } } as never,
+    } as never);
+    const e = encounter({ combatants, reactionWindows: [counter('a', 'nael', 'Nael'), rebuke] });
+    expect(windowsBarText(e)).toBe('Falta o teste do Hobgoblin');
+  });
+
+  it('names the players waited for in initiative order', () => {
+    const e = encounter({
+      combatants,
+      reactionWindows: [counter('a', 'brisa', 'Brisa'), counter('b', 'pen', 'Pensantus')],
+    });
+    expect(windowsBarText(e)).toBe('Esperando a reação de Pensantus e Brisa');
+  });
+
+  it('gives the master the names, and a player only what the server wrote for them', () => {
+    const e = encounter({
+      combatants,
+      reactionWindows: [counter('a', 'brisa', 'Brisa')],
+      reactionWait: { titlePt: 'Esperando o mestre' },
+    } as never);
+    expect(awaitedLine(e, true)).toBe('Esperando a reação de Brisa.');
+    expect(awaitedLine(e, false)).toBe('Esperando o mestre.');
+    expect(awaitedLine(encounter({ combatants, reactionWindows: [] }), false)).toBe(
+      'Esperando o mestre.',
+    );
   });
 
   it('reads the free slots alone when the total is not known', () => {

@@ -411,6 +411,25 @@ describe("masterWaitNote of a readied window's wait (#857, 857-08 card 7)", () =
     );
   });
 
+  it('says no time while the master has the roll step open, before and after the 2 minutes', () => {
+    const e = encounter({ combatants: [pen, goblin], reactionWindows: [readied()] });
+    for (const left of [24, 0]) {
+      expect(masterWaitNote(e, { r1: left }, name, undefined, new Set(['r1']))).toBe(
+        'Você responde por Pensantus',
+      );
+    }
+  });
+
+  it("asks the master's roll of Repreensão Infernal without a clock", () => {
+    const save = readied({
+      kind: ReactionKind.HELLISH_REBUKE,
+      secondStep: true,
+      prompt: { case: 'hellishRebukeSave', value: { aggressorLabel: 'Ogro' } },
+    });
+    const e = encounter({ combatants: [pen, goblin], reactionWindows: [save] });
+    expect(masterWaitNote(e, { r1: 8 }, name)).toBe('Falta o teste do Ogro');
+  });
+
   const holding = (kind: ReadiedKind) =>
     combatant({
       id: 'p',
