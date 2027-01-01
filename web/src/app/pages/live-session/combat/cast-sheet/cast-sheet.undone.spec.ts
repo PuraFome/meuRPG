@@ -58,6 +58,7 @@ async function open(over: Partial<CastSheetData> = {}, turn = 'p', owed = pendin
     );
   fight({ actionUsed: true, reactionUsed: true });
   const { log, tell } = fakeLog();
+  const turnOptions = vi.fn(async () => ({ pendingDamages: listed.now }));
   const rollDamage = vi.fn(async (...args: unknown[]) => ({
     encounter: state.encounter(),
     pending: { ...owed, id: args[2] as string, status: PendingDamageStatus.APPLIED },
@@ -95,7 +96,7 @@ async function open(over: Partial<CastSheetData> = {}, turn = 'p', owed = pendin
       {
         provide: CombatClient,
         useValue: fakeCombatClient({
-          turnOptions: async () => ({ pendingDamages: listed.now }),
+          turnOptions,
           rollDamage,
         }),
       },
@@ -116,7 +117,7 @@ async function open(over: Partial<CastSheetData> = {}, turn = 'p', owed = pendin
     await draw();
   };
   const notice = () => textOf(el.querySelector('[data-testid=sheet-undone]'));
-  return { el, draw, fight, listed, tell, notice, rollDamage, rollInApp };
+  return { el, draw, fight, listed, tell, notice, rollDamage, rollInApp, turnOptions };
 }
 
 describe('CastSheet: the master undoes', () => {
@@ -194,6 +195,16 @@ describe('CastSheet: the master undoes', () => {
     s.tell();
     await s.draw();
     expect(textOf(s.el.querySelector('app-undone-button button')!)).toBe('Fechar');
+  });
+
+  it('reads no options for a caster that left the fight, and goes on waiting for its damage', async () => {
+    const standing = watchStanding();
+    const s = await open({ casterId: 'gone' }, 'g1', { ...pending, attackerId: 'gone' });
+    s.fight({}, 'g1');
+    await s.draw();
+
+    expect(s.turnOptions).not.toHaveBeenCalled();
+    expect(standing()).toBe('waits');
   });
 
   it.each([
