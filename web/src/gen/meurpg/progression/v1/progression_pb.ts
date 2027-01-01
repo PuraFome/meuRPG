@@ -1267,7 +1267,8 @@ export enum XPAwardMode {
   XP_AWARD_MODE_UNSPECIFIED = 0,
 
   /**
-   * The XP of the defeated NPCs of an ended combat.
+   * The XP of the defeated NPCs of an ended combat that are not on the party's
+   * side.
    *
    * @generated from enum value: XP_AWARD_MODE_ENEMIES = 1;
    */
@@ -1457,8 +1458,9 @@ export const MilestoneDirectionSchema: GenEnum<MilestoneDirection> = /*@__PURE__
  *
  * How the campaign levels (RN-09) is set when it is created
  * (campaigns.v1.XpMode), and the service follows it:
- *   - ENEMIES: the master gives the XP of a combat's defeated NPCs
- *     (XP_AWARD_MODE_ENEMIES) or any amount the master wants (MANUAL).
+ *   - ENEMIES: the master gives the XP of a combat's defeated NPCs that are
+ *     not on the party's side (XP_AWARD_MODE_ENEMIES) or any amount the
+ *     master wants (MANUAL).
  *   - GOLD: the master gives 1 XP per gold piece the group found (GOLD), or
  *     any amount (MANUAL).
  *   - MILESTONES: there is no XP to count. The master writes the campaign's

@@ -370,7 +370,7 @@ export class CombatXp {
       campaignId: this.campaignId(),
       xpMode: this.store.xpMode(),
       rows: this.store.rows(),
-      fought: this.eligible()
+      fought: this.people()
         .filter((p) => p.fought)
         .map((p) => p.c.characterId),
       reason: `Combate: ${enc.name}`.slice(0, REASON_MAX),

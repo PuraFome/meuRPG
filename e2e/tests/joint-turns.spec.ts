@@ -178,6 +178,7 @@ test(
       await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
       await expect(m.getByRole('button', { name: 'Próximo turno' })).toBeVisible();
       await expect(m.getByRole('region', { name: /^Turno conjunto: / })).toHaveCount(0);
+      await expect(other.page.getByRole('heading', { name: 'Vez do Pensantus' })).toBeVisible();
 
       // The action is still there, so ending asks first.
       await p.getByRole('button', { name: 'Encerrar turno' }).click();
@@ -229,8 +230,10 @@ test(
 
       await expect(m.getByRole('region', { name: /^Turno conjunto: / })).toHaveCount(0);
       await expect(p.getByText('Turno conjunto com Brisa')).toHaveCount(0);
+      // The player reads no other member, and the button is the plain one.
+      await expect(p.getByText(/Turno conjunto com/)).toHaveCount(0);
+      await expect(p.getByRole('button', { name: 'Encerrar turno', exact: true })).toBeVisible();
       await expect(p.getByRole('button', { name: 'Encerrar a minha parte' })).toHaveCount(0);
-      await expect(p.getByText(/Falta a Brisa/)).toHaveCount(0);
 
       await p.getByRole('button', { name: 'Encerrar turno' }).click();
       await p.getByRole('alertdialog').getByRole('button', { name: 'Encerrar turno' }).click();

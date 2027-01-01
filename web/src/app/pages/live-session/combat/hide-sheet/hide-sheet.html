@@ -33,7 +33,7 @@
           <p><b>{{ hiddenText() }}</b></p>
         </div>
         <p class="line">
-          Você sai do esconderijo quando atacar, conjurar ou for vista. O mestre decide o que cada criatura percebe.
+          {{ who }} sai do esconderijo quando atacar, conjurar ou for {{ sighted() }}. O mestre decide o que cada criatura percebe.
         </p>
       }
       @default {
