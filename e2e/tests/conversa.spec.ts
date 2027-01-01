@@ -171,6 +171,7 @@ test(
 const chatSizes = [
   { width: 1280, height: 657 },
   { width: 1280, height: 800 },
+  { width: 1440, height: 757 },
   { width: 1600, height: 900 },
   { width: 390, height: 844 },
 ];
