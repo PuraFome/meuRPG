@@ -52,8 +52,8 @@ async function mount(matches: readonly string[] = WIDE, browser = true) {
   const { fixture, el } = mounted;
   const q = <T extends Element = HTMLElement>(s: string) => el.querySelector<T>(s);
   const button = (name: string) =>
-    Array.from(el.querySelectorAll('button')).find(
-      (b) => (b.getAttribute('aria-label') ?? plain(b.textContent)).includes(name),
+    Array.from(el.querySelectorAll('button')).find((b) =>
+      (b.getAttribute('aria-label') ?? plain(b.textContent)).includes(name),
     );
   const click = async (name: string) => {
     button(name)!.click();
@@ -123,6 +123,8 @@ describe('CombatView, "Ver mapa" of the master', () => {
 
   it('keeps full through "Mover" and "Voltar"', async () => {
     const m = await mount();
+    m.state.apply(running({ currentCombatantId: 'p', revision: 3 }));
+    await settle(m.fixture);
     await m.open();
     m.view.actFor.set('p');
     m.state.moving.set(true);
@@ -205,7 +207,7 @@ describe('CombatView, "Ver mapa" of the master under 1024 px', () => {
     // The whole map with the zoom's steps and the switches in the row under it.
     expect(m.q('app-area-window [aria-label="Zoom do mapa"]')).not.toBeNull();
     expect(plain(m.q('.below__legend')!.textContent)).toContain('Movimento forçado');
-    expect(m.q('app-combat-map-card .card__size')).toBeNull();
+    expect(m.q('app-combat-map-card .card--split')).not.toBeNull();
     expect(m.q('app-map-layers-legend')).toBeNull();
     expect(m.q('.card__preview')).toBeNull();
     expect(m.button('Ver mapa')).toBeUndefined();

@@ -16,6 +16,49 @@
   }
 }
 
+// "Ver mapa": the map over "Turno", which scrolls by itself, and the turn's bar at the foot.
+.phone--full {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+
+  > .phone__panel {
+    flex: none;
+  }
+
+  > .phone__panel--turn {
+    flex: 1 0 40%;
+    height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.phone__head {
+  display: flex;
+  align-items: center;
+  gap: var(--mr-space-3);
+
+  app-combatant-token {
+    margin: 5px;
+  }
+
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--mr-ink-muted);
+    font-size: var(--mr-font-14);
+    line-height: 20px;
+
+    b {
+      display: block;
+      color: var(--mr-ink);
+      font-size: var(--mr-font-15);
+    }
+  }
+}
+
 .phone__line {
   display: flex;
   align-items: center;

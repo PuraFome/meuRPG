@@ -5,6 +5,7 @@ import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { roundLabel, turnBanner } from '../../../core/combat/combat-view';
 import type { MasterQuestion } from '../../../core/held-rolls/held-questions';
 import type { MapTab, MapTabId } from './map-tabs/map-tab';
+import { FullFight } from './full-fight';
 
 /** The most a tab's count shows before it says "99+". */
 const MAX_BADGE = 99;
@@ -54,6 +55,8 @@ export interface MasterLayoutDeps {
   readonly encounter: Signal<Encounter | null>;
   /** A combat without a map: no "Mapa" tab on a phone. */
   readonly theatre: Signal<boolean>;
+  /** The master's combat is running: "Ver mapa" is offered (makes the `FullFight`, so the layout is made in an injection context). */
+  readonly runs?: Signal<boolean>;
 }
 
 /**
@@ -67,6 +70,13 @@ export class MasterLayout {
   readonly phoneTab = signal('turn');
   /** The order column is folded to a strip of tokens (C1-02). */
   readonly orderFolded = signal(false);
+
+  readonly full = computed(() => this.fight?.full() ?? false);
+  readonly cover = computed(() => this.fight?.cover() ?? false);
+
+  toggleFull(): void {
+    this.fight?.toggle();
+  }
 
   readonly railTabs = computed<readonly TabItem[]>(() => {
     const waiting = this.deps.waiting();
@@ -178,5 +188,9 @@ export class MasterLayout {
     this.phoneTabs().some((t) => t.id === this.phoneTab()) ? this.phoneTab() : 'turn',
   );
 
-  constructor(private readonly deps: MasterLayoutDeps) {}
+  private readonly fight: FullFight | null;
+
+  constructor(private readonly deps: MasterLayoutDeps) {
+    this.fight = deps.runs ? new FullFight(deps.runs, () => this.orderFolded) : null;
+  }
 }

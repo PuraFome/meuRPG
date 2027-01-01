@@ -23,6 +23,24 @@
   gap: 14px;
 }
 
+// "Ver mapa" on a small screen: no panel frame, and what is left of the head sits in the card's column.
+.card--split {
+  padding: 0;
+  border: 0;
+  background: none;
+
+  .card__head {
+    display: contents;
+  }
+
+  // The page's head over the map says it: no title, size or button of its own.
+  .mr-panel__title,
+  .card__size,
+  .card__full {
+    display: none;
+  }
+}
+
 .card__head {
   display: flex;
   flex-wrap: wrap;

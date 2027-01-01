@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { Fold } from '../../../shared/fold/fold';
@@ -16,6 +17,9 @@ import type { MasterLayout } from './master-layout';
 import { TargetBar } from './target-mode/target-bar';
 import { CoverPanel } from './theatre/cover-panel';
 import { waitIcon } from '../../../core/combat/readied-wait';
+import { turnBanner } from '../../../core/combat/combat-view';
+import { CombatantToken } from '../../../shared/combatant-token/combatant-token';
+import { CombatantKind } from '../../../../gen/meurpg/play/v1/combat_pb';
 
 /** What `CombatMasterTabbed` reads of the view and the actions it calls. */
 export type CombatMasterTabbedReads = Pick<
@@ -65,8 +69,10 @@ export type CombatMasterTabbedReads = Pick<
     CombatMasterTurn,
     CombatMore,
     CombatOrderBlock,
+    CombatantToken,
     CoverPanel,
     Fold,
+    MatButtonModule,
     MatIconModule,
     NextTurn,
     SunSwitch,
@@ -79,10 +85,14 @@ export type CombatMasterTabbedReads = Pick<
 })
 export class CombatMasterTabbed {
   protected readonly waitIcon = waitIcon;
+  protected readonly Kind = CombatantKind;
   readonly reads = input.required<CombatMasterTabbedReads>();
   readonly encounter = input.required<Encounter>();
   readonly layout = input.required<MasterLayout>();
   readonly mapTabs = input.required<CombatMapTabs>();
+
+  /** "Vez do Ogro" and who wears its token, for the head of "Ver mapa". */
+  protected readonly turn = computed(() => turnBanner(this.encounter()));
 
   /** The tag's owed line: with only the target's reaction owed, the wait says it instead, with its clock. */
   protected readonly owedTag = computed(() => {

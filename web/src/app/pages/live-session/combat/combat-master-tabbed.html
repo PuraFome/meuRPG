@@ -1,42 +1,78 @@
 @let r = reads();
 @let e = encounter();
-<div class="phone" [class.phone--editing]="r.zoneFlow.editing() && layout().shownPhoneTab() === 'turn'">
-  <p class="phone__line">
-    <mat-icon aria-hidden="true">swords</mat-icon>
-    <span
-      ><b>{{ layout().roundText() }}</b>
-      @if (r.acting(); as who) {
-        · você age por {{ who.label }}
-      } @else {
-        · {{ e.name }}
+@let full = layout().full();
+<div class="phone" [class.phone--full]="full" [class.phone--editing]="r.zoneFlow.editing() && (full || layout().shownPhoneTab() === 'turn')">
+  @if (full) {
+    <!-- "Ver mapa": whose turn it is, in place of the line and the tabs. -->
+    <div class="phone__head">
+      @if (turn().who; as who) {
+        <app-combatant-token
+          [initial]="who.label.charAt(0)"
+          [npc]="who.kind === Kind.NPC"
+          [current]="true"
+          [size]="28"
+        />
+      }
+      <p>
+        <b>{{ turn().title }}</b>
+        {{ layout().roundText() }}
         @if (layout().nextName(); as next) {
           · em seguida: {{ next }}
         }
+      </p>
+      <button matIconButton type="button" aria-label="Fechar o mapa" (click)="layout().toggleFull()">
+        <mat-icon aria-hidden="true">fullscreen_exit</mat-icon>
+      </button>
+    </div>
+  } @else {
+    <p class="phone__line">
+      <mat-icon aria-hidden="true">swords</mat-icon>
+      <span
+        ><b>{{ layout().roundText() }}</b>
+        @if (r.acting(); as who) {
+          · você age por {{ who.label }}
+        } @else {
+          · {{ e.name }}
+          @if (layout().nextName(); as next) {
+            · em seguida: {{ next }}
+          }
+        }
+      </span>
+      @if (r.phone()) {
+        <!-- The master's sun switch, in the header on a phone (a tablet and up have it in the bar). -->
+        <app-sun-switch
+          class="phone__sun"
+          [encounter]="e"
+          [busy]="r.busy()"
+          (flip)="r.setSunlight($event)"
+        />
       }
-    </span>
-    @if (r.phone()) {
-      <!-- The master's sun switch, in the header on a phone (a tablet and up have it in the bar). -->
-      <app-sun-switch
-        class="phone__sun"
-        [encounter]="e"
-        [busy]="r.busy()"
-        (flip)="r.setSunlight($event)"
-      />
-    }
-  </p>
-  <app-tab-list
-    label="Combate"
-    idPrefix="ptab"
-    [tabs]="layout().phoneTabs()"
-    [selected]="layout().phoneTab()"
-    (selectedChange)="layout().phoneTab.set($event)"
-  />
+    </p>
+    <app-tab-list
+      label="Combate"
+      idPrefix="ptab"
+      [tabs]="layout().phoneTabs()"
+      [selected]="layout().phoneTab()"
+      (selectedChange)="layout().phoneTab.set($event)"
+    />
+  }
+  @if (!r.theatre()) {
+    <div
+      class="phone__panel"
+      [attr.role]="full ? null : 'tabpanel'"
+      id="ptab-panel-map"
+      [attr.aria-labelledby]="full ? null : 'ptab-tab-map'"
+      [hidden]="!full && layout().shownPhoneTab() !== 'map'"
+    >
+      <app-combat-master-map [reads]="r" [encounter]="e" [layout]="layout()" [split]="full" />
+    </div>
+  }
   <div
-    class="phone__panel"
-    role="tabpanel"
+    class="phone__panel phone__panel--turn"
+    [attr.role]="full ? null : 'tabpanel'"
     id="ptab-panel-turn"
-    aria-labelledby="ptab-tab-turn"
-    [hidden]="layout().shownPhoneTab() !== 'turn'"
+    [attr.aria-labelledby]="full ? null : 'ptab-tab-turn'"
+    [hidden]="!full && layout().shownPhoneTab() !== 'turn'"
   >
     <app-combat-master-turn
       [reads]="r"
@@ -76,10 +112,10 @@
   </div>
   <div
     class="phone__panel"
-    role="tabpanel"
+    [attr.role]="full ? null : 'tabpanel'"
     id="ptab-panel-order"
-    aria-labelledby="ptab-tab-order"
-    [hidden]="layout().shownPhoneTab() !== 'order'"
+    [attr.aria-labelledby]="full ? null : 'ptab-tab-order'"
+    [hidden]="full || layout().shownPhoneTab() !== 'order'"
   >
     <app-combat-order-block
       [reads]="r"
@@ -87,21 +123,10 @@
       [layout]="layout()"
     />
   </div>
-  @if (!r.theatre()) {
-    <div
-      class="phone__panel"
-      role="tabpanel"
-      id="ptab-panel-map"
-      aria-labelledby="ptab-tab-map"
-      [hidden]="layout().shownPhoneTab() !== 'map'"
-    >
-      <app-combat-master-map [reads]="r" [encounter]="e" />
-    </div>
-  }
 </div>
 <!-- Fixed above the pinned nav: what the turn still owes, and the page's one filled button (the card has none of its own). -->
 <!-- While "Quem está na área" is open, its own foot takes this bar's place (the edit is on the "Turno" tab). -->
-@if (!(r.zoneFlow.editing() && layout().shownPhoneTab() === 'turn')) {
+@if (!(r.zoneFlow.editing() && (full || layout().shownPhoneTab() === 'turn'))) {
 <div class="phone__bar">
   <app-area-turn-notice class="phone__area" [lines]="r.notices.areaLines()" (dismiss)="r.dismissArea()" />
   @if (r.targeting.mode.active() && r.acting()) {

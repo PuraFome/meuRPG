@@ -64,14 +64,13 @@
     </div>
   }
   @case (Status.ACTIVE) {
-    @if ((r.state().mapOpen() || (r.state().moving() && (!!r.acting() || !!r.moves.release.current()))) && r.image(); as fullMap) {
-      <!-- "Ver mapa" (read-only), or the "Mover" page of the character the master acts for (C8-01), or of the readied move he releases for a player (#856). -->
+    @if (r.state().moving() && (!!r.acting() || !!r.moves.release.current()) && r.image(); as fullMap) {
+      <!-- The "Mover" page of the character the master acts for (C8-01), or of the readied move he releases for a player (#856). -->
       <app-move-page
         [encounter]="e"
         [image]="fullMap"
         [mapName]="r.mapName()"
         [sessionNumber]="r.sessionNumber()"
-        [readOnly]="!(r.state().moving() && (!!r.acting() || !!r.moves.release.current()))"
         [release]="r.moves.release.view()"
         [isMaster]="true"
         [layers]="r.layers()"
@@ -93,7 +92,7 @@
         (back)="r.moves.closeFullPage()"
       />
     } @else {
-      <div class="stack">
+      <div class="stack" [class.stack--split]="!r.laptop() && layout().full()">
         @if (r.refreshed()) {
           <!-- The page was reloaded while the turn waits (PM-02c 9c): a line says the screen was rebuilt from the combat as it stands. -->
           <p class="refreshed" role="status">{{ r.refreshed() }}</p>
@@ -159,7 +158,7 @@
                   [state]="r.state()"
                 />
               } @else {
-                <app-combat-master-map [reads]="r" [encounter]="e" />
+                <app-combat-master-map [reads]="r" [encounter]="e" [layout]="layout()" />
               }
             </div>
             <app-session-rail

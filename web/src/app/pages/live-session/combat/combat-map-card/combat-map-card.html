@@ -2,6 +2,7 @@
   class="mr-panel card"
   [class.card--compact]="compact()"
   [class.card--pick]="!!pick()"
+  [class.card--split]="split()"
   aria-labelledby="map-title"
 >
   @if (compact()) {
@@ -49,18 +50,16 @@
         }
       }
       @if (isMaster() && !preview()) {
-        <!-- C7-02: "Ver mapa" is in the header, with its icon: the browser's full screen, or the map's own screen where it has none. -->
+        <!-- C7-02: "Ver mapa" is in the header, with its icon: the fight in full screen, or else the card's own. -->
         <button
           matButton="outlined"
           type="button"
           class="card__full"
-          [attr.aria-pressed]="fullscreen.available ? fullscreen.active() : null"
-          (click)="fullscreen.available ? fullscreen.toggle() : openMap.emit()"
+          [attr.aria-pressed]="fightFull() ?? (fullscreen.available ? fullscreen.active() : null)"
+          (click)="fightFull() === null && fullscreen.available ? fullscreen.toggle() : openMap.emit()"
         >
-          <mat-icon aria-hidden="true">{{
-            fullscreen.active() ? 'fullscreen_exit' : 'fullscreen'
-          }}</mat-icon
-          >{{ fullscreen.active() ? 'Sair da tela cheia' : 'Ver mapa' }}
+          <mat-icon aria-hidden="true">{{ isFull() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon
+          >{{ isFull() ? 'Sair da tela cheia' : 'Ver mapa' }}
         </button>
       } @else if (fullscreen.available && !preview()) {
         <button
@@ -77,46 +76,7 @@
         </button>
       }
       <app-master-way [choices]="preview() ? [] : wayChoices()" (wayChange)="wayChange.emit($event)" />
-      @if (reachSwitch() || (forcedSwitch() && !preview())) {
-        <div class="card__switches">
-          @if (reachSwitch(); as sw) {
-            <label class="card__check">
-              <input
-                type="checkbox"
-                class="mr-check-input"
-                aria-describedby="map-reach-why"
-                [checked]="sw.on"
-                (change)="reachChange.emit($any($event.target).checked)"
-              />
-              Alcance {{ sw.name }}
-            </label>
-            <span class="mr-visually-hidden" id="map-reach-why">
-              O alcance é o círculo do movimento que resta, em linha reta, como o servidor o
-              calcula. Terreno difícil e criaturas somam ao custo. Uma parede deixa sombra: ninguém
-              passa por ela.
-            </span>
-          }
-          @if (forcedSwitch() && !preview()) {
-            <label class="card__check">
-              <input
-                type="checkbox"
-                class="mr-check-input"
-                aria-describedby="map-forced-why"
-                [checked]="forced()"
-                (change)="forcedChange.emit($any($event.target).checked)"
-              />
-              Movimento forçado
-              @if (forced()) {
-                <span class="card__state">Ligado para o próximo arrasto</span>
-              }
-            </label>
-            <span class="mr-visually-hidden" id="map-forced-why">
-              Para teletransporte (Passo Nebuloso), empurrão ou puxão: o token chega ao quadrado sem
-              provocar ataque de oportunidade. Vale só para o próximo arrasto.
-            </span>
-          }
-        </div>
-      }
+      <ng-container *ngTemplateOutlet="split() ? null : switches" />
     </div>
   }
 
@@ -190,63 +150,74 @@
         [style.width.%]="crop()?.width ?? 100"
         [style.transform]="crop()?.shift ?? null"
       >
-        <app-combat-map
-          [fog]="fog()"
-          [view]="view()"
-          (fogSettled)="onFogSettled($event)"
-          (fogLoadingChange)="onFogLoading($event)"
-          [image]="image()"
-          [mapName]="mapName()"
+        <!-- Outside "Ver mapa" on a small screen the window is off: the whole map, as it draws itself. -->
+        <app-area-window
+          #window
           [columns]="encounter().gridColumns"
-          [rows]="encounter().gridRows"
-          [combatants]="encounter().combatants"
-          [isMaster]="isMaster()"
-          [currentId]="encounter().currentCombatantId"
-          [reach]="reach()"
-          [layers]="layers()"
-          [offers]="offers()"
-          [aim]="aim()"
-          [masterMoves]="isMaster()"
-          [forcedDrag]="forcedSwitch() && forced()"
-          [ownMoveId]="ownMovable() ? (own()?.id ?? null) : null"
-          [doorPicks]="doorTaps() && isMaster()"
-          [pick]="pick()"
-          [pickNote]="pickNote()"
-          (pickTap)="pickTap.emit($event)"
-          (doorPick)="doorPick.emit($event)"
-          (tokenDrop)="tokenDrop.emit($event)"
-          [dragRules]="dragRules()"
-          [refused]="refused()"
-          (held)="heldSpace.set($event)"
-          (touched)="mapTouched.emit()"
+          [view]="view()"
+          [focus]="focus()"
+          [off]="!split()"
         >
-          @if (zones().length) {
-            <app-zone-layer
-              [columns]="encounter().gridColumns"
-              [rows]="encounter().gridRows"
-              [zones]="zones()"
-            />
-          }
-          @if (isMaster() && sunControls() && encounter().sunlightOn) {
-            <app-sunlight-layer
-              [columns]="encounter().gridColumns"
-              [rows]="encounter().gridRows"
-              [squares]="encounter().sunlightSquares"
-              [wholeMap]="sunWhole()"
-              [painting]="painting()"
-              [tool]="tool()"
-              (paint)="paint($event)"
-            />
-          }
-          @if (lastArea(); as area) {
-            <app-area-overlay
-              [columns]="encounter().gridColumns"
-              [rows]="encounter().gridRows"
-              [squares]="area.squares"
-              [origin]="area.origin"
-            />
-          }
-        </app-combat-map>
+          <app-combat-map
+            [fog]="fog()"
+            [view]="view()"
+            (fogSettled)="onFogSettled($event)"
+            (fogLoadingChange)="onFogLoading($event)"
+            [image]="image()"
+            [mapName]="mapName()"
+            [columns]="encounter().gridColumns"
+            [rows]="encounter().gridRows"
+            [combatants]="encounter().combatants"
+            [isMaster]="isMaster()"
+            [currentId]="encounter().currentCombatantId"
+            [reach]="reach()"
+            [cellPx]="window.cell()"
+            [layers]="layers()"
+            [offers]="offers()"
+            [aim]="aim()"
+            [masterMoves]="isMaster()"
+            [forcedDrag]="forcedSwitch() && forced()"
+            [ownMoveId]="ownMovable() ? (own()?.id ?? null) : null"
+            [doorPicks]="doorTaps() && isMaster()"
+            [pick]="pick()"
+            [pickNote]="pickNote()"
+            (pickTap)="pickTap.emit($event)"
+            (doorPick)="doorPick.emit($event)"
+            (tokenDrop)="tokenDrop.emit($event)"
+            [dragRules]="dragRules()"
+            [refused]="refused()"
+            (held)="heldSpace.set($event)"
+            (touched)="mapTouched.emit()"
+          >
+            @if (zones().length) {
+              <app-zone-layer
+                [columns]="encounter().gridColumns"
+                [rows]="encounter().gridRows"
+                [zones]="zones()"
+              />
+            }
+            @if (isMaster() && sunControls() && encounter().sunlightOn) {
+              <app-sunlight-layer
+                [columns]="encounter().gridColumns"
+                [rows]="encounter().gridRows"
+                [squares]="encounter().sunlightSquares"
+                [wholeMap]="sunWhole()"
+                [painting]="painting()"
+                [tool]="tool()"
+                (paint)="paint($event)"
+              />
+            }
+            @if (lastArea(); as area) {
+              <app-area-overlay
+                [columns]="encounter().gridColumns"
+                [rows]="encounter().gridRows"
+                [squares]="area.squares"
+                [origin]="area.origin"
+              />
+            }
+          </app-combat-map>
+          <ng-container ngProjectAs="[legend]" *ngTemplateOutlet="split() ? switches : null" />
+        </app-area-window>
       </div>
     </div>
   }
@@ -275,7 +246,7 @@
     <p class="card__note">{{ note() }}</p>
   }
 
-  @if (legend()) {
+  @if (legend() && !split()) {
     <app-map-layers-legend class="legend" [layers]="layers() ?? emptyLayers" [onMap]="!!fog()" [zones]="zones()" [lastArea]="!!lastArea()">
       @if (fogLegend()?.seen) {
         <li before><span class="mr-swatch mr-swatch--sample" aria-hidden="true"></span>Visto</li>
@@ -399,3 +370,46 @@
   }
   <ng-content select="[mapFoot]" />
 </section>
+
+<ng-template #switches>
+  @if (reachSwitch() || (forcedSwitch() && !preview())) {
+    <div class="card__switches">
+      @if (reachSwitch(); as sw) {
+        <label class="card__check">
+          <input
+            type="checkbox"
+            class="mr-check-input"
+            aria-describedby="map-reach-why"
+            [checked]="sw.on"
+            (change)="reachChange.emit($any($event.target).checked)"
+          />
+          Alcance {{ split() ? '' : sw.name }}
+        </label>
+        <span class="mr-visually-hidden" id="map-reach-why">
+          O alcance é o círculo do movimento que resta, em linha reta, como o servidor o
+          calcula. Terreno difícil e criaturas somam ao custo. Uma parede deixa sombra: ninguém
+          passa por ela.
+        </span>
+      }
+      @if (forcedSwitch() && !preview()) {
+        <label class="card__check">
+          <input
+            type="checkbox"
+            class="mr-check-input"
+            aria-describedby="map-forced-why"
+            [checked]="forced()"
+            (change)="forcedChange.emit($any($event.target).checked)"
+          />
+          Movimento forçado
+          @if (forced()) {
+            <span class="card__state">Ligado para o próximo arrasto</span>
+          }
+        </label>
+        <span class="mr-visually-hidden" id="map-forced-why">
+          Para teletransporte (Passo Nebuloso), empurrão ou puxão: o token chega ao quadrado sem
+          provocar ataque de oportunidade. Vale só para o próximo arrasto.
+        </span>
+      }
+    </div>
+  }
+</ng-template>

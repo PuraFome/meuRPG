@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, input, model, output, signal } from '@angular/core';
 import type { MapAim } from '../../../../core/combat/target-side';
 import { MatButtonModule } from '@angular/material/button';
@@ -35,6 +36,7 @@ import type { PaintTool, SunChange } from '../../../../core/combat/sunlight-pain
 import { SunlightControls } from './sunlight-controls';
 import { zoneViews } from '../../../../core/combat/zones';
 import { AreaOverlay } from '../../../../shared/area-picker/area-overlay';
+import { AreaWindow } from '../../../../shared/area-picker/area-window';
 import { lastArea } from '../../../../core/combat/hidden-reveal';
 import { MapLayersLegend } from '../../../../shared/map-layers/map-layers-legend';
 import { pickWindow, turnWindow } from './pick-window';
@@ -66,6 +68,7 @@ import { MapLines } from '../map-lines/map-lines';
   imports: [
     MasterWay,
     AreaOverlay,
+    AreaWindow,
     CombatMap,
     CombatantToken,
     MapLayersLegend,
@@ -75,6 +78,7 @@ import { MapLines } from '../map-lines/map-lines';
     SunlightLayer,
     ZoneLayer,
     MapLines,
+    NgTemplateOutlet,
   ],
   templateUrl: './combat-map-card.html',
   styleUrl: './combat-map-card.scss',
@@ -164,7 +168,11 @@ export class CombatMapCard {
   readonly forcedChange = output<boolean>();
   readonly overAskConfirm = output<void>();
   readonly overAskCancel = output<void>();
-  /** "Ver mapa": the player's full-screen, read-only map. */
+  /** The master's running combat: whether the fight is in full screen. `null`: the card is its own full-screen element. */
+  readonly fightFull = input<boolean | null>(null);
+  /** "Ver mapa" under 1024 px: the whole map with no head and no legend, and the switches under it. */
+  readonly split = input(false);
+  /** "Ver mapa": the player's full-screen, read-only map, or the way into and out of the master's fight. */
   readonly openMap = output<void>();
   /** A creature offered as a target was tapped. */
   readonly pickTap = output<string>();
@@ -202,6 +210,12 @@ export class CombatMapCard {
   /** "Tela cheia": the browser's full screen for the card (the map with its switches), for a table that shows the
    * combat on a big screen. */
   protected readonly fullscreen = fullscreenOfHost();
+  protected readonly isFull = computed(() => this.fightFull() ?? this.fullscreen.active());
+  /** Who is on turn: the square a zoomed window starts on. */
+  protected readonly focus = computed(() => {
+    const e = this.encounter();
+    return e.combatants.find((c) => c.id === e.currentCombatantId && c.placed) ?? null;
+  });
   /** A player on a map with fog: the window that stands for the map (`app-combat-map`'s `view`). */
   protected readonly view = computed(() =>
     fightWindow(this.fog(), this.encounter().combatants, this.isMaster()),
@@ -221,7 +235,7 @@ export class CombatMapCard {
   protected readonly crop = computed(() => {
     const e = this.encounter();
     const [columns, rows] = [e.gridColumns, e.gridRows];
-    const win = this.view() ? null : this.cropWindow(columns, rows);
+    const win = this.view() || this.split() ? null : this.cropWindow(columns, rows);
     if (!win) {
       return null;
     }
@@ -287,7 +301,13 @@ export class CombatMapCard {
 
   /** The phone's cropped preview; painting the sun needs the whole map, so the preview gives way while the master paints. */
   protected readonly preview = computed(
-    () => this.cropOnPhone() && this.isMaster() && this.phone() && !this.pick() && !this.painting(),
+    () =>
+      this.cropOnPhone() &&
+      this.isMaster() &&
+      this.phone() &&
+      !this.split() &&
+      !this.pick() &&
+      !this.painting(),
   );
 
   /** Where the 2x map sits inside the preview frame, so that the one on turn

@@ -37,7 +37,9 @@
     [refused]="r.moves.space.refused()"
     [squeezed]="r.moves.space.squeezed()"
     (mapTouched)="r.moves.space.clear()"
-    (openMap)="r.state().mapOpen.set(true)"
+    [fightFull]="layout()?.full() ?? null"
+    [split]="split()"
+    (openMap)="layout()?.toggleFull()"
   />
 } @else {
   <p class="mr-muted" role="status">Carregando o mapa...</p>

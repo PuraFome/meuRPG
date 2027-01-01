@@ -65,6 +65,8 @@ import { heldToOpen } from './held-to-open';
   host: {
     '[attr.data-encounter-id]': 'encounter()?.id ?? null',
     '[attr.data-encounter-revision]': 'encounter()?.revision ?? null',
+    '[class.full-fight]': 'layout.full()',
+    '[class.full-fight--cover]': 'layout.cover()',
   },
 })
 export class CombatView extends CombatViewItemsDirective {
@@ -87,6 +89,7 @@ export class CombatView extends CombatViewItemsDirective {
     effects: this.effectsCount,
     encounter: computed(() => this.encounter() ?? null),
     theatre: computed(() => this.theatre()),
+    runs: computed(() => this.isMaster() && this.active()),
   });
   /** The answer went to the order: on a small screen the order is its own tab, so it opens first. */
   protected override focusOrder(): void {
@@ -115,7 +118,7 @@ export class CombatView extends CombatViewItemsDirective {
       inject(ElementRef),
       computed(() => this.isMaster() && this.active()),
       this.laptop,
-      computed(() => this.encounter()?.status),
+      computed(() => `${this.encounter()?.status} ${this.layout.full()}`),
     );
     // The rail's conversation tab is open (and the rail is there): the page counts nothing as unread.
     effect(() => {
