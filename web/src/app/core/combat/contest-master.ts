@@ -268,11 +268,14 @@ export interface SurpriseRow {
   readonly suggested: boolean;
 }
 
+/** How many names a surprise line says before it counts the rest. */
+const NAMES_SAID = 3;
+
 /** "Goblin 1, Goblin 2 e Goblin 3"; past three, the first three "e mais 4". */
 function someNames(names: readonly string[]): string {
-  return names.length <= 3
+  return names.length <= NAMES_SAID
     ? listNames(names)
-    : `${names.slice(0, 3).join(', ')} e mais ${names.length - 3}`;
+    : `${names.slice(0, NAMES_SAID).join(', ')} e mais ${names.length - NAMES_SAID}`;
 }
 
 /**
