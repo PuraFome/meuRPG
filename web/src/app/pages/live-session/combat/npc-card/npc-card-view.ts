@@ -14,7 +14,7 @@ import {
   type Creature,
   DisabledReasonCode,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { isHit, outcomeWord } from '../../../../core/combat/attack-flow';
+import { classRaised, isHit, outcomeWord } from '../../../../core/combat/attack-flow';
 import { attackName, reasonText } from '../../../../core/combat/combat-options';
 import { rollFormula } from '../../../../core/combat/combat-dice';
 import { article } from '../../../../core/combat/combat-log';
@@ -183,7 +183,8 @@ function againstText(
   stopped: boolean | number,
 ): string {
   const ac = typeof stopped === 'number' ? stopped : roll.targetArmorClass;
-  if (ac === undefined) {
+  // A miss a reaction stopped says the class only when it is the one the reaction raised.
+  if (ac === undefined || (stopped !== false && !classRaised(ac, roll.d20?.total))) {
     return '';
   }
   const label = target?.label ?? '';
@@ -224,7 +225,7 @@ function verdictOf(roll: AttackRoll, stopped: boolean, shield: string, destroyed
 export function resultOf(
   last: LastRoll | null,
   e: Encounter,
-  /** `false` for a roll nothing stopped; the raised class, or `true`, for one the reaction stopped. */
+  /** `false` for a roll nothing stopped; the class the reaction stopped it at, or `true`, for one it stopped. */
   stopped: boolean | number,
   shield: string,
   attacks: readonly Attack[] = [],

@@ -323,7 +323,6 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   The foot of the typed fields has the wait line ("Você está rolando: a mesa espera 1 min 46 s. Depois disso a reação passa sozinha.") and "Voltar" beside the confirm button, the same height; over "Rolar no app" and "Digitar o resultado" only the pair has the line.
   The player's other device stays on step 1 and reads "Você está rolando em outro aparelho.".
   After the answer the same sheet shows `app-attack-result` or `app-cast-result`; a hit asks its damage there (the attack sheet's damage step, `app-attack-damage-step`; a ray's damage one at a time), under "O ataque já saiu e a reação foi usada. O dano não tem relógio.".
-  Off turn the sheet closes with "Fechar" and says "Sua reação foi usada.", also for a d20 held for a question and opened again.
   A miss reads "A reação foi usada; ela volta no começo da sua vez.", and the end is "Voltar à sessão".
   A roll the server drops after holding it brings back the step it was sent from, with what was typed, under "A sua jogada não aconteceu. Dá para enviar de novo."; when the creature aimed at can no longer be picked, step 1 comes back with that line.
   While damage is owed the sheet can be closed, and the pending damage waits.
@@ -383,7 +382,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   When the card of what was chosen still says why it cannot be held, the sheet says that reason instead and asks for no other pick: "O que você escolheu não pode mais ser preparado: ação já usada."
   A spell that goes takes its slot with it.
 - **Master's card** (`npc-card`): the screen's filled button is "Próximo turno"; "Rolar ataque" is outlined. The result is a block with its head ("Cimitarra em Brisa"), the formula, the pill ("Acertou", "Crítico", "Errou") and "contra CA 18 do Toren"; "Aplicar N de dano" (2 px `accent` outline) with "Não aplicar", which asks on the row. Passing the turn with damage pending asks "Há dano sem aplicar. Passar o turno mesmo assim?". When all that waits is healing, it asks "Há cura sem rolar. Passar o turno mesmo assim?". The roll buttons are off exactly when a roll would be refused.
-  The block says "contra CA N" of the class a stopped attack was judged against.
+  The block says "contra CA N" of the class a stopped attack was judged against only when it is higher than the total (Escudo raised it); a Parry's says none.
   The log adds "(CA N)" after "o Escudo Arcano segurou" only when N is higher than the attack's total, so a Parry's line has no class.
   While a save or a reaction holds the damage, "Aplicar" is off, keeps the focus, and the line under it says whom it waits for ("Espere o teste de concentração de Lira.").
   A rolled damage that would kill a player's character outright (RN-03, `instant_death`) carries the "Morte instantânea" mark (`app-instant-death-mark`) between the hit points line, or the typed field, and the buttons: a danger notice with `skull`, what is left over against the maximum, and what "Aplicar" does.
@@ -420,6 +419,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   [Spell zones](../architecture/play/spell-zones.md#the-web-onde-fica) has the rules.
 - **Reactions and opportunity attacks** open an `alertdialog` by themselves, with no close button or Esc, and focus on the safe choice ("Deixar passar", "Não atacar"). The result shows only what the player may read: their own numbers, never an NPC's total or armor class.
   The opportunity attack's question reads the attacks when it opens; after 10 s with no answer it says "Não deu para ler os seus ataques. Dá para tentar de novo, ou não atacar." and offers "Tentar de novo", and the first answer that comes lists the attacks once.
+  The opportunity attack's sheet closes with "Fechar" off turn and says "Sua reação foi usada.", also for a d20 held for a question and opened again.
   The question of a table feature lists whom it may be aimed at once the reactor's options are read.
   From a tablet up its dialog opens at its full height, and on a phone it hangs from the bottom, so the answers do not move when the list comes.
   The question and the list scroll above the answers.

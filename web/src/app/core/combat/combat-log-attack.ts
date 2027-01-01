@@ -22,6 +22,7 @@ import { metamagicName } from '../resources/metamagic';
 import { pointsText } from '../resources/pools';
 import { degreeWord, sourceWord } from './cover';
 import { duplicatesCountText } from './duplicates';
+import { classRaised } from './attack-flow';
 import { hpCastText } from './combat-log-hp-cast';
 import { LogContext, LogRoll, PoolCard } from './combat-log-types';
 import { inThe, pushText, the } from './combat-log-words';
@@ -137,9 +138,7 @@ function coverNote(
 /** The Escudo that stopped the hit, with the class it raised: only the master gets that, and with cover the note before
  * this one says it already. A class the attack's total reaches was not raised (a Parry reads the same way): none is said. */
 function shieldNote(e: CombatLogEntry): string {
-  const total = e.attackRoll?.total;
-  const raised =
-    e.targetArmorClass !== undefined && total !== undefined && e.targetArmorClass > total;
+  const raised = classRaised(e.targetArmorClass, e.attackRoll?.total);
   const ac = raised && !coverNote(e) ? ` (CA ${e.targetArmorClass})` : '';
   return `, o Escudo Arcano segurou${ac}`;
 }
