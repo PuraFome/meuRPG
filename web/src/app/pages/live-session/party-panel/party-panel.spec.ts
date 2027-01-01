@@ -176,3 +176,37 @@ describe('PartyPanel: a floor on the armor class (Pele de Árvore)', () => {
     expect(tag({ armorClassMin: 16, armorClassBase: 17 })).toBe('CA 17 (efeito)');
   });
 });
+
+describe("PartyPanel: everyone's passive Perception, for the master", () => {
+  const flat = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim();
+
+  function render(party: readonly VitalsVm[]) {
+    TestBed.configureTestingModule({}).overrideComponent(PartyPanel, {
+      remove: { imports: [SessionXp] },
+      add: { imports: [SessionXpStub] },
+    });
+    const fixture = TestBed.createComponent(PartyPanel);
+    fixture.componentRef.setInput('campaignId', 'camp');
+    fixture.componentRef.setInput('party', party);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('is one line over the rows, from the highest, that says only the master reads it', () => {
+    const el = render([
+      pensantusVitals({ characterId: 'a', name: 'Bren', passivePerception: 12 }),
+      pensantusVitals({ characterId: 'b', name: 'Vela', passivePerception: 17 }),
+    ]);
+    const line = el.querySelector('.mo-passive')!;
+    expect(flat(line.querySelector('p'))).toBe('visibility Percepção passiva · só você vê');
+    expect(Array.from(line.querySelectorAll('li'), flat)).toEqual(['Vela 17', 'Bren 12']);
+    expect(line.querySelector('li b')?.textContent).toBe('17');
+    // Over the rows.
+    const rows = el.querySelector('.party__list')!;
+    expect(line.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('has no line without a number to say', () => {
+    expect(render([pensantusVitals()]).querySelector('.mo-passive')).toBeNull();
+  });
+});
