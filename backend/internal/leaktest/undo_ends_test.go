@@ -16,6 +16,7 @@ type hiddenEnd struct {
 	opts  effOptions
 	add   func(z *effTable) (effectID string) // the master's effect nobody else reads
 	press func(z *effTable, effectID string)
+	told  [2]bool // Ana, Caio: who sees the creature the effect is on, and so hears that the combat changed
 }
 
 // addHidden puts an effect of the catalog, hidden from the players, on the target.
@@ -98,6 +99,8 @@ func TestTheEndOfAHiddenEffectAndItsUndoReadLikeNothingToThePlayers(t *testing.T
 	ofB := func(z *effTable) string { return z.addHidden("spell:bless", "B", "B", held) }
 	// A condition marked by hand on a creature no player sees, on a map with no fog.
 	unseen := effOptions{fixedOrder: true, hideB: true, noFog: true}
+	// Who sees the creature: Ana alone sees A on the fog map, both with no fog, and nobody a hidden one.
+	nobody, ana, both := [2]bool{}, [2]bool{true, false}, [2]bool{true, true}
 	marked := func(z *effTable) string {
 		must(z.master.combat.SetCombatantConditions(z.t.Context(), rq(&playv1.SetCombatantConditionsRequest{
 			CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.ids["B"], IdempotencyKey: newKey(),
@@ -106,23 +109,26 @@ func TestTheEndOfAHiddenEffectAndItsUndoReadLikeNothingToThePlayers(t *testing.T
 		return "loose:" + z.ids["B"] + ":condition:poisoned"
 	}
 	for name, row := range map[string]hiddenEnd{
-		"Encerrar, a condition marked by hand":    {unseen, marked, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)},
-		"Encerrar, a hidden effect":               {fixed, onA, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)},
-		"Encerrar, a hidden effect's condition":   {open, heldA, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)},
-		"Encerrar, a hidden caster's":             {hidden, ofB, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)},
-		"Encerrar a hidden caster's whole effect": {hidden, ofB, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP)},
+		"Encerrar, a condition marked by hand":    {unseen, marked, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS), nobody},
+		"Encerrar, a hidden effect":               {fixed, onA, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS), ana},
+		"Encerrar, a hidden effect's condition":   {open, heldA, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS), both},
+		"Encerrar, a hidden caster's":             {hidden, ofB, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS), nobody},
+		"Encerrar a hidden caster's whole effect": {hidden, ofB, pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP), nobody},
 		"Tirar de um alvo, a hidden effect": {fixed, onA, func(z *effTable, id string) {
 			must(z.master.lasting.RemoveEffectTarget(z.t.Context(), rq(&playv1.RemoveEffectTargetRequest{
 				CampaignId: z.campaign, EncounterId: z.enc.GetId(), IdempotencyKey: newKey(), EffectId: id, CombatantId: z.ids["A"],
 			})))
-		}},
+		}, ana},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			touched, untouched := hiddenEndReads(t, row, row.wholeCycle(t)), hiddenEndReads(t, row, nil)
 			wantSameRemovalReads(t, "after the end and its undo", touched.unshown, untouched.unshown)
 			for i, got := range touched.heard {
-				if got != untouched.heard[i] {
+				switch {
+				case row.told[i]:
+					toldMore(t, "the end and its undo", got, untouched.heard[i])
+				case got != untouched.heard[i]:
 					t.Errorf("player %d heard %q, want %q", i, got, untouched.heard[i])
 				}
 			}
@@ -148,6 +154,7 @@ func TestTheEndOfAHiddenEffectOnACharacterAndItsUndoAreToldToItsPlayerAlone(t *t
 			return z.addHidden("spell:shield-of-faith", "ana", "", playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS)
 		},
 		pressEndOfEffect(playv1.EffectEndScope_EFFECT_END_SCOPE_THIS),
+		[2]bool{true, false},
 	}
 	quiet, pressed, undone := hiddenEndReads(t, row, nil), hiddenEndReads(t, row, row.press), hiddenEndReads(t, row, row.wholeCycle(t))
 	toldMore(t, "the press", pressed.heard[0], quiet.heard[0])
