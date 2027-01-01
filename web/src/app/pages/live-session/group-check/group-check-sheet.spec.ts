@@ -117,10 +117,16 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
     expect(el.querySelector('.roll__total')?.textContent).toBe('19');
     expect(textOf(el.querySelector('.roll__formula')!)).toBe('1d20 (12) + 7');
     expect(textOf(el.querySelector('[data-testid="group-wait"]')!)).toBe(
-      'Esperando o mestre. O resultado do grupo aparece quando ele encerrar o teste.',
+      'Esperando o mestre. O resultado do grupo fica com o mestre.',
     );
     expect(button('Fechar a folha')).toBeTruthy();
     expect(state.own()?.answered).toBe(true);
+    // Only with the DC shown is there a result of the group to wait for.
+    state.apply({ ...state.view()!, showDc: true });
+    await settle();
+    expect(textOf(el.querySelector('[data-testid="group-wait"]')!)).toBe(
+      'Esperando o mestre. O resultado do grupo aparece quando ele encerrar o teste.',
+    );
     expect(text()).not.toMatch(/passou|falhou/i);
   });
 
@@ -177,6 +183,13 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
     const { text } = setup(closed);
     expect(text()).toContain('Passou');
     expect(text()).toContain('O grupo falhou.');
+  });
+
+  it('says the result stays with the master for an open check judged one by one', () => {
+    const { el } = setup(groupCheck({ group: false, members: [member({ answered: true })] }));
+    expect(textOf(el.querySelector('[data-testid="group-wait"]')!)).toBe(
+      'Esperando o mestre. O resultado fica com o mestre.',
+    );
   });
 
   it('says no verdict, and nothing of its own, when the DC stays with the master', () => {

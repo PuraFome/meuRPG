@@ -16,7 +16,7 @@ import {
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
-import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { type Attack, AttackKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
@@ -62,6 +62,7 @@ function setup(opts: {
   api?: unknown;
   master?: boolean;
   people?: ReturnType<typeof combatant>[];
+  attack?: Attack;
 }) {
   const state = new CombatState();
   state.apply(
@@ -90,7 +91,7 @@ function setup(opts: {
     encounterId: 'enc',
     attackerId: 't',
     round: 1,
-    attack: longsword,
+    attack: opts.attack ?? longsword,
     targets: (opts.targets ?? []) as never,
     diceMode: opts.diceMode,
     preference: DicePreference.APP,
@@ -558,5 +559,35 @@ describe('AttackSheet: what it says, and what ends it (#1879)', () => {
     fixture.detectChanges();
 
     expect(plain(el.querySelector('.after')?.textContent)).toBe(said);
+  });
+});
+
+describe('AttackSheet: what is called a cantrip (#1814)', () => {
+  it.each([
+    ['spell:fire-bolt', true],
+    ['monster:lamia#intoxicating-touch', false],
+  ])('of %s says no slot was spent only for a cantrip', async (key, cantrip) => {
+    const rollAttack = vi.fn().mockResolvedValue({
+      encounter: encounter({ combatants: [toren, cap] }),
+      roll: create(AttackRollSchema, {}),
+      pending: undefined,
+    });
+    const { fixture, el } = setup({
+      diceMode: DiceMode.PLAYERS_CHOOSE,
+      attack: { ...longsword, key, kind: AttackKind.SPELL },
+      targets: [{ combatantId: 'cap', label: 'Capitão Goblin' }],
+      api: { rollAttack },
+    });
+    el.querySelector('label.target input')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    await settle(fixture);
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => plain(b.textContent).includes('Rolar no app'))!
+      .click();
+    await nextTurn();
+    await settle(fixture);
+    expect(plain(el.textContent)).toContain('foi usada');
+    expect(plain(el.textContent).includes('Truque: nenhum espaço')).toBe(cantrip);
   });
 });

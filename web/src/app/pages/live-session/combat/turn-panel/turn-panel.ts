@@ -49,11 +49,11 @@ import { leftCard } from '../../../../core/combat/left-words';
 import { turnTitle } from '../../../../core/combat/table-strip';
 import { conditionTags } from '../../../../core/combat/conditions';
 import {
-  leftSentence,
   listNames,
   missingLine,
   passNote,
   playsBefore,
+  partLeftOf,
 } from '../../../../core/combat/joint-turn';
 import type { TurnLeftLine } from '../../../../core/combat/turn-left';
 import { keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
@@ -325,7 +325,7 @@ export class TurnPanel {
   /** What the own part still has, for the question before ending it. */
   protected readonly partLeft = computed(() => {
     const c = this.own();
-    return c && !this.surprised() ? leftSentence(c) : '';
+    return c ? partLeftOf(c, this.surprised()) : '';
   });
   /** "Falta a Brisa. O turno passa quando ela encerrar a parte dela." */
   protected readonly missing = computed(() => {
