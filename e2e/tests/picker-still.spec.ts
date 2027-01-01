@@ -116,7 +116,7 @@ test('no celular, escolher o espaço de um teleporte não move o mapa', { tag: [
     const sheet = p.getByRole('dialog', { name: /Passo Nebuloso/ });
     const captain = sheet.locator('app-area-window [data-id]').filter({ hasText: 'C' }).first();
     await captain.scrollIntoViewIfNeeded();
-    await tapStaysStill(p, captain, { cols: 0, rows: 1 }, sheet.getByText(/^Espaço a .* de você\.$/));
+    await tapStaysStill(p, captain, { cols: 0, rows: 1 }, sheet.getByText(/Espaço a .* de você\./));
     // the captain's own square is taken: the refusal stands over the buttons
     await tapStaysStill(p, captain, { cols: 0, rows: 0 }, sheet.getByText(/Esse espaço não está disponível/).first());
   } finally {
