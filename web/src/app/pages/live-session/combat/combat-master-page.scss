@@ -8,6 +8,10 @@
   gap: var(--mr-space-5);
 }
 
+:host > .mr-notice {
+  margin-bottom: var(--mr-space-4);
+}
+
 // "Ver mapa" under 1024px: the screen's height, for "Turno" to scroll in.
 .stack--split {
   flex: 1;

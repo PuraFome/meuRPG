@@ -3,7 +3,6 @@
 @let full = !!layout().fight?.full();
 <div class="phone" [class.phone--full]="full" [class.phone--editing]="r.zoneFlow.editing() && (full || layout().shownPhoneTab() === 'turn')">
   @if (full) {
-    <!-- "Ver mapa": whose turn it is, in place of the line and the tabs. -->
     <div class="phone__head">
       @if (turn().who; as who) {
         <app-combatant-token

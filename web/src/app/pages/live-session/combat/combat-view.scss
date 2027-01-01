@@ -5,8 +5,7 @@
 // The master's "Ver mapa": this view alone, on the page's ground, with no bar or header over it.
 :host(.full-fight) {
   box-sizing: border-box;
-  // The step the page leaves over the combat would show the page over the cover.
-  margin: 0;
+  margin: 0; // Or the page would show over the cover.
   overflow: auto;
   overscroll-behavior: contain;
   padding: var(--mr-space-3) var(--mr-gutter);

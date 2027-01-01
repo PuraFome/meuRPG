@@ -101,9 +101,8 @@ export abstract class CombatViewStateDirective {
   readonly vitals = input<readonly VitalsVm[]>([]);
   readonly partyInfo = input<ReadonlyMap<string, PartyMemberInfoVm>>(new Map());
   readonly sessionNumber = input(0);
-  /** The session header's words for a lost connection, said here while the fight is full; '' when all is well. */
+  /** For a full fight, which hides the page's own notices: the words of a lost connection ('' when all is well), and a sign-in that ended. */
   readonly offline = input('');
-  /** The sign-in ended: the fight leaves full, so the page's notice and its "Entrar" are there. */
   readonly signedOut = input(false);
   /** The players' "O combate acabou" card is above: the summary does not repeat its heading on screen. */
   readonly cardAbove = input(false);
