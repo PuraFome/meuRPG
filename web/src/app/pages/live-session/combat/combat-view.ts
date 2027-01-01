@@ -38,6 +38,7 @@ import { answerRiderWarned } from './hit-rider/answer-rider';
 import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
 import { heldToOpen } from './held-to-open';
+import { pageQuestion } from '../../../core/combat/waiting-question';
 
 /**
  * The combat on the session page (MR-013, E6-01 to E6-16): it picks the
@@ -88,6 +89,16 @@ export class CombatView extends CombatViewItemsDirective {
     encounter: computed(() => this.encounter() ?? null),
     theatre: computed(() => this.theatre()),
   });
+  /** "Responder" from another tab: the sheet of what waits opens again. */
+  answerAsked(): void {
+    if (this.contest.pending().length > 0) {
+      this.contest.answerPending();
+    } else if (!this.openHeldRoll()) {
+      this.sheets.reactions.openAgain();
+      this.sheets.opportunities.openAgain();
+    }
+  }
+
   /** The answer went to the order: on a small screen the order is its own tab, so it opens first. */
   protected override focusOrder(): void {
     if (!this.laptop()) {
@@ -133,6 +144,12 @@ export class CombatView extends CombatViewItemsDirective {
           this.deaths.later.set(new Set([...later].filter((id) => dying.has(id))));
         }
       });
+    });
+    // The page says what waits on its other tabs: the fight page reads it once, here.
+    effect(() => {
+      const contests = this.contest.contests.contests();
+      const asked = this.isMaster() ? null : pageQuestion(this.encounter(), contests);
+      untracked(() => this.state().asked.set(asked));
     });
     // The choice of a target on the map belongs to the player's own turn: when it ends, or the character falls, it goes.
     effect(() => {

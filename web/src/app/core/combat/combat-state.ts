@@ -1,4 +1,5 @@
 import type { OwnHit } from './own-hit';
+import type { WaitingQuestion } from './waiting-question';
 import { computed, signal } from '@angular/core';
 
 import {
@@ -192,6 +193,8 @@ export class CombatState {
   readonly logTick = signal(0);
   /** The latest attack that hurt the player's own character, read from the combat log (the sheet says it as the attack's damage). */
   readonly ownHit = signal<OwnHit | null>(null);
+  /** The question a sheet of the player's page asks, as the fight page reads it (`pageQuestion`). */
+  readonly asked = signal<WaitingQuestion | null>(null);
   /** The parts the master took out of a damage, from the combat log (the master's and the attacker's reading carry the reason). */
   readonly logged = signal<readonly Removal[]>([]);
   /** The saves of spell hit effects the log names, newest first: what undoing a hit effect says. */
