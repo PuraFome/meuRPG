@@ -17,14 +17,16 @@
             }
           }
           @case ('wait') {
-            @if (c.group && c.showDc) {
+            @if (!c.showDc) {
+              <p><b>Esperando o mestre.</b> {{ kept() }}</p>
+            } @else if (c.group) {
               <p>
                 <b>Esperando o mestre.</b> O resultado do grupo aparece quando ele encerrar o teste de
                 {{ c.skillNamePt }}.
               </p>
             } @else {
               <p>
-                <b>Esperando o mestre.</b> Ele encerra {{ c.group ? 'o teste' : asked() }} quando quiser.
+                <b>Esperando o mestre.</b> Ele encerra {{ asked() }} quando quiser.
               </p>
             }
           }
