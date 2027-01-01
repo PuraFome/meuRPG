@@ -29,6 +29,7 @@ export interface OwnHitPoints {
  */
 @Component({
   selector: 'app-own-numbers',
+  host: { role: 'status', '[class.block]': 'block()' },
   imports: [MatIconModule, SlotDots],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -38,6 +39,9 @@ export interface OwnHitPoints {
     @if (hitPoints()?.temporary; as temporary) {
       <span class="num num--temp">+{{ temporary }} temporários</span>
     }
+    @if (hit()) {
+      <span class="num num--hit">{{ hit() }}</span>
+    } @else {
     @if (shownArmorClass() !== null) {
       <span class="num"><mat-icon aria-hidden="true">shield</mat-icon>CA {{ shownArmorClass() }}</span>
     }
@@ -54,6 +58,7 @@ export interface OwnHitPoints {
         }
       </span>
     }
+    }
   `,
   styleUrl: './own-numbers.scss',
 })
@@ -63,6 +68,11 @@ export class OwnNumbers {
   readonly slots = input<OwnSlots>({ usage: [], pact: null });
   /** Where the numbers come from when the combatant has none: the player's vitals. */
   readonly hitPoints = input<OwnHitPoints | null>(null);
+
+  /** A hit's sentence, which takes the place of the armor class and the slots. */
+  readonly hit = input('');
+  /** The card's own block off the turn: the hit points large, the rest beside them, one height in every state. */
+  readonly block = input(false);
 
   /** `armorClass` is without the bonus and the floor, which are the combatant's. */
   protected readonly shownArmorClass = computed(() => {

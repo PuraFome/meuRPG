@@ -221,6 +221,10 @@ export class TurnPanel {
   protected readonly own = computed(() => ownCombatant(this.encounter()));
   /** The player's character left the fight (#1662): the card says so in place of the turn. */
   protected readonly gone = computed(() => leftCard(this.encounter(), this.own()));
+  /** The own numbers have their block: off the turn, and on it while the character is down. */
+  protected readonly blockOwn = computed(() =>
+    this.gone() || (this.banner().mine && !this.down()) ? null : this.own(),
+  );
   /** The action the player's character holds for its trigger, read off its turn (#582): the master decides when it happens. */
   protected readonly readied = computed(() => {
     const me = this.own();

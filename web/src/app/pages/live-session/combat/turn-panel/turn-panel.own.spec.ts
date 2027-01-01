@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { CombatantKind, CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { TurnPanel } from './turn-panel';
 
@@ -8,6 +8,17 @@ import { TurnPanel } from './turn-panel';
 describe('TurnPanel: the own numbers and a hit', () => {
   const text = 'O Goblin 1 acertou você: 5 de dano cortante.';
   const plain = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  // A phone: from 1024px the own turn is the bar.
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
   function setup(current: string, hit = false, over: Record<string, unknown> = {}) {
     const fixture = TestBed.createComponent(TurnPanel);
@@ -59,7 +70,7 @@ describe('TurnPanel: the own numbers and a hit', () => {
   });
 
   it('keeps the block for a character that is down on its own turn', () => {
-    const { block } = setup('pen', false, { hitPointsCurrent: 0, hitPointsMax: 24 });
+    const { block } = setup('pen', false, { state: CombatantState.DOWN });
     expect(plain(block())).toContain('CA 12');
   });
 });

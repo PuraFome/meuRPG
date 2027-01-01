@@ -63,3 +63,39 @@
     display: none;
   }
 }
+
+.num--hit {
+  color: var(--mr-danger-ink);
+}
+
+// A phone: the line keeps two rows, so the sentence of a hit does not move what stands under it.
+@media (max-width: 599.98px) {
+  :host {
+    min-height: 38px;
+    align-content: center;
+  }
+}
+
+:host(.block) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  gap: 2px 14px;
+  box-sizing: border-box;
+  height: 78px;
+
+  .num:first-child {
+    grid-area: 1 / 1 / span 3;
+    font-size: var(--mr-font-18);
+  }
+
+  .num:not(:first-child) {
+    grid-column: 2;
+  }
+
+  .num--hit {
+    grid-row: 1 / span 3;
+    font-size: var(--mr-font-13);
+    line-height: 18px;
+  }
+}
