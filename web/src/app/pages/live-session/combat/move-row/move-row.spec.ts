@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 
 import { CombatantSchema } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { type MapLayers, NO_LAYERS } from '../../../../core/maps/layers';
 import { MoveRow } from './move-row';
 
 describe('MoveRow', () => {
@@ -12,6 +13,8 @@ describe('MoveRow', () => {
       grappled: boolean;
       reading: boolean;
       left: number;
+      layers: MapLayers;
+      size: number;
     }> = {},
   ) {
     const fixture = TestBed.createComponent(MoveRow);
@@ -23,10 +26,14 @@ describe('MoveRow', () => {
         speedDft: 300,
         movementLeftDft: left * 10,
         movementLeftFt: left,
+        placed: true,
+        col: 2,
+        row: 2,
+        spaceSquares: inputs.size ?? 0,
       }),
     );
     for (const [k, v] of Object.entries(inputs)) {
-      if (k !== 'left') {
+      if (k !== 'left' && k !== 'size') {
         fixture.componentRef.setInput(k, v);
       }
     }
@@ -35,6 +42,29 @@ describe('MoveRow', () => {
     return { el, buttons: () => el.querySelectorAll('button') };
   }
   const text = (el: HTMLElement) => (el.textContent ?? '').replace(/\s+/g, ' ');
+
+  const door = (col: number): MapLayers => ({
+    ...NO_LAYERS,
+    doors: [{ col, row: 2, state: 2, axis: 'v' }],
+  });
+  const HINT = 'Porta fechada: ande até ela para abrir.';
+
+  it('says to walk to a closed door beside the token', () => {
+    expect(text(setup({ layers: door(3) }).el)).toContain(HINT);
+    TestBed.resetTestingModule();
+    expect(text(setup({ layers: door(4) }).el)).not.toContain(HINT);
+  });
+
+  it('looks from the whole space of a big creature', () => {
+    expect(text(setup({ layers: door(4), size: 2 }).el)).toContain(HINT);
+  });
+
+  it('says nothing of a door with no movement to spend, or while the options are read', () => {
+    for (const over of [{ left: 0 }, { grappled: true }, { reading: true }]) {
+      expect(text(setup({ layers: door(3), ...over }).el)).not.toContain(HINT);
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('says the movement with its bar and has no button', () => {
     const { el, buttons } = setup();
