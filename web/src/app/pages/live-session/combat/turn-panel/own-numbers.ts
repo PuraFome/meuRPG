@@ -30,7 +30,13 @@ export interface OwnHitPoints {
 @Component({
   selector: 'app-own-numbers',
   // Only what changed is read, so the line is not news again when a hit leaves.
-  host: { role: 'status', 'aria-atomic': 'false', '[class.block]': 'block()' },
+  host: {
+    // The player's card only: the master's line is no live region.
+    '[attr.role]': "player() ? 'status' : null",
+    '[attr.aria-atomic]': "player() ? 'false' : null",
+    '[class.block]': 'block()',
+    '[class.hurt]': '!!hit()',
+  },
   imports: [MatIconModule, SlotDots],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -41,7 +47,14 @@ export interface OwnHitPoints {
       <span class="num num--temp">+{{ temporary }} temporários</span>
     }
     @if (hit()) {
-      <span class="num num--hit">{{ hit() }}</span>
+      <span class="num num--hit">
+        @if (block()) {
+          {{ hit() }}
+        } @else {
+          <span class="short" aria-hidden="true">{{ hitShort() || hit() }}</span>
+          <span class="mr-visually-hidden">{{ hit() }}</span>
+        }
+      </span>
     } @else {
     @if (shownArmorClass() !== null) {
       <span class="num"><mat-icon aria-hidden="true">shield</mat-icon>CA {{ shownArmorClass() }}</span>
@@ -72,6 +85,10 @@ export class OwnNumbers {
 
   /** A hit's sentence, which takes the place of the armor class and the slots. */
   readonly hit = input('');
+  /** Its short form, which the one row shows. */
+  readonly hitShort = input('');
+  /** The player's own card: what changes is said. */
+  readonly player = input(false);
   /** The card's own block off the turn: the hit points large, the rest beside them, one height in every state. */
   readonly block = input(false);
 

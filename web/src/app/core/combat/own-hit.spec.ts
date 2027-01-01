@@ -100,7 +100,10 @@ describe('hitShort: the line of the own turn', () => {
     ['7 de dano do Lobo Sombrio', {}],
     ['7 de dano da Armadura animada', { actorLabel: 'Armadura animada' }],
     ['7 de dano de alguém', { actorLabel: '' }],
-    ['14 de dano de fogo', { actorLabel: '', amount: 14, damageTypePt: 'Fogo', noAttackRoll: true }],
+    [
+      '14 de dano de fogo',
+      { actorLabel: '', amount: 14, damageTypePt: 'Fogo', noAttackRoll: true },
+    ],
   ])('%s', (words, over) => {
     expect(hitShort(ownHitOf({ ...blow, ...over }))).toBe(words);
   });

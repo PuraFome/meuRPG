@@ -9,6 +9,8 @@ export interface OwnHit {
   readonly amount?: number;
   /** How much of `amount` the temporary hit points took. */
   readonly temporaryTaken?: number;
+  /** "7 de dano do Lobo Sombrio": for the one row of the own turn on a phone. */
+  readonly short?: string;
 }
 
 /** What `attack_hit` carries (play.proto). */
@@ -37,15 +39,18 @@ function damageWords(typePt: string): string {
  * A hidden attacker is "Alguém": the player is told they were hit, not by what. With no attack roll it names nobody:
  * "Você levou 14 de dano de fogo.". */
 export function ownHitOf(hit: AttackHit): OwnHit {
-  const who = hit.actorLabel
-    ? `${article(hit.actorLabel) === 'a' ? 'A' : 'O'} ${hit.actorLabel}`
-    : 'Alguém';
+  const a = hit.actorLabel && article(hit.actorLabel);
+  const who = hit.actorLabel ? `${a === 'a' ? 'A' : 'O'} ${hit.actorLabel}` : 'Alguém';
+  const from = hit.actorLabel ? `d${a} ${hit.actorLabel}` : 'de alguém';
   const blow = `${hit.amount} de ${damageWords(hit.damageTypePt)}.`;
   return {
     id: hit.id,
     text: hit.noAttackRoll ? `Você levou ${blow}` : `${who} acertou você: ${blow}`,
     amount: hit.amount,
     temporaryTaken: hit.temporaryTaken,
+    short: hit.noAttackRoll
+      ? `${hit.amount} de ${damageWords(hit.damageTypePt)}`
+      : `${hit.amount} de dano ${from}`,
   };
 }
 
@@ -54,6 +59,11 @@ export function hitSentence(hurt: OwnHit | 'correction', temporaryLeft: number):
   return hurt === 'correction'
     ? 'O mestre ajustou os seus PV.'
     : ownHitSentence(hurt, temporaryLeft);
+}
+
+/** The short form of `hitSentence`, beside the hit points on the one row of the own turn. */
+export function hitShort(hurt: OwnHit | 'correction'): string {
+  return hurt === 'correction' ? hitSentence(hurt, 0) : (hurt.short ?? hurt.text);
 }
 
 /** What the temporary hit points took of a damage: "", ", 8 nos PV temporários" or ", tudo nos PV temporários". */

@@ -68,14 +68,27 @@
   color: var(--mr-danger-ink);
 }
 
-// A phone: the line keeps two rows, so the sentence of a hit does not move what stands under it.
-@media (max-width: 599.98px) {
-  :host {
-    min-height: 38px;
-    align-content: center;
+// The own turn's line is one row, a hit or not: only the end of a long name gives way.
+:host(.hurt:not(.block)) {
+  flex-wrap: nowrap;
+
+  .num {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .num--hit {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .short {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
+// Off the turn under 1024px: one height, the hit points large and the rest beside them.
 :host(.block) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -92,10 +105,43 @@
   .num:not(:first-child) {
     grid-column: 2;
   }
+}
 
-  .num--hit {
-    grid-row: 1 / span 3;
+// A hit takes the block's whole width under the hit points, so its sentence fits in the height.
+:host(.block.hurt) {
+  .num:first-child {
+    grid-area: 1 / 1;
+  }
+
+  .num.num--hit {
+    grid-column: 1 / -1;
     font-size: var(--mr-font-13);
     line-height: 18px;
+  }
+}
+
+// From 1024px the card is as wide as the page: one row, so the chat's composer stays on a short window.
+@media (min-width: 1024px) {
+  :host(.block) {
+    display: flex;
+    flex-wrap: nowrap;
+    height: 20px;
+
+    .num {
+      flex: none;
+      white-space: nowrap;
+    }
+
+    .num:first-child {
+      font-size: var(--mr-font-14);
+    }
+
+    .num.num--hit {
+      display: block;
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 }
