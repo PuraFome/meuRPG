@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { AttackRoll, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { landingAmount } from '../../../../core/combat/amount-ignoring';
 import { article } from '../../../../core/combat/combat-log';
 import { coverBonusText, degreeWord, sourceWord } from '../../../../core/combat/cover';
 import { luckyText } from '../../../../core/combat/lucky';
@@ -112,7 +113,7 @@ import {
             <span class="part__cap">Dano</span>
             @if (damage(); as d) {
               <span class="part__row">
-                <span class="part__num">{{ d.amount }}</span>
+                <span class="part__num">{{ landingAmount(d) }}</span>
                 <span class="part__formula">{{ damageLine() }}{{ d.roll?.physical ? ' · dado físico' : '' }}</span>
               </span>
               @if (also(); as a) {
@@ -147,6 +148,7 @@ import {
 })
 export class AttackResult {
   protected readonly isMasterWait = (w: { title: string }): boolean => isMasterWait(w.title);
+  protected readonly landingAmount = landingAmount;
   protected readonly duplicateIcon = DUPLICATE_ICON;
   protected readonly duplicatePill = DUPLICATE_PILL;
   protected readonly noDamage = DUPLICATE_NO_DAMAGE;

@@ -272,16 +272,6 @@ export function openPendingDamages(pendings: readonly PendingDamage[]): PendingD
 /** The note when all that waits to be rolled is healing. */
 export const HEALING_OWED_NOTE = 'Falta rolar a cura';
 
-/** "Falta aplicar 9 de dano e 8 de cura": each as it will be applied, the healing counted apart. */
-function rolledNote(rolled: readonly PendingDamage[]): string {
-  const sums = [false, true].flatMap((healing) => {
-    const list = rolled.filter((p) => !!p.healing === healing);
-    const sum = list.reduce((n, p) => n + landingAmount(p), 0);
-    return list.length ? [`${sum} de ${healing ? 'cura' : 'dano'}`] : [];
-  });
-  return `Falta aplicar ${sums.join(' e ')}`;
-}
-
 /** What the master still owes a hit: the damage waiting for "Aplicar", or
  * waiting to be rolled. `null` when nothing is pending. */
 export function pendingNote(
@@ -290,7 +280,8 @@ export function pendingNote(
 ): string | null {
   const rolled = pendings.filter((p) => p.status === PendingDamageStatus.ROLLED);
   if (rolled.length > 0) {
-    return rolledNote(rolled);
+    const sum = rolled.reduce((n, p) => n + landingAmount(p), 0);
+    return `Falta aplicar ${sum} de dano`;
   }
   if (pendings.some((p) => p.status === PendingDamageStatus.AWAITING_REACTION)) {
     return 'Falta a reação do alvo';

@@ -17,11 +17,17 @@ export function onCombatant(c: Combatant): string {
   return `${at} ${c.label}`;
 }
 
-/** "9 de dano", "cura por rolar": the damages or the healings one target is about to lose. */
+/** "9 de dano", "dano por rolar", "cura por rolar": the damages or the healings one target is about to lose. */
 function lostOf(pendings: readonly PendingDamage[], healing: boolean): string[] {
   const word = healing ? 'cura' : 'dano';
   const mine = pendings.filter((p) => p.healing === healing);
-  const rolled = mine.filter((p) => p.status === PendingDamageStatus.ROLLED);
+  // A damage a reaction holds may be rolled already (a trap's fall); a healing never waits with its number.
+  const rolled = mine.filter(
+    (p) =>
+      !healing &&
+      (p.status === PendingDamageStatus.ROLLED ||
+        (p.status === PendingDamageStatus.AWAITING_REACTION && (!!p.roll || p.amount > 0))),
+  );
   const total = rolled.reduce((n, p) => n + landingAmount(p), 0);
   return [
     ...(rolled.length ? [`${total} de ${word}`] : []),

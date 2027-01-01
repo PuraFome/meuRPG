@@ -8,6 +8,7 @@ import {
   type PendingDamage,
   PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { landingAmount } from '../../../../core/combat/amount-ignoring';
 import type { AttackStage } from '../../../../core/combat/attack-flow';
 import type { DistanceList } from '../../../../core/combat/live-distances';
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
@@ -114,7 +115,7 @@ export class AttackState {
     if (!t) {
       return null;
     }
-    const { words, formula } = secondWords(t.pending);
+    const { words, formula } = secondWords({ ...t.pending, amount: landingAmount(t.pending) });
     // While it waits for the master its dice are not told.
     const waits = t.pending.status === PendingDamageStatus.ROLLED;
     return { label: t.label, words, formula: waits ? '' : formula };
