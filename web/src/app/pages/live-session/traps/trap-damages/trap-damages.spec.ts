@@ -116,7 +116,7 @@ describe('TrapDamages', () => {
     const combatApi = {
       applyDamage: async (_c: string, enc: string, id: string, amount?: number) => (
         calls.push(`combat-apply ${enc} ${id} ${amount}`),
-        { encounter: { id: 'enc' } }
+        { encounter: { id: 'enc' }, pending: { temporaryTaken: 7 } }
       ),
       discardDamage: async (_c: string, enc: string, id: string) => (
         calls.push(`combat-discard ${enc} ${id}`),
@@ -145,6 +145,8 @@ describe('TrapDamages', () => {
     await fixture.whenStable();
     expect(calls).toEqual(['combat-apply enc d1 undefined']);
     expect(applied).toHaveLength(1);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Dano de 7 aplicado a Toren, tudo nos PV temporários.');
   });
 
   it.each([

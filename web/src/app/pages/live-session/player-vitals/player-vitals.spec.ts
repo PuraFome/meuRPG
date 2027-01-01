@@ -52,6 +52,17 @@ describe('PlayerVitals as a beast (MR-037, E9-11)', () => {
     expect(flat(el.querySelector('.nospells'))).toBe('blockSem magias na forma de fera.');
   });
 
+  it('keeps the tag of the temporary hit points under the two reserves', () => {
+    const wildShape = {
+      beastKey: 'monster:wolf',
+      beastNamePt: 'Lobo',
+      hitPointsCurrent: 11,
+      hitPointsMax: 11,
+    };
+    const el = render({ wildShape, hitPointsTemporary: 8 }, 13);
+    expect(flat(el.querySelector('.top__pools .mr-tag'))).toBe('+8 temporários');
+  });
+
   it('is the ordinary card otherwise', () => {
     const el = render({}, null);
     expect(el.querySelector('app-wild-pools')).toBeNull();

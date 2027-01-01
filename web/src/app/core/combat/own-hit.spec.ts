@@ -69,6 +69,9 @@ describe('ownHitSentence', () => {
     expect(ownHitSentence(hit({ temporaryTaken: 5 }), 3)).toBe(
       'O Goblin 1 acertou você: 5 de dano cortante, tudo nos PV temporários (restam 3).',
     );
+    expect(ownHitSentence(hit({ temporaryTaken: 5 }), 1)).toBe(
+      'O Goblin 1 acertou você: 5 de dano cortante, tudo nos PV temporários (resta 1).',
+    );
     expect(ownHitSentence(hit({ temporaryTaken: 5 }), 0)).toBe(
       'O Goblin 1 acertou você: 5 de dano cortante, tudo nos PV temporários.',
     );
