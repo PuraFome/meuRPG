@@ -2929,6 +2929,17 @@ message Encounter {
   // copy carries in force; empty when it carries none. So a player reads the next round with their own waiting total alone, and
   // the table screen none (RN-10, RN-20).
   repeated string next_round_ids = 37;
+  // The shared turns of this round that hold the party (a player's character or
+  // one of its creatures), as lists of ids in the order, so that a player's screen
+  // shows them before they are on turn (RN-20). The groups come from the whole
+  // order, so a hidden or defeated combatant in between never makes two of one;
+  // then each is filtered for the caller: only the members they see, never a
+  // defeated one nor a creature that acts with its owner's bonus action, and
+  // only a group that keeps a party member and two or more members. Only a
+  // player gets it; the master works the groups out from the totals. It says
+  // nothing of the next round: a total that waits for it (next_round_ids) is not
+  // in these groups.
+  repeated NpcGroup shared_turn_groups = 38;
 }
 
 // LeftCharacter is a player's character that left the running fight (Encounter.left_characters).
@@ -3486,8 +3497,9 @@ message OpportunityAttack {
   repeated AdvantageSource sources = 4;
 }
 
-// NpcGroup is a group of NPCs that act together, for a player to name (see
-// Encounter.npc_only_groups).
+// NpcGroup is a group of combatants that act together, for a player: NPCs alone to
+// name by a plural (see Encounter.npc_only_groups), and groups that hold the party
+// (see Encounter.shared_turn_groups).
 message NpcGroup {
   // The combatants (UUIDs), in the order.
   repeated string combatant_ids = 1;

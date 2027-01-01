@@ -1,0 +1,91 @@
+package play
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+)
+
+// groupMember is a combatant of the order at the total, idle: its turn has not come.
+func groupMember(id, kind string, total int32) playdb.Combatant {
+	return cviewCombatant(id, id, kind, turnIdle, total)
+}
+
+// sharedGroupsOf are the shared turns the viewer is told of, each as "a+b", all in one line.
+func sharedGroupsOf(v combatViewer, cs ...playdb.Combatant) string {
+	d := &encounterData{enc: playdb.Encounter{ID: "enc-g", Status: statusActive, Round: 1}, cs: cs}
+	var out []string
+	for _, g := range d.view(v, nil, nil, nil, cviewNames).GetSharedTurnGroups() {
+		out = append(out, strings.Join(g.GetCombatantIds(), "+"))
+	}
+	return strings.Join(out, " ")
+}
+
+// RN-20: a player is told the shared turns that hold the party before they run.
+func TestRN20_ThePlayersSharedTurnsBeforeTheyRun(t *testing.T) {
+	t.Parallel()
+	player := combatViewer{userID: "u1"}
+	pc, other := groupMember("pc", kindPlayer, 10), groupMember("pc2", kindPlayer, 10)
+	npc, npc2 := groupMember("g", kindNPC, 10), groupMember("g2", kindNPC, 10)
+	familiar := groupMember("fam", kindCreature, 10)
+	hidden := groupMember("x", kindNPC, 10)
+	hidden.Hidden = true
+	down := func(c playdb.Combatant) playdb.Combatant {
+		c.Defeated = true
+		return c
+	}
+	commanded := groupMember("wolf", kindCreature, 10)
+	commanded.ActsOnOwnerBonus = true
+	split := other
+	split.Initiative = cviewInt(9)
+	shown := hidden
+	shown.Hidden = false
+	for name, tc := range map[string]struct {
+		cs   []playdb.Combatant
+		want string
+	}{
+		"two characters":                         {[]playdb.Combatant{pc, other}, "pc+pc2"},
+		"a creature of a character with an NPC":  {[]playdb.Combatant{familiar, npc}, "fam+g"},
+		"NPCs alone are no shared turn":          {[]playdb.Combatant{npc, npc2}, ""},
+		"a character alone":                      {[]playdb.Combatant{pc}, ""},
+		"a tie the master split":                 {[]playdb.Combatant{pc, split}, ""},
+		"a hidden member":                        {[]playdb.Combatant{pc, hidden}, ""},
+		"the hidden member revealed":             {[]playdb.Combatant{pc, shown}, "pc+x"},
+		"a hidden one between two characters":    {[]playdb.Combatant{pc, hidden, other}, "pc+pc2"},
+		"the same without the hidden one":        {[]playdb.Combatant{pc, other}, "pc+pc2"},
+		"a defeated member has left it":          {[]playdb.Combatant{pc, down(npc), other}, "pc+pc2"},
+		"the party member is the defeated one":   {[]playdb.Combatant{down(pc), npc, npc2}, ""},
+		"a creature that acts on a bonus action": {[]playdb.Combatant{pc, commanded}, ""},
+		"beside the ones it does not hold":       {[]playdb.Combatant{pc, commanded, other}, "pc+pc2"},
+	} {
+		if got := sharedGroupsOf(player, tc.cs...); got != tc.want {
+			t.Errorf("%s: the shared turns = %q, want %q", name, got, tc.want)
+		}
+		if got := sharedGroupsOf(combatViewer{master: true}, tc.cs...); got != "" {
+			t.Errorf("%s: the master is sent %q, want none: he has the totals", name, got)
+		}
+	}
+	fogged := combatViewer{userID: "u1", unseen: map[string]bool{"g": true}}
+	if got := sharedGroupsOf(fogged, pc, npc); got != "" {
+		t.Errorf("an NPC unseen in the fog is in %q, want no shared turn", got)
+	}
+}
+
+// The NPCs alone keep their own list, and the turn that is over or not begun has neither.
+func TestTheSharedTurnsAreOnlyOfARunningCombat(t *testing.T) {
+	t.Parallel()
+	cs := []playdb.Combatant{groupMember("pc", kindPlayer, 12), groupMember("pc2", kindPlayer, 12), groupMember("g", kindNPC, 10), groupMember("g2", kindNPC, 10)}
+	for _, status := range []string{statusActive, statusSetup, statusEnded} {
+		d := &encounterData{enc: playdb.Encounter{ID: "enc-g", Status: status, Round: 1}, cs: slices.Clone(cs)}
+		got := d.view(combatViewer{userID: "u1"}, nil, nil, nil, cviewNames)
+		want := 0
+		if status == statusActive {
+			want = 1
+		}
+		if len(got.GetSharedTurnGroups()) != want || len(got.GetNpcOnlyGroups()) != want {
+			t.Errorf("%s: %d shared turns and %d NPC groups, want %d of each", status, len(got.GetSharedTurnGroups()), len(got.GetNpcOnlyGroups()), want)
+		}
+	}
+}

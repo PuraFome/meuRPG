@@ -102,6 +102,47 @@ describe('joint turns (MR-013)', () => {
     });
   });
 
+  describe('the shared turns a player is told of before they run (shared_turn_groups)', () => {
+    const mate = { ...cap, initiative: undefined };
+    const me = { ...toren, initiative: 16 };
+    const shared = [{ combatantIds: ['c', 't'] }] as never;
+
+    it('boxes the group off turn, an NPC with no total included', () => {
+      const e = encounter({
+        combatants: [pens, mate, me],
+        currentCombatantId: 'p',
+        turnGroupIds: ['p'],
+        sharedTurnGroups: shared,
+      });
+      const items = orderItems(e, false);
+      expect(items.map((i) => i.kind)).toEqual(['single', 'group']);
+      expect(items[1]).toMatchObject({ total: 16, onTurn: false });
+    });
+
+    it('never names who acts together with the reader as the one they come after', () => {
+      const e = encounter({
+        combatants: [pens, g1, mate, me],
+        currentCombatantId: 'p',
+        turnGroupIds: ['p'],
+        sharedTurnGroups: shared,
+      });
+      expect(playsBefore(e)).toBe('do Goblin 1');
+    });
+
+    it('carries the group to the next round only when no corrected total waits', () => {
+      const last = (nextRoundIds: string[]) =>
+        encounter({
+          combatants: [mate, me, pens],
+          currentCombatantId: 'p',
+          turnGroupIds: ['p'],
+          sharedTurnGroups: shared,
+          nextRoundIds,
+        });
+      expect(playsBefore(last([]))).toBe('do Pensantus');
+      expect(playsBefore(last(['c', 't', 'p']))).toBe('do Capitão Goblin');
+    });
+  });
+
   describe('the turn that is running', () => {
     it('is null for a turn of one', () => {
       expect(
