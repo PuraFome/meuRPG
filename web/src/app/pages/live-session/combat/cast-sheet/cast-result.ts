@@ -29,7 +29,8 @@ export interface SlotAfter {
   selector: 'app-cast-result',
   imports: [D20Faces, DuplicatesLabel, MatIconModule, SpellText],
   template: `
-    <div class="res" role="status" aria-live="polite">
+    <div class="res">
+      <div class="res" role="status" aria-live="polite">
       @if (sentence()) {
         <p class="sentence">{{ sentence() }}</p>
       }
@@ -77,6 +78,7 @@ export interface SlotAfter {
       @if (plain()) {
         <p class="plain"><mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ plainText() }}</p>
       }
+      </div>
       @if (spellText(); as s) {
         <app-spell-text [spell]="s" />
       }

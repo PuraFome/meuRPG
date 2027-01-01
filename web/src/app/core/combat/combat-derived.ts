@@ -119,7 +119,7 @@ export function pendingRollOf(opts: GetTurnOptionsResponse | null, ownId: string
 }
 
 /** The newest attack of the one on turn was stopped by the target's Escudo (from the log). For the master, who alone
- * gets it, the answer is the class the Escudo raised, which the attack was judged against. */
+ * gets it, the answer is the class in the log's entry: the one the Escudo raised, or the target's own after a Parry. */
 export function stoppedByReaction(rounds: readonly CombatLogRound[], actorId: string | undefined) {
   const entry = rounds
     .flatMap((r) => r.entries)

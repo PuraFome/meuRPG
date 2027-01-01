@@ -142,7 +142,12 @@ export class CastTexts {
   });
   readonly plain = computed(() => isPlainCast(this.s.cast(), this.choices.kind()));
   readonly showsText = computed(() =>
-    appliedNothing(this.s.cast(), this.choices.kind(), !!this.s.data.npcName),
+    appliedNothing(
+      this.s.cast(),
+      this.choices.kind(),
+      !!this.s.data.npcName,
+      this.s.teleportFt > 0 && this.s.destination() !== null,
+    ),
   );
   readonly after = computed<SlotAfter | null>(() => slotAfter(this.s.cast(), this.choices.rows()));
   readonly shieldLost = computed(() =>

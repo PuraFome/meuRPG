@@ -135,9 +135,12 @@ function coverNote(
 }
 
 /** The Escudo that stopped the hit, with the class it raised: only the master gets that, and with cover the note before
- * this one says it already. */
+ * this one says it already. A class the attack's total reaches was not raised (a Parry reads the same way): none is said. */
 function shieldNote(e: CombatLogEntry): string {
-  const ac = e.targetArmorClass === undefined || coverNote(e) ? '' : ` (CA ${e.targetArmorClass})`;
+  const total = e.attackRoll?.total;
+  const raised =
+    e.targetArmorClass !== undefined && total !== undefined && e.targetArmorClass > total;
+  const ac = raised && !coverNote(e) ? ` (CA ${e.targetArmorClass})` : '';
   return `, o Escudo Arcano segurou${ac}`;
 }
 

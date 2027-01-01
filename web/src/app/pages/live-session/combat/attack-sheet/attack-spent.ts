@@ -52,7 +52,8 @@ function offTurnSpent(data: AttackSheetData): string | null {
   if (data.opportunity?.byMaster || data.givenUpAttack) {
     return null;
   }
-  if (data.asReaction || data.catchWindowId) {
+  // A held d20 opened again off turn is an opportunity attack's ("Responder"), unless an order gave it.
+  if (data.asReaction || data.catchWindowId || (data.held && !data.order)) {
     return 'Sua reação foi usada.';
   }
   return data.resume && !data.order ? '' : null;

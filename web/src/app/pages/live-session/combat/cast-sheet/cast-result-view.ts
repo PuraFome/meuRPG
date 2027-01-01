@@ -254,8 +254,14 @@ export function isPlainCast(c: SpellCast | null, kind: SpellKind): boolean {
  * The cast applied nothing to anybody, so its result shows the spell's own text (#1568): a plain spell, or targets with
  * no damage, attack, save nor effect. Not a failed cast, a zone, nor the creatures the app adds for a character.
  */
-export function appliedNothing(c: SpellCast | null, kind: SpellKind, npc: boolean): boolean {
-  if (!c || c.failed || c.zoneLaid || (!npc && SUMMONING_SPELLS.has(c.spellKey))) {
+export function appliedNothing(
+  c: SpellCast | null,
+  kind: SpellKind,
+  npc: boolean,
+  /** The cast took the caster to the square picked on the map. */
+  moved = false,
+): boolean {
+  if (!c || c.failed || c.zoneLaid || moved || (!npc && SUMMONING_SPELLS.has(c.spellKey))) {
     return false;
   }
   const untouched = c.targets.every(
