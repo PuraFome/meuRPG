@@ -5,7 +5,6 @@ import { combatRPC, getEncounterRPC, tableForCombat, toren, torenSheet } from '.
 import { endOpenSessionRPC } from './live-session-support';
 import { openNpcCard } from './npc-spells-support';
 import { createCreatureNpcRPC } from './rests-support';
-import { waitForEncounterRevision } from './revision-support';
 import { newSignedInContext, type CharacterBuild } from './support';
 import { beginTheatreRPC, secondPlayer, startTheatreRPC } from './theatre-support';
 
@@ -40,7 +39,7 @@ export async function castOnTwo(browser: Browser, options: BrowserContextOptions
   await beginTheatreRPC(m, table, started, { Arcanista: 20, Pensantus: 10, Asmodea: 8 });
   const enc = await getEncounterRPC(m, campaignId);
   const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
-  const cast = await combatRPC(m, 'CastSpell', {
+  await combatRPC(m, 'CastSpell', {
     campaignId,
     encounterId: enc.id,
     casterId: id('Arcanista'),
@@ -48,7 +47,6 @@ export async function castOnTwo(browser: Browser, options: BrowserContextOptions
     slot: { level: 3 },
     targets: ['Pensantus', 'Asmodea'].map((label) => ({ combatantId: id(label) })),
   });
-  await waitForEncounterRevision(m, cast);
   await openNpcCard(m, campaignId, 'Arcanista');
   return {
     m,

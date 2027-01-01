@@ -1,15 +1,22 @@
 import { expect } from '@playwright/test';
 
+import { combatRPC, getEncounterRPC } from './combat-support';
 import { test } from './diagnostics';
 import { castOnTwo } from './one-roll-support';
+import { waitForEncounterRevision } from './revision-support';
 
 // The damage of one roll for several targets, applied one at a time with the keyboard alone.
 
 for (const width of [390, 1280]) {
   test(`o mestre aplica um a um, pelo teclado, o dano de uma magia que pegou dois (${width}px)`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
     test.setTimeout(240_000);
-    const { m, card, done } = await castOnTwo(browser, { viewport: { width, height: 900 } });
+    const { m, campaignId, card, done } = await castOnTwo(browser, { viewport: { width, height: 900 } });
     try {
+      // Asmodea cannot react: no question of hers opens to hold the focus, which is the closing line's.
+      const enc = await getEncounterRPC(m, campaignId);
+      const combatantId = enc.combatants.find((c) => c.label === 'Asmodea')!.id;
+      const held = await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: enc.id, combatantId, conditions: { keys: ['condition:incapacitated'] } });
+      await waitForEncounterRevision(m, held);
       await expect(card).toContainText('uma rolagem só, para os 2');
       await card.getByRole('button', { name: 'Rolar dano' }).press('Enter');
       await expect(card.getByRole('button', { name: 'Aplicar nos 2' })).toBeVisible();
