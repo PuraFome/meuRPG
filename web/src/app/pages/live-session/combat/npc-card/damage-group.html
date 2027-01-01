@@ -95,9 +95,6 @@
     } @else if (head().v.fixed) {
       <app-flat-damage [amount]="head().v.modifier" [busy]="busy()" (ask)="app.emit()" />
     } @else {
-      @if (head().v.crit && typing()) {
-        <p class="dmg__crit" data-testid="critical-hint">{{ head().v.crit }}</p>
-      }
       <app-damage-roll [it]="head().v" [second]="second()" [(typing)]="typing" [busy]="busy()" (app)="app.emit()" (typed)="typed.emit($event)" />
     }
   }

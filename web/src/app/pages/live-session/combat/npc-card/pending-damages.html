@@ -127,7 +127,9 @@
       <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />
       <div class="dmg__line">
         <span class="dmg__formula">{{ it.line }}</span>
-        <span class="dmg__effect">{{ it.effect }}</span>
+        @if (it.effect) {
+          <span class="dmg__effect">{{ it.effect }}</span>
+        }
       </div>
       <app-damage-breakdown
         [master]="true"
@@ -225,9 +227,6 @@
       @if (it.fixed) {
         <app-flat-damage [amount]="it.modifier" [busy]="busy()" (ask)="rollInApp(it.p)" />
       } @else {
-        @if (it.crit && typing()) {
-          <p class="dmg__crit" data-testid="critical-hint">{{ it.crit }}</p>
-        }
         <app-damage-roll
           [it]="it"
           [second]="secondOf(it.p.id)"

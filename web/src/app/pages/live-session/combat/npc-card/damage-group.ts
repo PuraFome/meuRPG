@@ -38,7 +38,6 @@ export interface MemberCard extends DamageRollForm {
   readonly applyHeld: string;
   readonly line: string;
   readonly dice: string;
-  readonly crit: string;
   readonly fixed: boolean;
 }
 
