@@ -334,13 +334,14 @@ describe('ZoneMoveSheet', () => {
     expect(plain(master.el.querySelector('.frame__sub')?.textContent)).toContain(
       'Sem limite de alcance',
     );
-    expect(plain(master.el.querySelector('.frame__sub')?.textContent)).toContain('As setas movem');
+    // the keys are in the map's description, not in the words on the screen
+    expect(plain(master.el.querySelector('.frame__sub')?.textContent)).not.toContain('setas');
     const player = await open(async () => undefined, 'player');
     expect(plain(player.el.querySelector('.frame__sub')?.textContent)).toContain(
       'Gasta a ação de Bartolo',
     );
     expect(plain(player.el.querySelector('.frame__sub')?.textContent)).toContain('Até 18 m');
-    expect(player.el.querySelector('.hint')).toBeNull();
+    expect(player.el.querySelector('.hint')?.classList).toContain('mr-visually-hidden');
   });
 
   it('keeps the confirm off until a square other than the current one is picked', async () => {
@@ -413,7 +414,7 @@ describe('ZoneMoveSheet', () => {
   it('acting for the caster says the action it spends and sends by_caster', async () => {
     const { el, byText, pick, move, fixture } = await open(async () => undefined, 'actFor');
     expect(plain(el.querySelector('.frame__sub')?.textContent)).toBe(
-      'Para onde? Até 18 m do ponto atual. Gasta a ação de Bartolo. As setas movem o quadrado.',
+      'Até 18 m do ponto atual. Gasta a ação de Bartolo.',
     );
     await pick(8, 4);
     byText('Mover a zona').click();

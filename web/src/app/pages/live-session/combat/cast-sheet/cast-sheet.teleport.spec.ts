@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { create } from '@bufbuild/protobuf';
@@ -53,6 +54,8 @@ async function open(
     npc?: boolean;
     map?: boolean;
     castSpell?: ReturnType<typeof vi.fn>;
+    /** The phone's bottom sheet instead of the dialog. */
+    sheet?: boolean;
   } = {},
 ) {
   TestBed.resetTestingModule();
@@ -105,8 +108,15 @@ async function open(
     providers: [
       { provide: CombatClient, useValue: fakeCombatClient({ castSpell }) },
       { provide: SpellCatalog, useValue: { details: () => Promise.resolve(mistyStep) } },
-      { provide: MAT_DIALOG_DATA, useValue: data },
-      { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      ...(over.sheet
+        ? [
+            { provide: MAT_BOTTOM_SHEET_DATA, useValue: data },
+            { provide: MatBottomSheetRef, useValue: { dismiss: vi.fn() } },
+          ]
+        : [
+            { provide: MAT_DIALOG_DATA, useValue: data },
+            { provide: MatDialogRef, useValue: { close: vi.fn() } },
+          ]),
     ],
   });
   const fixture = TestBed.createComponent(CastSheet);
@@ -217,5 +227,12 @@ describe('CastSheet: a teleport spell on the map', () => {
     cast().click();
     await settle(fixture);
     expect((castSpell.mock.calls[0] as unknown[])[12]).toEqual({});
+  });
+
+  it("holds the height of the phone's sheet, so that a notice moves no map", async () => {
+    const phone = await open({ sheet: true });
+    expect(phone.el.querySelector<HTMLElement>('.frame')!.style.height).toBe('86dvh');
+    const dialog = await open();
+    expect(dialog.el.querySelector<HTMLElement>('.frame')!.style.height).toBe('');
   });
 });
