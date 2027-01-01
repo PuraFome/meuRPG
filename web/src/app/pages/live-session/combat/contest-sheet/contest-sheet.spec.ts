@@ -704,6 +704,21 @@ describe('ContestSheet', () => {
       expect(state.encounter()?.reactionWait?.titlePt).toBe('Esperando o mestre');
     });
   });
+  it('tells the turn it is unsent before the roll, and stands with its result once settled', async () => {
+    const standing = watchStanding();
+    const s = setup();
+    expect(standing()).toBe('unsent');
+    await s.mark();
+    api.contest = contestView({ initiatorRoll: checkRoll() });
+    s.button('Rolar a disputa')!.click();
+    await s.settle();
+    s.button('Rolar no app')!.click();
+    expect(standing()).toBe('waits');
+    await s.settle();
+    s.contests.applyContest(contestView({ status: ContestStatus.RESOLVED, initiatorRoll: checkRoll() }));
+    await s.settle();
+    expect(standing()).toBe('result');
+  });
 });
 
 describe('ContestSheet: the master’s warning', () => {

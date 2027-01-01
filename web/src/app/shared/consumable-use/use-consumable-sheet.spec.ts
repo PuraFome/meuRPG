@@ -12,6 +12,7 @@ import {
   UseConsumableSheet,
   type UseConsumableRequest,
 } from './use-consumable-sheet';
+import { watchStanding } from '../sheet/turn-standing-testing';
 
 const POTION: ConsumableVm = {
   kind: 'potion',
@@ -1557,5 +1558,16 @@ describe('UseConsumableSheet', () => {
         'Essa poção já foi usada. A ficha foi atualizada.',
       );
     });
+  });
+  it('tells the turn where it stands: unsent, then waiting for its answer', async () => {
+    const standing = watchStanding();
+    use.mockReturnValue(new Promise(() => undefined));
+    const { el, settle } = render();
+    await settle();
+    expect(standing()).toBe('unsent');
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => label(b) === 'Beber')!
+      .click();
+    expect(standing()).toBe('waits');
   });
 });

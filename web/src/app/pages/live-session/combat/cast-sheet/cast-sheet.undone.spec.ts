@@ -212,4 +212,15 @@ describe('CastSheet: the master undoes', () => {
 
     expect(standing()).toBe('result');
   });
+  it('tells the turn where it stands: unsent, waiting for its damage, then with its result', async () => {
+    const standing = watchStanding();
+    await open({ resume: undefined });
+    expect(standing()).toBe('unsent');
+    TestBed.resetTestingModule();
+
+    const later = await open();
+    expect(standing()).toBe('waits');
+    await later.rollInApp();
+    expect(standing()).toBe('result');
+  });
 });
