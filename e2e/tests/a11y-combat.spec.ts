@@ -173,7 +173,7 @@ async function scanCombatScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await combatRPC(m, 'MoveCombatant', { ...beside, forced: true });
     const hit = await callRPC(m, 'meurpg.play.v1.CombatService/RollAttack', {
       campaignId, encounterId: enc.id, attackerId: id('Goblin 1'), attackKey: 'basic:0', targetId: id('Pensantus'),
-      idempotencyKey: crypto.randomUUID(), d20Face: 20, asReaction: true,
+      idempotencyKey: crypto.randomUUID(), d20Faces: [20, 20], asReaction: true,
     });
     expect(hit.ok(), await hit.text()).toBeTruthy();
     const pendingDamageId = ((await hit.json()).pendingDamage as { id: string }).id;
