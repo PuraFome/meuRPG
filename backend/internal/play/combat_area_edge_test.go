@@ -29,9 +29,22 @@ func onMapOfSize(t *testing.T, c *cave, larger bool) *fogCave {
 // edgeFight is the fight with Pensantus on turn at the west end of the cave, far from the room to the east.
 func edgeFight(t *testing.T, larger bool) *fogCave {
 	t.Helper()
-	f := onMapOfSize(t, newCaveWith(t, 9, []string{fireball, sleepSpell, wallOfFireKey, flamingSphereKey}), larger)
-	e := f.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: f.goblins.GetId(), Count: 3}},
+	f := onMapOfSize(t, edgeCave(t), larger)
+	f.startAtWestEnd(t)
+	return f
+}
+
+// edgeCave is the cave with Pensantus, a wizard with the spells placed at a point.
+func edgeCave(t *testing.T) *cave {
+	t.Helper()
+	return newCaveWith(t, 9, []string{fireball, sleepSpell, wallOfFireKey, flamingSphereKey})
+}
+
+// startAtWestEnd starts the fight of edgeFight and passes the turn to Pensantus.
+func (c *cave) startAtWestEnd(t *testing.T) {
+	t.Helper()
+	e := c.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: c.goblins.GetId(), Count: 3}},
 		npcRolls: []int{2, 2, 2},
 		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
 		reveal:   []string{"Goblin 1", "Goblin 2", "Goblin 3"},
@@ -40,8 +53,7 @@ func edgeFight(t *testing.T, larger bool) *fogCave {
 			"Goblin 1": {15, 7}, "Goblin 2": {22, 8}, "Goblin 3": {20, 3},
 		},
 	})
-	f.passTo(t, e, "Pensantus")
-	return f
+	c.passTo(t, e, "Pensantus")
 }
 
 // pointPreview previews Pensantus's spell at the point as u, laying the wall to the east for the Wall of Fire.
@@ -251,6 +263,10 @@ func TestAPointPastTheEdgeIsRefusedAsAnySquareNotSeen(t *testing.T) {
 		wantCode(t, name+" by the master past the edge", call(small, small.master, -1, 7), connect.CodeInvalidArgument)
 		wantCode(t, name+" by the master past the edge", call(small, small.master, 26, 7), connect.CodeInvalidArgument)
 	}
+	// The same square is one of the large map, so the two maps do differ.
+	if err := preview(large, large.master, 26, 7); err != nil {
+		t.Errorf("the master's preview on the large map error = %v, want it on the map", err)
+	}
 }
 
 // beamOnMapOfSize casts the Moonbeam at (10,7) on the fog map of the size asked and waits for Toren's next turn.
@@ -287,6 +303,14 @@ func TestTheMoveOfAKeptAreaPastTheEdge(t *testing.T) {
 		_, errSmall := small.moveBeam(t, small.caio, beamSmall, to.col, to.row)
 		_, errLarge := large.moveBeam(t, large.caio, beamLarge, to.col, to.row)
 		wantSameRefusal(t, name, errSmall, errLarge, to.code)
+		if to.code != connect.CodeFailedPrecondition {
+			continue
+		}
+		for _, err := range []error{errSmall, errLarge} {
+			if got := wantBlockedBy(t, name, err, outOfReach); got.GetMissingFt() != 20 {
+				t.Errorf("%s: missing_ft = %d, want 20", name, got.GetMissingFt())
+			}
+		}
 	}
 	_, err := small.moveBeam(t, small.master, beamSmall, -2, 7, byCaster())
 	wantCode(t, "the master past the edge", err, connect.CodeInvalidArgument)
