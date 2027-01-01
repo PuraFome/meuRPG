@@ -315,9 +315,9 @@
 
 // ---- choosing a target on the map (C7-04) ----
 
-// A creature the action cannot aim at is dimmed; the tap on it says why.
+// A creature the action cannot aim at is dimmed, its initials still readable (4.5:1); the tap on it says why.
 .cm__tk--dim {
-  opacity: 0.45;
+  opacity: 0.72;
 }
 
 // The creature offered as a target: a ring in the map's garnet over a pale edge, a button of at least 44 px, over the tokens.
