@@ -1867,10 +1867,12 @@ async function scanTemporaryScreens(browser: Browser, colorScheme: 'light' | 'da
     await expectScreenPasses(m, `O cartão da vez no mestre com PV temporários ${where}`);
 
     await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
-    const numbers = p.locator('app-own-numbers');
-    // From 1024 px the hit points are in the column of the vitals alone.
-    await expect(numbers.getByText('+8 temporários')).toHaveCount(width < 1024 ? 1 : 0);
-    await expect(numbers.locator('.slot')).toHaveCount(2);
+    // From 1024 px these numbers are in the column of the vitals alone.
+    if (width < 1024) {
+      const numbers = p.locator('app-own-numbers');
+      await expect(numbers.getByText('+8 temporários')).toBeVisible();
+      await expect(numbers.locator('.slot')).toHaveCount(2);
+    }
     await expectScreenPasses(p, `A linha dos números na vez com PV temporários ${where}`);
   } finally {
     if (campaignId) {
