@@ -412,11 +412,6 @@
       "count": 1
     }
   },
-  "src/app/pages/campaign-document/doc-dialog/doc-dialog.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/app/pages/campaign-document/document-editor/document-editor.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1431,7 +1426,7 @@
   },
   "src/app/pages/live-session/combat/turn-panel/turn-panel.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 21
+      "count": 20
     }
   },
   "src/app/pages/live-session/combat/turn-panel/turn-panel.ts": {
@@ -2517,11 +2512,6 @@
     "@angular-eslint/no-output-native": {
       "count": 1
     },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
-  "src/app/shared/start-combat/saved-monsters.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     }

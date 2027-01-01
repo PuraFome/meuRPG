@@ -25,7 +25,11 @@ export class ReadMark {
     inject(Router)
       .events.pipe(takeUntilDestroyed())
       .subscribe((e) => {
-        if (e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError) {
+        if (
+          e instanceof NavigationEnd ||
+          e instanceof NavigationCancel ||
+          e instanceof NavigationError
+        ) {
           this.put();
         }
       });

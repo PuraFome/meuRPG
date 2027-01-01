@@ -358,7 +358,9 @@ export class PlayerVitals {
         return;
       }
       const elsewhere = untracked(() => this.saidElsewhere());
-      this.announcement.set(elsewhere === 'card' ? '' : elsewhere ? numbers : `O mestre ajustou: ${numbers}`);
+      this.announcement.set(
+        elsewhere === 'card' ? '' : elsewhere ? numbers : `O mestre ajustou: ${numbers}`,
+      );
     });
     // The log can arrive after the hit points: the adjustment just announced was the attack's damage.
     effect(() => {
