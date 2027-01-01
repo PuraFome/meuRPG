@@ -34,7 +34,7 @@ Other panels use a `line` border. A "burgundy border" is never used for anything
   The open section is a 48 px pill (`--mr-accent-soft`, the ink at 12:1 on it); in the dark theme it has a 2 px `--mr-accent` ring too, since the soft maroon alone is 1.1:1 against the bar.
   While the nav is pinned the page's footer links are not drawn (`body.mr-live-phone`), so nothing sits under it.
   For the master it is "Cena | Grupo | Conversa" ("Combate | Grupo | Conversa" in a combat, where "Grupo" opens the party's panel and the combat waits behind it): "Cena" and "Grupo" choose a tab of the board, "Grupo" carries the amber count of casts waiting.
-- **Sticky bars never cover what has the focus** (`keepClear`, `shared/scroll-clearance`): while a bar sticks to the top or the bottom of the screen (the player's turn bar at 1024 px and up, the pinned bar with "Encerrar turno" below that), the page's `scroll-padding` on that side is the bar's height, its offset and 16 px, followed with a `ResizeObserver`; a bar that flows with the page leaves it clear.
+- **Sticky bars never cover what has the focus** (`keepClear`, `shared/scroll-clearance`): while a bar sticks to the top or the bottom of the screen (the player's turn bar at 1024 px and up, the pinned bar with "Encerrar turno" below that), the page's `scroll-padding` on that side is the bar's height, its offset and 16 px, followed with a `ResizeObserver`; a bar that flows with the page leaves it clear. The held row of the turn in the master's "Ordem" keeps the same room beside it: on the page under 1024 px, and on the list's own scroll above that ([combat.md](combat.md#the-masters-combat)).
 
 ## The master's session outside combat
 
