@@ -36,14 +36,19 @@ const bless = lastingEffect({
 const mark = lastingEffect({
   id: 'mark',
   sourceNamePt: 'Marca de Nanquim',
+  modifiers: [{ kind: EffectModifierKind.ROLL_BONUS, value: 3, appliesTo: [EffectRollKind.SAVE] }],
+});
+// A penalty of one ability's saves: the wire does not carry which, so the app cannot say it adds to this one.
+const slow = lastingEffect({
+  id: 'slow',
+  sourceNamePt: 'Lentidão',
+  modifiers: [{ kind: EffectModifierKind.ROLL_BONUS, value: -2, appliesTo: [EffectRollKind.SAVE] }],
+});
+const bane = lastingEffect({
+  id: 'bane',
+  sourceNamePt: 'Perdição',
   modifiers: [
-    { kind: EffectModifierKind.ROLL_BONUS, value: 3, appliesTo: [EffectRollKind.SAVE] },
-    {
-      kind: EffectModifierKind.ROLL_BONUS,
-      value: 9,
-      appliesTo: [EffectRollKind.SAVE],
-      abilities: ['dex'],
-    },
+    { kind: EffectModifierKind.ROLL_DIE, die: 4, sign: -1, appliesTo: [EffectRollKind.SAVE] },
   ],
 });
 
@@ -55,7 +60,7 @@ describe('ReactionSheet: the concentration question', () => {
     get: vi.fn(),
   };
 
-  function setup(prompt: object = {}, effects: LastingEffect[] = [bless, mark]) {
+  function setup(prompt: object = {}, effects: LastingEffect[] = [bless, mark, slow]) {
     const window = reactionWindow({
       id: 'w1',
       kind: ReactionKind.CONCENTRATION_SAVE,
@@ -128,7 +133,41 @@ describe('ReactionSheet: the concentration question', () => {
       button('Confirmar').click();
       await settle(fixture);
     };
-    return { el, type, confirm, labels, text: () => plain(el.textContent) };
+    const write = (at: number, face: string) => {
+      const field = el.querySelectorAll<HTMLInputElement>('input[type="text"]')[at];
+      field.value = face;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const values = () =>
+      Array.from(el.querySelectorAll<HTMLInputElement>('input[type="text"]'), (i) => i.value);
+    const total = () => plain(el.querySelector('.type__num')?.textContent);
+    // The combat read again while the sheet is open.
+    let revision = 1;
+    const read = async (next: LastingEffect[], value: object = {}) => {
+      const now = { ...window.prompt.value, ...value };
+      state.apply(
+        encounter({
+          revision: ++revision,
+          reactionWindows: [{ ...window, prompt: { case: 'concentrationSave', value: now } }],
+          combatants: [
+            combatant({ id: 'me', label: 'Brisa', kind: CombatantKind.PLAYER, effects: next }),
+          ],
+        } as never),
+      );
+      await settle(fixture);
+    };
+    return {
+      el,
+      type,
+      confirm,
+      labels,
+      write,
+      values,
+      total,
+      read,
+      text: () => plain(el.textContent),
+    };
   }
 
   beforeEach(() => {
@@ -145,7 +184,7 @@ describe('ReactionSheet: the concentration question', () => {
     const s = setup();
     expect(s.text()).toContain('Seu modificador: +5.');
     expect(s.text()).toContain('Inclui Marca de Nanquim +3.');
-    expect(s.text()).not.toContain('+9');
+    expect(s.text()).not.toContain('Lentidão');
     s.type();
     expect(s.labels()).toEqual([
       'Resultado do d4 (Bênção)',
@@ -183,5 +222,80 @@ describe('ReactionSheet: the concentration question', () => {
     const s = setup({ bonusKnown: false, saveBonus: 0 }, []);
     expect(s.text()).not.toContain('Seu modificador');
     expect(s.text()).not.toContain('Inclui');
+  });
+
+  for (const [name, effect, total] of [
+    ['adds Bênção', bless, '20'],
+    ['takes Perdição', bane, '14'],
+  ] as const) {
+    it(`${name} to the live total, which waits for every die`, () => {
+      const s = setup({}, [effect]);
+      s.type();
+      s.write(1, '12');
+      expect(s.total()).toBe('');
+      expect(s.text()).not.toContain('Confirmar 12');
+      s.write(0, '3');
+      expect(s.total()).toBe(total);
+    });
+  }
+
+  it('counts the d4 with the d20 that counts when two are rolled', () => {
+    const s = setup({ mode: 'advantage' }, [bless]);
+    s.type();
+    s.write(1, '12');
+    s.write(2, '4');
+    expect(s.total()).toBe('');
+    s.write(0, '3');
+    expect(s.total()).toBe('20');
+  });
+
+  it('takes away the field of an effect that ends, and sends what is left', async () => {
+    const s = setup({}, [bless]);
+    s.type();
+    s.write(1, '12');
+    await s.read([]);
+    expect(s.labels()).toHaveLength(1);
+    expect(s.values()).toEqual(['12']);
+    await s.confirm('12');
+    expect(api.resolveConcentrationSave.mock.calls[0][3]).toEqual({ kind: 'typed', face: 12 });
+  });
+
+  it('adds the field of an effect that comes, keeping what was typed, with the modifier of that moment', async () => {
+    const s = setup({}, [bless]);
+    s.type();
+    s.write(0, '3');
+    s.write(1, '12');
+    await s.read([bless, bane, mark], { saveBonus: 8 });
+    expect(s.values()).toEqual(['3', '', '12']);
+    expect(s.text()).toContain('Seu modificador: +8. Inclui Marca de Nanquim +3.');
+    s.write(1, '1');
+    expect(s.total()).toBe('22');
+  });
+
+  it('keeps the dice a refusal asked for when the effects change', async () => {
+    api.resolveConcentrationSave.mockRejectedValueOnce(
+      new ConnectError('the roll takes 2 more die(s)', Code.InvalidArgument),
+    );
+    const s = setup({}, [bless]);
+    s.type();
+    await s.confirm('3', '12');
+    await s.read([bane]);
+    expect(s.labels().slice(0, 2)).toEqual([
+      'Resultado do d4 (Outra fonte)',
+      'Resultado do d4 (Outra fonte)',
+    ]);
+  });
+
+  it('asks and names nothing of an aura the saver bears for its enemies', () => {
+    const aura = lastingEffect({
+      id: 'aura',
+      sourceNamePt: 'Aura de Sombra',
+      affects: 'enemies',
+      modifiers: [...bless.modifiers, ...mark.modifiers],
+    });
+    const s = setup({}, [aura]);
+    expect(s.text()).not.toContain('Inclui');
+    s.type();
+    expect(s.labels()).toHaveLength(1);
   });
 });
