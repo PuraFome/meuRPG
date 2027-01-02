@@ -4,6 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
   CombatantKind,
+  CombatantState,
   type Encounter,
   EncounterBlockedReason,
   EncounterBlockedSchema,
@@ -94,9 +95,18 @@ interface Setup {
   readonly over?: Partial<Encounter>;
   readonly api?: Parameters<typeof mountCombatView>[0]['api'];
   readonly matches?: readonly string[];
+  readonly master?: boolean;
 }
 
-async function mount({ combatants, current = 'p', mine = [], over, api, matches }: Setup = {}) {
+async function mount({
+  combatants,
+  current = 'p',
+  mine = [],
+  over,
+  api,
+  matches,
+  master,
+}: Setup = {}) {
   const view = mountCombatView({
     enc: encounter({
       combatants: combatants ?? [pen, toren, goblin],
@@ -105,6 +115,7 @@ async function mount({ combatants, current = 'p', mine = [], over, api, matches 
     }),
     api,
     matches,
+    master,
     creatures: { statBlock: async () => ({ armorClass: 13 }) },
     turnOptions: (id) => ({
       options: create(TurnOptionsSchema, {
@@ -224,6 +235,41 @@ describe('CombatView, a refused end of a part stands by the button pressed (#191
     await press(view, view.el.querySelector<HTMLButtonElement>('app-turn-bar .btn--go')!);
     expect(why(view.el)).toBe(SENTENCE);
     expect(top(view.el)).not.toContain(SENTENCE);
+  });
+
+  it('says it at the top while no button on screen can say it: the save against death is due', async () => {
+    const down = encounter({
+      combatants: [{ ...pen, state: CombatantState.DOWN, deathSaveDue: true }, toren, goblin],
+      currentCombatantId: 'p',
+    });
+    const fallen = await mount({
+      api: { endTurn: refused(EncounterBlockedReason.DEATH_SAVE_DUE), get: () => down },
+    });
+    await press(fallen, end(fallen.el));
+    expect(fallen.el.querySelector('app-end-hold')).toBeNull();
+    expect(top(fallen.el)).toContain('Role o teste contra a morte');
+  });
+
+  it('says the refusal of the character’s end at the top while the page of a creature is open', async () => {
+    const view = await mount({
+      combatants: [pen, toren, goblin, wolf],
+      current: 'w',
+      over: { ragePendingCombatantId: 'p' },
+      api: { answerRageEnd: refused() },
+    });
+    await press(view, button(view.el, 'Deixar a fúria acabar', 'app-rage-question'));
+    expect(why(view.el, 'app-creature-bar')).toBe('');
+    expect(top(view.el)).toContain(SENTENCE);
+  });
+
+  it('says the master’s refused end at the top, the one of "Deixar a fúria acabar" too', async () => {
+    const view = await mount({
+      master: true,
+      over: { ragePendingCombatantId: 'p' },
+      api: { answerRageEnd: refused() },
+    });
+    await press(view, button(view.el, 'Deixar a fúria acabar', 'app-rage-question'));
+    expect(top(view.el)).toContain(SENTENCE);
   });
 
   it('keeps a refused "Levantar-se" at the top while a damage holds the turn', async () => {
