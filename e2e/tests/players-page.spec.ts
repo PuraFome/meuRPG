@@ -230,6 +230,7 @@ test('PV temporários que o mestre dá e tira não mudam a altura do cartão dos
 });
 
 const PLACES = { 'fora da vez': blockOf, 'na própria vez': lineOf, 'com a aba da criatura aberta': lineOf } as const;
+const TURNS = { 'fora da vez': [], 'na própria vez': ['Pensantus'], 'com a aba da criatura aberta': ['Lobo Cinzento', 'Goblin 2'] } as const;
 
 for (const where of Object.keys(PLACES) as (keyof typeof PLACES)[]) {
   test(`PV temporários que o mestre dá e tira não mexem nos números de quem conjura, ${where}`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
@@ -239,11 +240,8 @@ for (const where of Object.keys(PLACES) as (keyof typeof PLACES)[]) {
     try {
       await p.clock.install();
       await openSessionPage(p, t.campaignId);
-      if (where === 'na própria vez') {
-        await passTurnsToAndWait(t.m, t.campaignId, 'Pensantus', p);
-      } else if (where === 'com a aba da criatura aberta') {
-        await passTurnsToAndWait(t.m, t.campaignId, 'Lobo Cinzento', p);
-        await passTurnsToAndWait(t.m, t.campaignId, 'Goblin 2', p);
+      for (const turn of TURNS[where]) {
+        await passTurnsToAndWait(t.m, t.campaignId, turn, p);
       }
       const row = PLACES[where](p);
       await expect(row).toContainText('CA 13');
@@ -397,6 +395,7 @@ test('depois do último raio nenhum raio sobra, e encerrar com um empurrão por 
     await expect(p.getByText('Rajada Mística: 1 raio restante')).toBeVisible();
     await fireBeam(p, 2);
     await expect(p.getByText(/raios? restantes?/)).toHaveCount(0);
+    await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await p.getByRole('button', { name: 'Encerrar turno' }).click();
     const question = p.getByRole('alertdialog');
     await expect(question).toContainText(/Falta decidir: .*Explosão Repulsiva em Capitão Goblin\. Encerrar mesmo\?/);
@@ -406,6 +405,9 @@ test('depois do último raio nenhum raio sobra, e encerrar com um empurrão por 
     await expect(question).toHaveCount(0);
     await expect(first).toBeFocused();
     await expect(first).toBeInViewport({ ratio: 1 });
+    // The whole card, clear of the page's top bar.
+    const bar = (await p.locator('.app-bar').boundingBox())!;
+    expect((await p.getByTestId('hit-rider').boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   } finally {
     await t.done().catch(() => undefined);
   }

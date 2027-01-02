@@ -46,7 +46,7 @@ export async function fireBeam(p: Page, face: number): Promise<void> {
   await sheet.getByRole('button', { name: /^Confirmar/ }).click();
   if (face > 10) {
     await sheet.getByRole('button', { name: /^Rolar \d+d\d+ no app$/ }).click();
-    await expect(sheet.getByTestId('rider-left')).toContainText('Falta decidir');
+    await expect(sheet.getByText('Falta decidir:')).toBeVisible();
   }
   await sheet.getByRole('button', { name: /Voltar à sua vez|^Fechar$/ }).last().click();
   await expect(sheet).toHaveCount(0);
