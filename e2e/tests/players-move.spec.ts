@@ -146,11 +146,6 @@ const away: Record<string, [number, number]> = {
   "Goblin 2": [17, 2],
 };
 
-const scrolls = (p: Page) =>
-  p.evaluate(
-    () => document.scrollingElement!.scrollHeight > window.innerHeight,
-  );
-
 const noScroll = (p: Page) =>
   expect
     .poll(() =>
@@ -533,7 +528,6 @@ for (const viewport of phones) {
           expect((await boxOf(go)).y).toBeGreaterThanOrEqual(
             said.y + said.height,
           );
-          expect(await scrolls(t.p), way).toBe(way === "Saltar");
         }
         // At 320 px "Restam" has its own line, under the title.
         const title = await boxOf(
@@ -543,6 +537,12 @@ for (const viewport of phones) {
         await expect(left).toHaveText(/^Restam\s\d+,\d\sm$/);
         const under = (await boxOf(left)).y >= title.y + title.height - 0.5;
         expect(under).toBe(viewport.width === 320);
+        await pickRadio(t.p, "Andar");
+        await tapSquare(t.p, 4, 7);
+        await expect(
+          t.p.getByRole("button", { name: "Mover para cá" }),
+        ).toBeEnabled();
+        await noScroll(t.p);
       } finally {
         await t.done();
       }
