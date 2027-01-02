@@ -15,7 +15,7 @@
 
 .adj__btns {
   display: flex;
-  gap: var(--mr-space-2);
+  gap: var(--mr-adj-gap, var(--mr-space-2));
 }
 
 .adj__btn {

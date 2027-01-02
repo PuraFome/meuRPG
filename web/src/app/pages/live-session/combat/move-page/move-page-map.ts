@@ -34,11 +34,8 @@ export interface MovePageMapInputs {
   readonly side: Signal<number>;
 }
 
-/**
- * The map of the "Mover" page: the window it counts from, the size of a square, the zoom and the
- * scroll. Everything counts from the window: a player's on a map with fog, the grid otherwise.
- * Call it in the page's field initializers (it needs an injection context).
- */
+/** The map of "Mover": its window (a player's on a map with fog, else the grid), which everything counts from, the size of a
+ * square, the zoom and the scroll. Call it in the page's field initializers (it needs an injection context). */
 export class MovePageMap {
   readonly view: Signal<SquareWindow | null>;
   readonly frame: Signal<SquareWindow>;

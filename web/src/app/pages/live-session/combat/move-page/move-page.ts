@@ -81,18 +81,11 @@ import { SpellAreas } from './spell-areas';
 export type { JumpRequest } from './move-page-view';
 
 /**
- * "Mover" and "Saltar" (E6-10, E9-05, E9-06, E9-13; RN-21, MR-034): a full page
- * where the map is the control. The reach comes from the server
- * (`GetMoveOptions`): the squares it can go to are tinted inside the dashed
- * circle of the movement left, each with its cost, and a square it refuses says
- * why (wall, enemy, taken, too costly) without naming what is in the way. The
- * browser only draws and words that: it never works out a cost, a wall or a
- * cover. The player taps a square (or moves the choice with the arrows below
- * the map, or the arrow keys), reads the move in a live region and confirms with
- * "Mover para cá", under the map, where the thumb is. A move that may provoke an
- * opportunity attack warns first, and so does one into a trap the character
- * knows. "Saltar" swaps the walk for a long jump (a square, inside the circle of
- * the server's limit) or a high one (a height, in 0,3 m steps).
+ * "Mover" and "Saltar" (E6-10, E9-05, E9-06, E9-13; RN-21, MR-034): a full page where the map is the control. The server
+ * (`GetMoveOptions`) says which squares can be reached, their cost and why another is refused; the browser only draws and
+ * words that, and never works out a cost, a wall or a cover. The player taps a square (or moves the choice with the arrows
+ * or the arrow keys), reads the move in a live region and confirms. A move that may provoke an opportunity attack warns
+ * first, as does one into a trap the character knows. "Saltar" is a long jump (a square) or a high one (a height).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -307,8 +300,7 @@ export class MovePage {
     who: this.who(),
     jumpOf: creatureJump(this.own()),
   }));
-  /** The frame on the chosen square: the cost beside it when the move can be made, the
-   * refusal's title ("Sem caminho") when it cannot. */
+  /** The frame on the chosen square: its cost, or the refusal's title ("Sem caminho"). */
   protected readonly frame = computed(() => {
     const [at, kind, verdict] = [this.chosen(), this.kind(), this.verdict()];
     const frame = frameOf(at, this.summary(), this.jumping(), kind, verdict, this.jumpCost());
@@ -352,7 +344,6 @@ export class MovePage {
   protected readonly goLabel = computed(() =>
     goLabelOf(this.jumping(), this.kind(), this.disengaging(), this.height()),
   );
-  /** What the footer's button says it is for when it cannot be pressed. */
   protected readonly trapName = computed(() =>
     trapNameOf(this.jumping(), this.kind(), this.chosen(), this.index(), this.verdict()),
   );

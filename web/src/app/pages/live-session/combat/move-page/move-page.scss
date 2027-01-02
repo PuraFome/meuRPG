@@ -2,18 +2,16 @@
   display: block;
 }
 
-// Below 1024px "Mover" is one column as high as the screen between the app bar and the pinned tabs: the map takes what the rest
-// leaves, never under 176px, and only then does the page scroll.
+// Below 1024px "Mover" is one column as high as the screen between the app bar (1px more than its height: the border), `--top`
+// (what stands over the page) and the pinned tabs: the map takes what is left, 176px at least, and only then does it scroll.
 @media (max-width: 1023.98px) {
   :host(.fill) {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
+    --top: calc(var(--mr-page-top, 0px) + var(--mr-fight-top, 0px));
     min-height: calc(
-      100dvh - var(--mr-app-bar-height) - var(--mr-page-top, 0px) - var(--mr-fight-top, 0px) - var(
-          --mr-session-nav,
-          0px
-        )
+      100dvh - var(--mr-app-bar-height) - 1px - var(--top) - var(--mr-session-nav, 0px)
     );
     // The page's bottom padding is under the dock, not between it and the tabs.
     margin-bottom: calc(-1 * var(--mr-space-8));
@@ -102,10 +100,8 @@
   line-height: 22px;
 }
 
-// One column on a phone: title, map, legend, the move in words, the arrows, and the
-// footer, which stays at the foot of the screen from the first moment (it is the
-// page's own last child, so it sticks for the whole page). From 1024px the map is
-// the left column and the rest the right one; the high jump has no map: one column.
+// One column on a phone: title, map, legend, the move in words, the arrows, and the footer (the page's last child, so it sticks
+// for the whole page). From 1024px the map is the left column and the rest the right one; the high jump, with no map, is one column.
 .move {
   display: flex;
   flex-direction: column;
@@ -251,8 +247,7 @@
   gap: var(--mr-space-3);
 }
 
-// Under the map, where the thumb is; on a phone it stays at the foot of the screen
-// while the rest scrolls (E9-05, 320 x 568).
+// Under the map, where the thumb is; on a phone it stays at the foot of the screen while the rest scrolls (E9-05, 320 x 568).
 .move__foot {
   margin: var(--mr-space-3) 0 0;
 }
@@ -276,8 +271,27 @@
   }
 }
 
-// A short phone or tablet: the arrows and the button share a row, "Cancelar" is the arrow at the top, and the line about the circle goes.
+// A short phone or tablet: the page takes the margin over it, the arrows and the button share a row, "Cancelar" is the arrow at the
+// top, and the line about the circle goes. Under 360px "Mover para cá" stands on two lines, uncut.
 @media (max-width: 1023.98px) and (max-height: 699.98px) {
+  :host(.fill) {
+    --top: 0px;
+    margin-top: calc(-1 * (var(--mr-page-top, 0px) + var(--mr-fight-top, 0px)));
+  }
+
+  .bar {
+    margin-bottom: 4px;
+  }
+
+  @media (max-width: 359.98px) {
+    app-move-adjust {
+      --mr-adj-gap: 4px;
+    }
+    .move__go {
+      --mat-button-filled-horizontal-padding: 2px;
+    }
+  }
+
   .move__rule,
   .move--stuck app-move-choices {
     display: none;
