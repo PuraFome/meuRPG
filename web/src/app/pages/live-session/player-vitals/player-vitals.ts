@@ -248,13 +248,14 @@ export class PlayerVitals {
   protected readonly freeWords = freeWords;
   /** "Gastar dados de vida" has nothing to spend when every die is used. */
   protected readonly noDiceLeft = computed(
-    () => totalDiceLeft(this.vitals().hitDiceSizes) === 0 && !this.recoveryLines().length,
+    () => totalDiceLeft(this.vitals().hitDiceSizes) === 0 && !this.recoveryLines(),
   );
   /** A recovery of slots that is not spent: the button names it, and stays on even without a die. */
   protected readonly recoveryLines = computed(() =>
     slotRecoveryStates(this.vitals())
       .filter((state) => !state.spent)
-      .map((s) => `${s.def.title}: até ${levelsWords(s.allowance)} de espaços`),
+      .map((s) => `${s.def.title}: até ${levelsWords(s.allowance)} de espaços`)
+      .join('\n'),
   );
 
   /** "Gastar dados de vida": the sheet where a short rest's dice are spent one by one. */

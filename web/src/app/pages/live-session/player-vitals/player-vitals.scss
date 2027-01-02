@@ -446,8 +446,10 @@
   text-align: left;
 }
 
+// One line for each recovery.
 .dice__more {
   display: block;
+  white-space: pre-line;
   font-size: var(--mr-font-13);
   font-weight: 400;
 }
