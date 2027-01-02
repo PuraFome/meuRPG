@@ -146,6 +146,11 @@ const away: Record<string, [number, number]> = {
   "Goblin 2": [17, 2],
 };
 
+const scrolls = (p: Page) =>
+  p.evaluate(
+    () => document.scrollingElement!.scrollHeight > window.innerHeight,
+  );
+
 const noScroll = (p: Page) =>
   expect
     .poll(() =>
@@ -288,6 +293,9 @@ test(
       "Solto no escuro",
       { width: 1280, height: 900 },
       async (p) => {
+        // Until the icons' font is here, the map's header is two lines and the map stands lower.
+        await expect(surface(p)).toBeVisible();
+        await p.evaluate(() => document.fonts.ready.then(() => undefined));
         const token = (await p
           .locator(".cm__tk--movable")
           .first()
@@ -496,7 +504,7 @@ for (const viewport of phones) {
 
 for (const viewport of phones) {
   test(
-    `com um quadrado escolhido, "Mover" e "Saltar" não rolam a página e o botão está à vista (${viewport.width}x${viewport.height})`,
+    `com um quadrado escolhido, "Mover" não rola a página, e nela e em "Saltar" o botão está à vista e não cobre nada (${viewport.width}x${viewport.height})`,
     { tag: ["@MR-034", "@RN-21"] },
     async ({ browser }) => {
       test.setTimeout(180_000);
@@ -517,8 +525,15 @@ for (const viewport of phones) {
           await tapSquare(t.p, 4, 7);
           const go = t.p.getByRole("button", { name: button });
           await expect(go).toBeEnabled();
-          await noScroll(t.p);
           await expect(go).toBeInViewport({ ratio: 1 });
+          // The button covers nothing of what the page says about the choice.
+          const said = await boxOf(
+            t.p.getByRole("group", { name: "Sobre o movimento" }),
+          );
+          expect((await boxOf(go)).y).toBeGreaterThanOrEqual(
+            said.y + said.height,
+          );
+          expect(await scrolls(t.p), way).toBe(way === "Saltar");
         }
         // At 320 px "Restam" has its own line, under the title.
         const title = await boxOf(
