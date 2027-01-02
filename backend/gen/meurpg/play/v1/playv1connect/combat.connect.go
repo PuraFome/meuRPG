@@ -268,8 +268,8 @@ type CombatServiceClient interface {
 	// the NPCs listed, each NPC with a count: "Goblin" x 3 makes "Goblin 1",
 	// "Goblin 2" and "Goblin 3" (a count of 1 keeps the plain name). Without
 	// any player character in participants, the whole party joins: every
-	// living player character of the campaign's active members. A new NPC
-	// starts hidden unless the request says otherwise (question 31).
+	// living player character of the campaign's active members. A new enemy
+	// starts hidden and a new ally starts shown, unless the request says otherwise.
 	//
 	// Each combatant starts on the square of its character's token on the
 	// map, if it has one (snapped to a square) and nobody is on it, and unplaced
@@ -864,16 +864,24 @@ type CombatServiceClient interface {
 	//     twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantCover(context.Context, *connect.Request[v1.SetCombatantCoverRequest]) (*connect.Response[v1.SetCombatantCoverResponse], error)
-	// SetCombatantHidden hides an NPC combatant from the players, or shows it
+	// SetCombatantHidden hides NPC combatants from the players, or shows them
 	// (RN-10): a hidden combatant is not in their order, not on their map, and
 	// its turn shows as the master's. Only the master may call it. Player
 	// combatants are never hidden. Hiding a member of a joint turn changes
 	// nothing for the turn: the players simply stop being sent that member.
 	//
+	// With `combatant_ids` the band changes in one change: one revision and one
+	// encounter_changed. Each creature that changed has the line of the log a
+	// single call writes, and one already in the state asked for is skipped. The
+	// players read what they would of single calls: on a map with fog, a creature
+	// shown in the dark tells them nothing. One id that cannot be changed refuses
+	// the whole band, and nothing is written.
+	//
 	// Errors:
-	//   - `not_found`: the combatant is not in this combat.
+	//   - `not_found`: a combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
-	//   - `invalid_argument`: the combatant is a player's.
+	//   - `invalid_argument`: a combatant is a player's; both `combatant_id` and
+	//     `combatant_ids` are sent, or neither; more than 40 ids, or one twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantHidden(context.Context, *connect.Request[v1.SetCombatantHiddenRequest]) (*connect.Response[v1.SetCombatantHiddenResponse], error)
 	// SetMonsterReactionMode chooses how an NPC's Parry is decided (RN-10, RN-31): `ask` false (the default)
@@ -934,10 +942,10 @@ type CombatServiceClient interface {
 	// once for each copy, with the creature's Dexterity modifier), the players'
 	// state words, the attacks and the XP by enemies work as for any NPC. They
 	// are named "<name> 1" to "<name> N" (a single one keeps the plain name when
-	// no other has it) and start hidden unless the request says otherwise. On a
-	// grid, before the start they come without a square and the start places
-	// them; in a running fight they get one at once; with no room, none. The hit
-	// points are
+	// no other has it). Unless the request says otherwise, an enemy starts hidden
+	// and an ally (`side` PARTY) starts shown. On a grid, before the start they
+	// come without a square and the start places them; in a running fight they get
+	// one at once; with no room, none. The hit points are
 	// the creature's average, or rolled from its hit dice, for each monster; the
 	// master's log line says what was rolled. The idempotency key covers the
 	// whole add: a retry with the same parameters answers with the same ids,
@@ -3002,8 +3010,8 @@ type CombatServiceHandler interface {
 	// the NPCs listed, each NPC with a count: "Goblin" x 3 makes "Goblin 1",
 	// "Goblin 2" and "Goblin 3" (a count of 1 keeps the plain name). Without
 	// any player character in participants, the whole party joins: every
-	// living player character of the campaign's active members. A new NPC
-	// starts hidden unless the request says otherwise (question 31).
+	// living player character of the campaign's active members. A new enemy
+	// starts hidden and a new ally starts shown, unless the request says otherwise.
 	//
 	// Each combatant starts on the square of its character's token on the
 	// map, if it has one (snapped to a square) and nobody is on it, and unplaced
@@ -3598,16 +3606,24 @@ type CombatServiceHandler interface {
 	//     twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantCover(context.Context, *connect.Request[v1.SetCombatantCoverRequest]) (*connect.Response[v1.SetCombatantCoverResponse], error)
-	// SetCombatantHidden hides an NPC combatant from the players, or shows it
+	// SetCombatantHidden hides NPC combatants from the players, or shows them
 	// (RN-10): a hidden combatant is not in their order, not on their map, and
 	// its turn shows as the master's. Only the master may call it. Player
 	// combatants are never hidden. Hiding a member of a joint turn changes
 	// nothing for the turn: the players simply stop being sent that member.
 	//
+	// With `combatant_ids` the band changes in one change: one revision and one
+	// encounter_changed. Each creature that changed has the line of the log a
+	// single call writes, and one already in the state asked for is skipped. The
+	// players read what they would of single calls: on a map with fog, a creature
+	// shown in the dark tells them nothing. One id that cannot be changed refuses
+	// the whole band, and nothing is written.
+	//
 	// Errors:
-	//   - `not_found`: the combatant is not in this combat.
+	//   - `not_found`: a combatant is not in this combat.
 	//   - `permission_denied`: the caller is a player.
-	//   - `invalid_argument`: the combatant is a player's.
+	//   - `invalid_argument`: a combatant is a player's; both `combatant_id` and
+	//     `combatant_ids` are sent, or neither; more than 40 ids, or one twice.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetCombatantHidden(context.Context, *connect.Request[v1.SetCombatantHiddenRequest]) (*connect.Response[v1.SetCombatantHiddenResponse], error)
 	// SetMonsterReactionMode chooses how an NPC's Parry is decided (RN-10, RN-31): `ask` false (the default)
@@ -3668,10 +3684,10 @@ type CombatServiceHandler interface {
 	// once for each copy, with the creature's Dexterity modifier), the players'
 	// state words, the attacks and the XP by enemies work as for any NPC. They
 	// are named "<name> 1" to "<name> N" (a single one keeps the plain name when
-	// no other has it) and start hidden unless the request says otherwise. On a
-	// grid, before the start they come without a square and the start places
-	// them; in a running fight they get one at once; with no room, none. The hit
-	// points are
+	// no other has it). Unless the request says otherwise, an enemy starts hidden
+	// and an ally (`side` PARTY) starts shown. On a grid, before the start they
+	// come without a square and the start places them; in a running fight they get
+	// one at once; with no room, none. The hit points are
 	// the creature's average, or rolled from its hit dice, for each monster; the
 	// master's log line says what was rolled. The idempotency key covers the
 	// whole add: a retry with the same parameters answers with the same ids,

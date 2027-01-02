@@ -115,6 +115,15 @@ describe('AwardXpSheet (E7-07)', () => {
     fixture.detectChanges();
   }
 
+  it("opened later for a combat's XP, ticks who fought and lists the others unticked (#1692)", () => {
+    const { el } = setup({ fought: ['p1', 'b1'] } as Partial<AwardXpData>);
+    expect(boxes(el).map((b) => b.checked)).toEqual([true, false, true]);
+    const toren = el.querySelectorAll<HTMLElement>('app-xp-recipients li')[1];
+    expect(toren.textContent).toContain('Não lutou neste combate.');
+    expect(toren.textContent).toContain('Não recebe');
+    expect(el.querySelectorAll('app-xp-recipients li')[0].textContent).not.toContain('Não lutou');
+  });
+
   it('asks for the reason first, and says what the campaign counts', () => {
     const { el } = setup();
     expect(text(el, 'h2')).toBe('Dar XP');

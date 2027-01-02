@@ -121,7 +121,7 @@ let nextId = 0;
     }
     @if (hiders().length > 0) {
       <section class="card" [attr.aria-labelledby]="uid + 'h'" data-testid="hiders">
-        <h2 class="card__title" [id]="uid + 'h'">Escondidos</h2>
+        <h2 class="card__title" [id]="uid + 'h'">Em Furtividade</h2>
         <ul class="rows">
           @for (h of hiders(); track h.id) {
             <li class="row">

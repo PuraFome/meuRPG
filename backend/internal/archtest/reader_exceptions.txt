@@ -302,6 +302,7 @@ internal/play/combat_traps_view.go (trapView).attackProto flag 2
 internal/play/combat_traps_view.go (trapView).caughtProto flag 1
 internal/play/combat_traps_view.go (trapView).saveProto flag 3
 internal/play/combat_traps_view.go firingProto flag 1
+internal/play/combat_turn.go (*encounterData).playerGroups flag 1
 internal/play/combat_turn_options.go (*Service).listPendingDamage flag 1
 internal/play/combat_turn_options.go (*Service).locateTurnOptions mint 1
 internal/play/combat_turn_options.go (*Service).markUnseenTargets flag 2
@@ -312,7 +313,6 @@ internal/play/combat_view.go (*Service).npcDetails mint 2
 internal/play/combat_view.go (*Service).npcDetails role 1
 internal/play/combat_view.go (*Service).publishTurnChanged mint 1
 internal/play/combat_view.go (*encounterData).encounterHeader flag 1
-internal/play/combat_view.go (*encounterData).npcOnlyGroups flag 1
 internal/play/combat_view.go (*encounterData).turnFor flag 1
 internal/play/combat_view.go (*encounterData).viewOn flag 1
 internal/play/combat_view.go (combatViewer).answersForPlayer flag 1 # permanent: a combatViewer question

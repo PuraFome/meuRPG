@@ -91,8 +91,8 @@ export class CombatMoveCalls {
     };
   }
 
-  /** "Colocar no mapa": the server picks the square of a combatant that has none
-   * (free floor, away from the players), so the screen never guesses one. */
+  /** "Colocar no mapa": the server picks the square of a combatant that has none, by its side (an enemy away from the
+   * players' characters, one of the party beside them), so the screen never guesses one. */
   async place(campaignId: string, encounterId: string, combatantId: string): Promise<Encounter> {
     const res = await this.base.keyed(
       ['placeCombatant', campaignId, encounterId, combatantId],
@@ -341,16 +341,17 @@ export class CombatMoveCalls {
   async setHidden(
     campaignId: string,
     encounterId: string,
-    combatantId: string,
+    /** One creature, or a band shown or hidden in one change. */
+    who: string | readonly string[],
     hidden: boolean,
   ): Promise<Encounter> {
     const res = await this.base.keyed(
-      ['setCombatantHidden', campaignId, encounterId, combatantId, hidden],
+      ['setCombatantHidden', campaignId, encounterId, who, hidden],
       (sent) =>
         this.base.client.setCombatantHidden({
           campaignId,
           encounterId,
-          combatantId,
+          ...(typeof who === 'string' ? { combatantId: who } : { combatantIds: [...who] }),
           idempotencyKey: sent,
           hidden,
         }),

@@ -1520,7 +1520,7 @@ func pickSquares(t *testing.T, p *placement, n int) []grid.Square {
 	t.Helper()
 	var out []grid.Square
 	for range n {
-		sq, ok := p.Next(1)
+		sq, ok := p.Next(1, false)
 		if !ok {
 			t.Fatalf("no square left after %v", out)
 		}
@@ -1594,7 +1594,7 @@ func TestPlacementTakesFreeFloorNearTheMiddleAwayFromThePlayers(t *testing.T) {
 	}
 
 	// A map with nothing to stand on has no square.
-	if _, ok := newPlacement(openTerrain(1, 1, grid.Square{}), nil, nil).Next(1); ok {
+	if _, ok := newPlacement(openTerrain(1, 1, grid.Square{}), nil, nil).Next(1, false); ok {
 		t.Error("a map of walls gave a square")
 	}
 }

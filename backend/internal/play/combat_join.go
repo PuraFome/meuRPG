@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/seam"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -32,6 +33,7 @@ type planned struct {
 	char   link.Character
 	count  int
 	hidden bool
+	side   string // the side the request gives, else ""
 	// A monster of the bestiary (RN-29) is a copy of its creature's NPC with its own
 	// name and hit points: name is the base of the copies' labels (the master's, or
 	// the creature's), and hitPoints each copy's maximum, in order.
@@ -134,17 +136,20 @@ func planParticipant(c link.Character, p *playv1.Participant, i int) (planned, e
 	if count == 0 {
 		count = 1
 	}
-	hidden := !c.Player // a new NPC starts hidden (question 31)
+	side, _ := words.SideKeyOf(p.GetSide())
+	hidden := !c.Player && side != words.SidePartyKey // a new NPC starts hidden (question 31), an ally shown
 	if p.Hidden != nil {
 		hidden = p.GetHidden()
 	}
 	switch {
+	case c.Player && side == words.SideEnemyKey:
+		return planned{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("participants[%d]: a player's character is on the party's side", i))
 	case c.Player && (count != 1 || hidden):
 		return planned{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("participants[%d]: a player's character joins once, and is never hidden", i))
 	case count < 1 || count > maxNPCCopies:
 		return planned{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("participants[%d].count must be 1 to %d", i, maxNPCCopies))
 	}
-	return planned{char: c, count: count, hidden: hidden}, nil
+	return planned{char: c, count: count, hidden: hidden, side: side}, nil
 }
 
 // withParty adds the whole party to a request that names no player character.
@@ -251,7 +256,7 @@ func (s *Service) joinRow(c *combatTx, j *joining, p planned, i int, label strin
 		Hovers: p.char.Hovers, UnreadName: copies.Unread(cmp.Or(p.name, p.char.Name), p.hidden),
 		// Copied from the sheet, like the speed: the side, size and fly speed
 		// that decide who it can pass, and the jump limits (MR-034, RN-21).
-		Side: sideOfKind(kindNPC), Size: sizeKey(p.char.Size), SpeedFlyFt: clamp32(p.char.SpeedFlyFt, 0, 600),
+		Side: cmp.Or(p.side, sideOfKind(kindNPC)), Size: sizeKey(p.char.Size), SpeedFlyFt: clamp32(p.char.SpeedFlyFt, 0, 600),
 		JumpLongDft: clamp32(p.char.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(p.char.JumpHighDFt, 0, 6000),
 		JumpLongBonusDft: clamp32(p.char.JumpLongBonusDFt, 0, 6000),
 		SpeedSwimFt:      clamp32(p.char.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(p.char.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(p.char.SpeedBurrowFt, 0, 600),

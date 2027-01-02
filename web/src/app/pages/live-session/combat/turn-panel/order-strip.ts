@@ -176,12 +176,6 @@ import { FormTag } from '../combatant-tags/form-tag';
   list-style: none;
 }
 
-.group-item .chip--turn {
-  padding: 8px 10px;
-  border: 1px solid var(--mr-line);
-  background: var(--mr-surface);
-}
-
 .chip__top {
   display: flex;
   align-items: center;

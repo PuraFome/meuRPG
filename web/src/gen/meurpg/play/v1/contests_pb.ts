@@ -1635,8 +1635,8 @@ export const ContestService: GenService<{
    * DM decides when circumstances reveal a hidden creature: it makes noise, steps into
    * the open, is searched for). Only the master. Every state of the hider goes, so every
    * creature sees it again and its attacks lose the unseen-attacker advantage. The log
-   * line is the master's and the hider's player's alone ("Brisa não está mais
-   * escondida"); no other player is told, and nobody is told who noticed (RN-10). The
+   * line is the master's and the hider's player's alone ("Brisa não está mais em
+   * Furtividade"); no other player is told, and nobody is told who noticed (RN-10). The
    * master can undo it (UndoLastAction): the hiding comes back as it was.
    *
    * Errors:

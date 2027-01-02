@@ -461,8 +461,8 @@ type turnView struct {
 
 // turnFor works out the turn for the viewer.
 //
-//   - The master sees the whole group, and its first member who acts is the
-//     current one.
+//   - The master sees the group without its defeated members (sharedIDs), and
+//     its first member who acts is the current one.
 //   - A player sees a group that holds a player's character with the members
 //     they see (never a hidden one), and the first of them who acts is the
 //     current one. When every member who acts is hidden, it is the master's
@@ -487,7 +487,7 @@ func (d *encounterData) turnFor(v combatViewer) turnView {
 	if !someone {
 		return turnView{}
 	}
-	return turnView{currentID: first.ID, groupIDs: idsOf(members), flags: true}
+	return turnView{currentID: first.ID, groupIDs: sharedIDs(members, first.ID), flags: true}
 }
 
 // saveMakers are who makes each saving throw of an effect or of a concentration that holds the combat.
@@ -508,24 +508,20 @@ func (d *encounterData) saveMakers() []playdb.Combatant {
 // saving throws that wait. With nobody acting, the turn goes on only while there are such throws and
 // the player sees none of who makes them: it is then the master's.
 func playerTurn(v combatViewer, members, saving []playdb.Combatant) turnView {
-	var seen []playdb.Combatant
-	for _, c := range members {
-		if v.sees(c) {
-			seen = append(seen, c)
-		}
-	}
+	seen := slices.DeleteFunc(slices.Clone(members), func(c playdb.Combatant) bool { return !v.sees(c) })
 	hasPlayer := slices.ContainsFunc(members, inParty) // a player's character or its creature: a player plays it
 	first, visibleActs := firstActing(seen)
+	group := sharedIDs(seen, first.ID)
 	if !visibleActs {
 		if _, acts := firstActing(members); !acts && (len(saving) == 0 || slices.ContainsFunc(saving, v.sees)) {
 			return turnView{}
 		}
-		return turnView{masterTurn: true, groupIDs: idsOf(seen), flags: hasPlayer} // only hidden members act
+		return turnView{masterTurn: true, groupIDs: group, flags: hasPlayer} // only hidden members act
 	}
-	if !hasPlayer && len(seen) > 1 {
-		return turnView{groupIDs: idsOf(seen)} // NPCs alone: named by the group, none picked
+	if !hasPlayer && len(group) > 1 {
+		return turnView{groupIDs: group} // NPCs alone: named by the group, none picked
 	}
-	return turnView{currentID: first.ID, groupIDs: idsOf(seen), flags: hasPlayer}
+	return turnView{currentID: first.ID, groupIDs: group, flags: hasPlayer}
 }
 
 // firstActing is the member whose part is running. A living member is the
@@ -556,34 +552,6 @@ func idsOf(cs []playdb.Combatant) []string {
 	return out
 }
 
-// npcOnlyGroups are the groups of two or more NPCs, adjacent in the order with
-// the same total, that a player may see: without hidden or defeated members,
-// as lists of IDs. Only for the player's copy, to name a group by its plural.
-func (d *encounterData) npcOnlyGroups(v combatViewer) []*playv1.NpcGroup {
-	if v.master || d.enc.Status != statusActive {
-		return nil
-	}
-	// The runs come from the whole order, so a hidden or defeated combatant in
-	// between never makes two groups one; only then each run is filtered for
-	// the viewer, and kept when it has two or more visible NPCs and no player.
-	var out []*playv1.NpcGroup
-	for _, g := range groupRuns(d.cs) {
-		if slices.ContainsFunc(g, func(c playdb.Combatant) bool { return c.Kind != kindNPC }) {
-			continue
-		}
-		var ids []string
-		for _, c := range g {
-			if !c.Defeated && v.sees(c) {
-				ids = append(ids, c.ID)
-			}
-		}
-		if len(ids) >= 2 {
-			out = append(out, &playv1.NpcGroup{CombatantIds: ids})
-		}
-	}
-	return out
-}
-
 // view builds the Encounter the viewer sees. vitals are the player
 // characters' vitals by character ID; a player only learns from them that a
 // character is down, and the master gets the hit points.
@@ -596,7 +564,7 @@ func (d *encounterData) viewOn(v combatViewer, vitals map[string]*playv1.Charact
 	out := d.encounterHeader(v)
 	turn := d.turnFor(v)
 	out.CurrentCombatantId, out.MasterTurn, out.TurnGroupIds = turn.currentID, turn.masterTurn, turn.groupIDs
-	out.NpcOnlyGroups = d.npcOnlyGroups(v)
+	out.NpcOnlyGroups, out.SharedTurnGroups = d.playerGroups(v)
 	out.HitRiders = append(d.hitRidersView(v, vitals), d.featureOffers(v)...)
 	out.Zones = d.zonesView(v, names)
 	d.sunlightView(v, out)

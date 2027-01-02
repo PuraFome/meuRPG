@@ -71,12 +71,12 @@ The mode (`grid` or `theatre`) is chosen at the start and never changes (see [Th
 | `AddCombatants` | Master | Reinforcements: NPCs, initiative rolled at once, and in `setup` or `active` a player's character that is not in the fight (see [Coming into a running fight](#coming-into-a-running-fight)) |
 | `AddMonsters` | Master | "Pôr no combate" (see [Encounters](encounters.md)) |
 | `RemoveCombatant` | Master | Takes someone out; if it was their turn, the turn passes. Refused (`PENDING_DAMAGE`) while a damage the combatant, or a creature that leaves with it, attacked with or took is still to roll or apply, unless a concentration that ended took the damage's target out of the fight. A player's character leaving a running fight gets what the fight's end gives (`leaveFight`: `giveBackHoldings` for it alone, its die and concentration too, its token and its creatures' where they stood; a concentration on it whose caster keeps nothing ends), and the removal is a line of the log (`COMBATANT_LEFT`, the name kept in the event; the master's alone for a hidden combatant) that `UndoLastAction` takes back ([Undo](undo.md#a-removal-from-a-running-fight)). The log reads a player's character taken out from that event too (`combatantsOfLog`), so its earlier lines keep the name. The event also keeps the names of the creatures that left (`CombatLogEntry.left_with`), and `Encounter.left_characters` is read from these events (`listsOf`, index `session_events_left_idx`; the master all, a player their own, never in setup, after the end the master alone). A character's effects go back to game time when it leaves in setup, or as an NPC (`effectRowsToCharacters`; its inspiration die is not given back), and its Cutting Words allies switch goes off, a player's or an NPC's (`resetCuttingWords`). Before anybody's turn starts (`letGo`), its areas end and let go of whoever they hold (`releaseArea`), and what it put on the others is ended or freed (`freeWhatItPut`, `FreeCombatEffects`): what stays loses its source, a count on its turns runs on the affected one's, a concentration that goes on keeps the effects it held (a Hunter's Mark goes with the row), and what lasts until a turn of its own, or was held by a concentration that does not go on, ends. A creature leaving because its owner or the master dismissed it cannot be refused: the damage waiting on it is written as dropped (`damage_discarded`, before the `combatant_removed`) |
-| `SetCombatantSide` | Master | "Aliado" or enemy for an NPC (`side_set`); passes over opportunity offers now between allies |
+| `SetCombatantSide` | Master | "Aliado" or enemy for an NPC (`side_set`); passes over opportunity offers now between allies; who enters a combat may carry the side already (`Participant`, `MonsterGroup` and `AddMonsters`), and `moving.Placement` picks squares by it |
 | `SetConcentrationNameSeen` | Master | Chooses whether the players read the name of what a combatant of any kind concentrates on (`concentration_name_set`); see [Who sees what](#who-sees-what-rn-10-rn-20) |
 | `SetCombatantMount` | Master | Marks an NPC or a creature as a willing mount (`controlled` or `independent`) or takes the mark off (`mount_kind_set`); see [Mounted combat](movement.md#mounted-combat) |
 | `RollMountSave` | The rider's player; the master (for an NPC rider too) | The Dexterity saving throw a mounted rider owes after its mount was moved against its will or it was knocked prone, DC 10, with the held-roll gate; a failure throws the rider prone onto the nearest free square next to the mount, and a rider at 0 hit points falls with no roll (see [Mounted combat](movement.md#the-riders-save)) |
 | `MountCombatant`, `DismountCombatant` | The rider's player; the master | The rider gets on a willing mount within 5 ft or off onto a free square next to its space, for half its speed, once per move (`combatant_mounted`, `combatant_dismounted`); see [Mounted combat](movement.md#mounted-combat) |
-| `SetCombatantHidden` | Master | Hides or shows an NPC |
+| `SetCombatantHidden` | Master | Shows or hides one NPC (`combatant_id`) or a band of up to 40 (`combatant_ids`) in one change, with one `combatant_hidden_set` event for each creature that changed; undo passes over it |
 | `SetMonsterReactionMode` | Master | Chooses how an NPC's Parry is decided: the server on its own (default) or "Perguntar", a window for the master ([Reactions](reactions.md#parry)) |
 | `SetCombatantCover` | Master | Cover by hand (none, half, three-quarters, total); on a map it is cleared when the combatant moves. Without a map the same call takes [who stands beside it](theatre.md#who-stands-beside-whom) |
 | `SetCombatantConditions` | Master; the player only to end their own concentration | See [Attacks and damage](attacks-and-damage.md#conditions-and-concentration) |
@@ -314,6 +314,7 @@ stateDiagram-v2
   The player sees `master_turn` while it waits (the rule of a hidden member above).
 - **A save that holds the turn.** The turn of a creature a player does not see lasts, for that player, until the saving throws that hold it are answered (`playerTurn`, `saveMakers`). A save that holds nothing, as the one a player's damage asks of a creature they do not see, may still be open when the turn passes.
 - **Who still acts.** `othersActing` counts members whose part has not ended and who are not defeated; a member that dies or is taken to 0 HP (an NPC) never holds the group, and the current member is the first living one (`turnFor`).
+- **A defeated member leaves the turn.** It is not in `turn_group_ids`, for the master or a player (`sharedIDs`), but for the last one with a part open, which `firstActing` names. Its `turn_state` is not written, so undoing the damage gives its part back.
 - **Start of the turn.** `startTurn` ends what ends at the start of effects, resets for each living member the movement, action, bonus action, Dash, reaction, Shield bonus and the death save due (`ResetCombatantTurn`), and points `current_combatant_id` at the first.
 - **"Is it their turn"** is always `actsNow` (in the turn and the part not ended): `MoveCombatant`, `RollAttack`, `RollDamage`, `TakeAction`, `CastSpell`, the death saves, the reactions and `GetTurnOptions`.
   The master takes an ended part or a passed turn back ([Undo](undo.md#the-end-of-a-turn)).
@@ -321,11 +322,16 @@ stateDiagram-v2
 - **What each receives (RN-20).** `Encounter.turn_group_ids` and `Combatant.turn_part_ended` only for a group that has a player character, never with a hidden member.
   An NPC-only group reaches the player as the ids they see, with no chosen `current_combatant_id` or total, plus `npc_only_groups` for the plural "os Goblins".
   A player's economy reaches them, the master and the other players of the same group.
+- **Shared turns before they run (RN-20).** `Encounter.shared_turn_groups` is the player's alone: the runs of `groupRuns` that keep a party member (`inParty`) and two or more members the reader sees, without the defeated and the commanded creatures (`playerGroups`, which also makes `npc_only_groups`).
+  The runs come from the whole order and are filtered for the reader only then: a hidden combatant of the same total in between leaves one group, and one with another total leaves two, as the turns run.
+  The web boxes them (`orderItems`) and reads them in who plays before and next (`turnsFrom`), but not for the next round while `next_round_ids` has a waiting order.
+  The table screen has no field for it.
 - **Events.** `turn_part_ended` (a part ended, the turn still standing) and `turn_ended` (the turn passed), plus the log line "Brisa encerrou a parte dela".
   The line of a part is the master's alone when the member is hidden or its group has no player character, also when the turn waits for the saving throws of effects: the player's log and `combat_log_changed` do not carry it.
   No stream event of its own: `encounter_changed` and `turn_changed` suffice.
 - **On the web.** `core/combat/joint-turn.ts` (pure) groups the order; the master's card is `joint-card`, and `end-part` and `joint-others` are the player's.
   `CombatState.applyTurn` reads the combat again when `turn_changed` moves the current combatant inside the same round (a part ended in the group): the event does not say whose part ended. The screen that made the call already holds the answer, which is newer than the event.
+  It also reads it when the turn that begins is shared as far as the page can tell (a tied combatant that is not defeated, or, for a player, a group of NPCs with no current combatant): the event does not say who is in it. A turn of one is patched in place.
 
 ## Who sees what (RN-10, RN-20)
 
@@ -337,7 +343,7 @@ The master's mark also counts in a roll (RN-34). `modeFacts.unseenSides` (`comba
 
 | What | The master sees | The player sees |
 | --- | --- | --- |
-| A hidden combatant (a new NPC is born hidden) | All | None: not the id, name or position |
+| A hidden combatant (a new enemy is born hidden, a new ally shown) | All | None: not the id, name or position |
 | A hidden one's turn | The combatant | "Vez do mestre": empty `current_combatant_id`, `master_turn` true; the turn of a creature a player does not see lasts, for that player, until the saving throws that hold it are answered (one that holds nothing, as the save a player's damage asks of a creature they do not see, may still be open when the turn passes) |
 | Advantage because the master hid the attacker (`HIDDEN_BY_MASTER`, `mode_without_mark`) | Both: the reason, and the mode as if the creature were seen | Neither |
 | An NPC's HP and temporary HP | The numbers | One word: Ileso, Ferido, Muito ferido (half or less) or Derrotado |

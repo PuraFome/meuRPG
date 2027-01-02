@@ -22,7 +22,7 @@ export const CONTEST_BLOCKED_TEXT: Partial<Record<ContestBlockedReason, string>>
   [ContestBlockedReason.NOT_IN_GROUP_CHECK]: 'O mestre não pediu esse teste ao seu personagem.',
   [ContestBlockedReason.ALREADY_ANSWERED]: 'Você já rolou esse teste.',
   [ContestBlockedReason.COMBAT_BEGUN]: 'O combate já começou.',
-  [ContestBlockedReason.NOT_HIDDEN]: 'Ninguém está escondido aqui. A tela foi atualizada.',
+  [ContestBlockedReason.NOT_HIDDEN]: 'Ninguém está em Furtividade aqui. A tela foi atualizada.',
   [ContestBlockedReason.NO_FREE_HAND]:
     'Na forma de fera não há mão livre para agarrar. Empurrar continua valendo. Nada foi gasto.',
 };

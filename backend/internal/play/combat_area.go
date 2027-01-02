@@ -377,16 +377,11 @@ func markOnly(cp coverPair, target playdb.Combatant) coverPair {
 	return cp
 }
 
-// sideOf says which side of the table a combatant is on, for the warning that an
-// area hits the caster's allies: the players' (their characters and creatures) or
-// the master's.
-func sideOf(c playdb.Combatant) bool { return c.Kind != kindNPC }
-
 // previewTarget is a creature of the plan as the preview tells it.
 func previewTarget(t areaTarget, caster playdb.Combatant, counts bool, v combatViewer) *playv1.AreaTarget {
 	out := &playv1.AreaTarget{
 		CombatantId: t.who.ID, Label: t.who.Label, State: stateOf(t.who),
-		Ally: sideOf(t.who) == sideOf(caster), Self: t.who.ID == caster.ID,
+		Ally: t.who.Side == caster.Side, Self: t.who.ID == caster.ID,
 		DistanceFt: clamp32(t.distanceFt, 0, math.MaxInt32),
 		Hidden:     v.master && t.who.Hidden,
 	}

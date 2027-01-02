@@ -43,6 +43,12 @@ import { isPlayer } from '../../../../core/combat/combat-view';
 
     button {
       --mat-button-outlined-label-text-color: var(--mr-ink);
+      /* A long name breaks inside its button, which grows: never cut, never over the other one. */
+      max-width: 100%;
+      height: auto;
+      min-height: 44px;
+      padding-block: 4px;
+      overflow-wrap: anywhere;
     }
 
     :host(.stacked) {

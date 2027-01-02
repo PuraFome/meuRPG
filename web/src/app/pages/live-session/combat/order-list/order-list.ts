@@ -46,7 +46,6 @@ import { RowStateLine } from './row-state-line';
 import { RowConcentration, type SendNameSeen } from './row-concentration';
 import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
-import { laterSaid } from '../../../../core/combat/initiative-fix';
 import { RowFoot } from './row-foot';
 import { RowLater } from './row-later';
 import { tieNumbers } from '../../../../core/format/text';
@@ -56,10 +55,8 @@ import { dismissText, heldBy, heldSuffix, loseQuestion, loseText } from './lose-
 import { InitiativeFocus } from './initiative-focus';
 import { canRemove, leaveQuestion } from './remove-words';
 import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
-import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
 import { combatPool } from '../../../../core/combat/form-pool';
-import { labelTags } from '../../../../core/effects/effects';
 import { coverMark, coverText } from '../../../../core/combat/cover';
 import { article } from '../../../../core/combat/combat-log';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
@@ -73,20 +70,22 @@ import {
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
+import { HiddenBand, type Reveal } from './hidden-band';
 import { FormTag } from '../combatant-tags/form-tag';
 import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { isDown, isDying, closedLine, rowFacts, rowState, sumShield } from './row-words';
-import { rowPool, saidHitPoints } from './row-hit-points';
-import { rowsBelow } from './rows-below';
+import { isDown, isDying, closedLine, rowFacts, sumShield } from './row-words';
+import { conditionsSaid, headName, rowTags } from './head-words';
+import { rowPool } from './row-hit-points';
+import { pageDown, rowsBelow } from './rows-below';
+import { TurnRow } from './turn-row';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
 import { OrderGroup } from '../joint-turn/order-group';
 import { OrderPair } from '../turn-panel/order-pair';
 import { RowSurprise } from './row-surprise';
-import { SURPRISED_MARK } from '../../../../core/combat/surprise';
 import { MasterHides } from '../contest-master/master-hides';
 import { PartState } from '../joint-turn/part-state';
 
@@ -105,6 +104,7 @@ import { PartState } from '../joint-turn/part-state';
   selector: 'app-order-list',
   imports: [
     FavorChip,
+    HiddenBand,
     RowHeld,
     RowInitiative,
     RowWaiting,
@@ -169,6 +169,8 @@ export class OrderList {
   /** "Dano/Cura" on an NPC: its combatant ID (`AdjustCombatantHitPoints`). */
   readonly adjustNpc = output<string>();
   readonly reveal = output<{ id: string; hidden: boolean }>();
+  /** "Revelar" and "Esconder" of the band over the order. */
+  readonly band = output<Reveal>();
   readonly remove = output<string>();
   /** "Perdeu a concentração": ends the spell the combatant holds (the creatures it kept go with it). */
   readonly endConcentration = output<string>();
@@ -261,22 +263,12 @@ export class OrderList {
         }
       });
     });
-    // The "Mais N abaixo" cue follows the rows and the room: a list that changes or a window that resizes.
-    effect(() => {
-      this.items();
-      this.folded();
-      queueMicrotask(() => this.measure());
-    });
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.measure());
-    effect(() => {
-      const el = this.scroller()?.nativeElement;
-      observer?.disconnect();
-      if (el) {
-        observer?.observe(el);
-      }
-    });
-    inject(DestroyRef).onDestroy(() => observer?.disconnect());
+    // The row of the turn, and the "Mais N abaixo" cue that follows the rows and the room.
+    new TurnRow(
+      this.encounter,
+      () => [this.items(), this.folded(), this.openIds()],
+      () => this.below.set(rowsBelow(this.scroller()?.nativeElement)),
+    );
     // Opening the confirmation puts the focus on the safe button.
     effect(() => this.back()?.nativeElement.focus({ focusVisible: true } as FocusOptions));
   }
@@ -300,6 +292,11 @@ export class OrderList {
     this.openIds.set(next);
   }
 
+  /** A tap on a closed row's conditions opens it; it never closes one. */
+  protected openRow(id: string): void {
+    this.openIds.set(new Set([...this.openIds(), id]));
+  }
+
   protected fold(on: boolean): void {
     this.folded.set(on);
   }
@@ -310,15 +307,15 @@ export class OrderList {
     this.folded.set(false);
   }
 
-  /** The name of a row's head, and of the folded strip's token ("Goblin 1, 7 de 7 PV, é a vez"), for a screen reader: who, whether it is their turn, their state and hit points. */
-  protected headName(c: Combatant): string {
-    const hp = saidHitPoints(c);
-    const waits = this.waits(c) ? 'Falta a iniciativa' : '';
-    const surprised = this.hides.isSurprised(c.id) ? SURPRISED_MARK : '';
-    const later = laterSaid(c);
-    return [c.label, this.current(c) ? 'é a vez' : '', surprised, rowState(c), waits, hp, later]
-      .filter(Boolean)
-      .join(', ');
+  /** The name of a row's head, and of the folded strip's token, for a screen reader. */
+  protected headName(c: Combatant, current = this.current(c)): string {
+    const surprised = this.hides.isSurprised(c.id);
+    return headName(c, { current, waits: this.waits(c), surprised });
+  }
+
+  /** The head's description: its name, and the conditions drawn under it. */
+  protected headSaid(c: Combatant): string {
+    return [this.headName(c), ...conditionsSaid(c, this.rows())].join(', ');
   }
 
   /** The line under the name of a compact row: "Inic. 14 · CA 15", or the state word first ("Escondido · inic. 7"). */
@@ -346,14 +343,8 @@ export class OrderList {
     return rowFacts(c, this.shield(c), this.aid(c) > 0 ? this.aidTag(this.aid(c)) : '');
   }
 
-  /** How many rows lie wholly below the room of the list: "Mais 6 abaixo". */
-  protected measure(): void {
-    this.below.set(rowsBelow(this.scroller()?.nativeElement));
-  }
-
   protected scrollDown(): void {
-    const el = this.scroller()?.nativeElement;
-    el?.scrollTo({ top: el.scrollTop + el.clientHeight, behavior: 'smooth' });
+    pageDown(this.scroller()?.nativeElement);
   }
 
   protected initial(c: Combatant): string {
@@ -367,10 +358,7 @@ export class OrderList {
 
   protected readonly creature = isCreature;
 
-  protected tags(c: Combatant): string[] {
-    // The master's list says the cover in the line under the name; "Aliado" is a side, shown apart.
-    return labelTags(conditionTags(c), c.effectLabels);
-  }
+  protected readonly tags = rowTags;
 
   protected readonly down = isDown;
   protected readonly dying = isDying;
@@ -421,6 +409,11 @@ export class OrderList {
   protected percent(c: Combatant): number {
     const pool = combatPool(c);
     return pool && pool.max > 0 ? Math.min(100, Math.round((pool.current / pool.max) * 100)) : 0;
+  }
+
+  /** The strip marks the one on turn, and in a joint turn each member whose part is open. */
+  protected takes(c: Combatant): boolean {
+    return this.current(c) || (this.inTurn(c) && !c.turnPartEnded);
   }
 
   /** The row of the one on turn; in a joint turn the box is on turn instead. */

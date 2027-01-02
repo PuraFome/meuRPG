@@ -1278,7 +1278,8 @@ async function scanMoreZoneScreens(browser: Browser, colorScheme: 'light' | 'dar
       ['Graxa', 'spell:grease', 'Área Escorregadia de Graxa', 'Destreza'],
       ['Raiz', 'spell:entangle', 'Constrição', 'Força'],
     ] as const) {
-      await passTurnsToAndWait(m, campaignId, who, p);
+      // The next act is the master's own, so that page is the one to wait on: on a fog map the player's page is waited on by what it shows.
+      await passTurnsToAndWait(m, campaignId, who, m);
       await castZoneRPC(m, t, t.id(who), spell, { col: me.col ?? 0, row: me.row ?? 0 }, 1);
       const save = p.getByRole('dialog', { name: new RegExp(`^${title}`) });
       await expect(save).toContainText(`Teste de resistência de ${ability}.`);

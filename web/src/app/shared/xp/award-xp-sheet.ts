@@ -42,6 +42,8 @@ export interface AwardXpData {
   readonly xpMode: XpMode;
   /** The living player characters, with their XP now. */
   readonly rows: readonly ExperienceRow[];
+  /** For a combat's XP: the characters who fought. Only they come ticked; without it, everyone does. */
+  readonly fought?: readonly string[];
   readonly reason?: string;
   readonly amount?: number;
   /** The ended combat the amount came from: sent as an enemies award while
@@ -81,7 +83,7 @@ const wholeAmount = (control: AbstractControl): ValidationErrors | null =>
  * - **By enemies / any amount** (the campaign counts defeated enemies): the
  *   reason and the XP of the group. **By gold:** the reason and the gold
  *   pieces the group found (1 XP each).
- * - Everyone alive is checked; unchecking changes the division on the spot.
+ * - Everyone alive is checked (for a combat's XP, who fought); unchecking changes the division on the spot.
  * - A wrong field says so when the person leaves it, not on each key; the
  *   filled button waits (dashed) and, pressed, goes to the first wrong field.
  * - One idempotency key per set of values: a retry after a lost answer repeats
@@ -144,7 +146,7 @@ export class AwardXpSheet {
   /** Who is alive: a character the server says cannot receive leaves the list. */
   protected readonly rows = signal<readonly ExperienceRow[]>(this.data.rows);
   protected readonly checked = signal<ReadonlySet<string>>(
-    new Set(this.data.rows.map((r) => r.id)),
+    new Set(this.data.rows.map((r) => r.id).filter((id) => this.fought(id))),
   );
   protected readonly busy = signal(false);
   /** A request in the air: Esc and the backdrop do not close the sheet under it. */
@@ -188,6 +190,7 @@ export class AwardXpSheet {
         name: r.name,
         sub: r.sub,
         checked: on,
+        note: this.fought(r.id) ? undefined : 'Não lutou neste combate.',
         amount: on ? (this.total() > 0 ? tight(`+${formatInt(each)} XP`) : '') : 'Não recebe',
       };
     });
@@ -218,6 +221,10 @@ export class AwardXpSheet {
   );
 
   private readonly key = new ActionKey();
+
+  private fought(id: string): boolean {
+    return this.data.fought?.includes(id) ?? true;
+  }
 
   constructor() {
     // The strip is only there for a gold campaign's own "Dar XP" (a combat's has none): no read for it otherwise.

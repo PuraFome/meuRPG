@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,16 +15,17 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // placement picks the squares of the combatants that come to a map without one (moving.Placement).
 type placement = moving.Placement
 
-// newPlacement is the placement over cs: the spaces they take, and among them the player's characters'. center is the
+// newPlacement is the placement over cs: the spaces they take, and among them the player's characters' and the enemies'. center is the
 // middle of the fight: the battle point when the combat came from one on this very map, else nil.
 func newPlacement(terrain grid.Terrain, cs []playdb.Combatant, center *grid.Square) *placement {
-	var occupied, party []grid.Space
+	var occupied, party, enemies []grid.Space
 	for _, c := range cs {
 		if !placed(c) {
 			continue
@@ -32,9 +34,11 @@ func newPlacement(terrain grid.Terrain, cs []playdb.Combatant, center *grid.Squa
 		occupied = append(occupied, sp)
 		if c.Kind == kindPlayer {
 			party = append(party, sp)
+		} else if c.Side == words.SideEnemyKey {
+			enemies = append(enemies, sp)
 		}
 	}
-	return moving.NewPlacement(terrain, occupied, party, center)
+	return moving.NewPlacement(terrain, occupied, party, enemies, center)
 }
 
 // roomAt says whether the whole space of who is free with its stored square on at: on the map, no square of it
@@ -126,12 +130,13 @@ func (s *Service) placeUnplaced(ctx context.Context, c *combatTx, cs, left []pla
 	if err != nil {
 		return nil, err
 	}
-	out := slices.Clone(cs)
-	for i, o := range out {
+	out, queue := slices.Clone(cs), slices.Clone(cs)
+	slices.SortStableFunc(queue, func(a, b playdb.Combatant) int { return cmp.Compare(a.Side, b.Side) }) // "enemy" before "party"
+	for _, o := range queue {
 		if o.Kind != kindNPC || placed(o) || slices.ContainsFunc(left, func(l playdb.Combatant) bool { return l.ID == o.ID }) {
 			continue
 		}
-		sq, ok := p.Next(spreadOf(out, o, true).Side)
+		sq, ok := p.Next(spreadOf(out, o, true).Side, o.Side == words.SidePartyKey)
 		if !ok {
 			continue
 		}
@@ -142,6 +147,7 @@ func (s *Service) placeUnplaced(ctx context.Context, c *combatTx, cs, left []pla
 		}); err != nil {
 			return nil, fmt.Errorf("place a combatant: %w", err)
 		}
+		i := slices.IndexFunc(out, func(x playdb.Combatant) bool { return x.ID == o.ID })
 		out[i].GridCol, out[i].GridRow = &col, &row
 	}
 	return out, nil

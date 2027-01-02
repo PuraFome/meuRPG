@@ -109,6 +109,7 @@ sequenceDiagram
 ```
 
 **Who sees what.** The master sees the `CharacterVitals` of every living player character; a player sees only their own character's, in the snapshot and in the stream.
+The vitals carry the passive Perception on the sheet (`passive_perception`): the master's "Grupo" lists everyone's, and no player reads another's.
 `TestPlayersSeeOnlyTheirOwnVitals` checks both, and `TestRN11_LiveSessionNeverCarriesMasterNotes` checks that nothing in the live session carries the master's notes.
 
 ### When the stream ends

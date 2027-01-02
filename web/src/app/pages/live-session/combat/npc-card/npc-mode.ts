@@ -1,9 +1,15 @@
-import { computed, signal } from '@angular/core';
+import { computed, linkedSignal, signal } from '@angular/core';
 
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { TargetInReach } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
-import { d20Count, isUnmarked, modeStatus, orNormal } from '../../../../core/combat/roll-mode';
+import {
+  d20Count,
+  isUnmarked,
+  modeStatus,
+  modeWord,
+  orNormal,
+} from '../../../../core/combat/roll-mode';
 
 /**
  * The master's choice of how an NPC's d20 is rolled, as the player's attack dialog has it: the mode the server suggests
@@ -31,6 +37,17 @@ export class NpcRollMode {
         this.withoutMark(),
       ) === 'ready',
   );
+  /** What the folded "Como rolar o d20" says: "Vantagem, sugerido", or "Vantagem, escolhida por você". */
+  readonly note = computed(() => {
+    const mode = this.chosen();
+    const own = mode === RollMode.NORMAL ? 'escolhido' : 'escolhida';
+    return `${modeWord(mode)}, ${mode === this.suggested() ? 'sugerido' : `${own} por você`}`;
+  });
+  /** "Como rolar o d20" is open: the master opened it, or a changed mode still asks for its reason. */
+  readonly howOpen = linkedSignal<boolean, boolean>({
+    source: () => this.ready(),
+    computation: (ready, before) => !ready || (before?.value ?? false),
+  });
   readonly faceCount = computed(() => d20Count(this.chosen()));
   readonly combine = computed(() => (this.chosen() === RollMode.DISADVANTAGE ? 'lower' : 'higher'));
 
@@ -40,6 +57,7 @@ export class NpcRollMode {
   reset(): void {
     this.picked.set(null);
     this.reason.set('');
+    this.howOpen.set(false);
   }
 
   /** What the roll sends about the mode: nothing when the suggestion stands. */

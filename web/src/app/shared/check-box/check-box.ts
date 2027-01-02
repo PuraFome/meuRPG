@@ -12,7 +12,7 @@ import { MatIconModule } from '@angular/material/icon';
   selector: 'app-check-box',
   imports: [MatIconModule],
   template: `
-    <label class="check">
+    <label class="check" [class.check--text]="text()">
       <input
         type="checkbox"
         class="box"
@@ -21,6 +21,9 @@ import { MatIconModule } from '@angular/material/icon';
         (change)="toggle.emit()"
       />
       <span class="mark" aria-hidden="true"><mat-icon>check</mat-icon></span>
+      @if (text()) {
+        <span aria-hidden="true">{{ text() }}</span>
+      }
       <span class="mr-visually-hidden">{{ label() }}</span>
     </label>
   `,
@@ -36,6 +39,13 @@ import { MatIconModule } from '@angular/material/icon';
       justify-content: center;
       width: 24px;
       height: 24px;
+    }
+
+    // With a word beside the box the label holds both, so a tap on the word ticks it.
+    .check--text {
+      justify-content: flex-start;
+      gap: 12px;
+      width: auto;
     }
 
     .box {
@@ -82,6 +92,8 @@ export class CheckBox {
   readonly disabled = input(false);
   /** What a screen reader hears for the box. */
   readonly label = input.required<string>();
+  /** A visible word beside the box, part of its target. */
+  readonly text = input('');
 
   readonly toggle = output<void>();
 }

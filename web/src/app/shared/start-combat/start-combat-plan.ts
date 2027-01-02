@@ -2,6 +2,7 @@ import { DiceMode, DicePreference, Role } from '../../../gen/meurpg/campaigns/v1
 import { effectivePreference, preferenceLabel } from '../../core/campaigns/dice-labels';
 import type { JoinSpec } from '../../core/combat/combat-client-types';
 import type { RosterEntry } from '../../core/maps/roster-client';
+import { allySide } from './monster-kinds';
 
 /** The most one add of a creature takes (`AddMonsters`). */
 export const PICK_MAX = 10;
@@ -79,9 +80,10 @@ export interface JoinInput {
   readonly npcs: readonly RosterEntry[];
   readonly counts: ReadonlyMap<string, number>;
   readonly hiddenAt: ReadonlyMap<string, boolean>;
+  readonly allies?: ReadonlySet<string>;
 }
 
-/** Who joins: the checked party members, then each NPC with a count; an NPC starts hidden unless said otherwise. */
+/** Who joins: the checked party members, then each NPC with a count; an enemy NPC starts hidden and an ally shown, unless said otherwise. */
 export function joinSpecs(i: JoinInput): JoinSpec[] {
   const party = i.players
     .filter((p) => i.included.has(p.id) && !p.reserved)
@@ -91,7 +93,8 @@ export function joinSpecs(i: JoinInput): JoinSpec[] {
     .map((n) => ({
       characterId: n.id,
       count: i.counts.get(n.id),
-      hidden: i.hiddenAt.get(n.id) ?? true,
+      hidden: i.hiddenAt.get(n.id) ?? !i.allies?.has(n.id),
+      ...allySide(i.allies?.has(n.id)),
     }));
   return [...party, ...npcs];
 }

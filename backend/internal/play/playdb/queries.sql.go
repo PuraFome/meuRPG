@@ -2748,7 +2748,7 @@ func (q *Queries) GetBattleEncounter(ctx context.Context, arg GetBattleEncounter
 const getCampaignEncounterXP = `-- name: GetCampaignEncounterXP :one
 
 SELECT e.name, e.status,
-       COALESCE(SUM(c.xp_value) FILTER (WHERE c.kind = 'npc' AND c.defeated), 0)::INT8 AS xp
+       COALESCE(SUM(c.xp_value) FILTER (WHERE c.kind = 'npc' AND c.defeated AND c.side = 'enemy'), 0)::INT8 AS xp
 FROM encounters AS e
 JOIN game_sessions AS gs ON gs.id = e.game_session_id
 LEFT JOIN combatants AS c ON c.encounter_id = e.id
@@ -2769,7 +2769,8 @@ type GetCampaignEncounterXPRow struct {
 
 // Progression (MR-016): what the XP awards read from the combats and the log.
 // A combat of the campaign (never another campaign's) with the XP its defeated
-// NPC combatants give. No row: no such combat in the campaign.
+// NPC combatants give, by their side now: an NPC on the party's side gives
+// none. No row: no such combat in the campaign.
 func (q *Queries) GetCampaignEncounterXP(ctx context.Context, arg GetCampaignEncounterXPParams) (GetCampaignEncounterXPRow, error) {
 	row := q.db.QueryRow(ctx, getCampaignEncounterXP, arg.CampaignID, arg.ID)
 	var i GetCampaignEncounterXPRow

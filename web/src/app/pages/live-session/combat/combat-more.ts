@@ -19,7 +19,7 @@ export interface CombatMapTabs {
 /** What `CombatMore` reads of the view and the actions it calls. */
 export type CombatMoreReads = Pick<
   CombatViewReads,
-  'campaignId' | 'counted' | 'legendary' | 'log' | 'sheets' | 'state'
+  'campaignId' | 'counted' | 'legendary' | 'log' | 'sheets' | 'state' | 'vitals'
 >;
 
 /** "Mais do combate": one fold per panel under the "Turno" content: "Registro", "Efeitos" and what the page projects. */

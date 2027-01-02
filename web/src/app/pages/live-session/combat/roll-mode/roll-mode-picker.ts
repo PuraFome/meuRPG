@@ -47,6 +47,8 @@ let nextId = 0;
   styleUrl: './roll-mode-picker.scss',
 })
 export class RollModePicker {
+  /** Inside a fold that already says the title: the heading leaves the screen and only names the radios. */
+  readonly bare = input(false);
   readonly suggested = input<RollMode>(RollMode.NORMAL);
   readonly sources = input<readonly AdvantageSource[]>([]);
   /** The mode without the mark of a creature the master hid: picking it asks no reason. */

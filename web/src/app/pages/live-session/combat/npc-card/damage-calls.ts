@@ -1,6 +1,10 @@
 import { Injector, afterNextRender, inject, signal, type WritableSignal } from '@angular/core';
 
-import type { Encounter, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type Encounter,
+  type PendingDamage,
+  PendingDamageStatus,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import {
   type DamageCard,
@@ -14,9 +18,9 @@ import { goneError } from '../../../../core/combat/gone-errors';
 import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { newKey } from '../../../../core/connect/idempotency';
 import { runBusy } from '../../../../shared/sheet/run-busy';
-import { temporaryTail } from '../adjust-npc/adjust-words';
 import { Reminders } from './concentration-reminders';
-import { landedAmount, totalOf } from './pending-damage-card';
+import type { DamageOutcome } from './pending-damage-card';
+import { appliedText, hitPointsText, landedAmount, totalOf } from './pending-damage-card';
 
 /** What the calls read and write of the card that makes them. */
 export interface DamageCallsHost {
@@ -31,6 +35,9 @@ export interface DamageCallsHost {
   /** The damage whose number is being typed. */
   readonly other: WritableSignal<string | null>;
   readonly settledNote: () => void;
+  /** What was done with a single damage, for the line of the attack's card; `null` when a card of several ends, which has
+   * its own closing line. */
+  readonly outcome: (what: DamageOutcome | null) => void;
 }
 
 /** "Aplicar" and "Não aplicar" of one damage or of the several of a card, one call for each. Build it in an injection
@@ -117,18 +124,11 @@ export class DamageCalls {
       const done = amount ?? landedAmount(res.pending) ?? total;
       this.took(p, name, res, done);
       const target = res.encounter.combatants.find((c) => c.id === p.targetId);
-      const hp =
-        target?.hitPointsMax !== undefined
-          ? ` ${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV${temporaryTail(target.hitPointsTemporary ?? 0, res.pending.temporaryTaken > 0)}.`
-          : '';
-      const taken = temporaryTakenWords(done, res.pending.temporaryTaken);
-      const words = damageWords(p.healing);
-      const plural = p.healing || done === 1 ? words.applied : 'aplicados';
-      this.h.settled.set(
-        amount === undefined || amount === total
-          ? `${words.title} de ${done} ${words.applied}${taken}.${hp}`
-          : `${done} de ${words.noun} ${plural}${taken} (o dado deu ${total}).${hp}`,
-      );
+      const taken = res.pending.temporaryTaken;
+      const said = appliedText(p.healing, done, total, taken, amount);
+      const hp = hitPointsText(target, taken > 0);
+      this.h.settled.set(hp ? `${said} ${hp}.` : said);
+      this.h.outcome({ pending: p, done: said, hp, after: res.encounter });
     });
   }
 
@@ -137,8 +137,40 @@ export class DamageCalls {
       await this.sendDiscard(p);
       this.h.discarding.set(null);
       const { title, discarded } = damageWords(p.healing);
-      this.h.settled.set(`${title} de ${totalOf(p, this.h.ignored(p.id))} ${discarded}.`);
+      const said = `${title} de ${totalOf(p, this.h.ignored(p.id))} ${discarded}.`;
+      this.h.settled.set(said);
+      this.h.outcome({ pending: p, done: said });
     });
+  }
+
+  /** What a roll leaves: the damage of a creature lands with it, and its row, or the line of a single one, says what it took. */
+  rolled(
+    name: string,
+    p: PendingDamage,
+    res: Awaited<ReturnType<CombatClient['attacks']['rollDamage']>>,
+    group?: DamageCard,
+  ): void {
+    this.renewKey(name);
+    const all = [res.pending, ...(res.cast ?? [])];
+    const landed = all.filter((q) => q.status === PendingDamageStatus.APPLIED);
+    for (const q of landed) {
+      this.record(q.id, landedAmount(q) ?? 0, q.temporaryTaken);
+    }
+    this.h.state().apply(res.encounter);
+    if (group) {
+      this.finish(group);
+    } else if (landed.includes(res.pending)) {
+      const taken = res.pending.temporaryTaken;
+      const total = totalOf(res.pending);
+      const done = appliedText(p.healing, landedAmount(res.pending) ?? 0, total, taken);
+      const target = res.encounter.combatants.find((c) => c.id === p.targetId);
+      const hp = hitPointsText(target, taken > 0);
+      this.h.outcome({ pending: p, done, hp, after: res.encounter });
+    }
+    // No character to wait for: the master's card stays for what the roll did.
+    if (landed.length === all.length) {
+      this.h.settledNote();
+    }
   }
 
   /** Every member of a card that waits, or `one` of them (with the master's own number). */
@@ -163,6 +195,7 @@ export class DamageCalls {
         .map((m) => this.h.encounter().combatants.find((c) => c.id === m.p.targetId)?.label ?? '');
       this.h.discarding.set(null);
       const line = settledLine(applied, card.members[0].p.healing);
+      this.h.outcome(null);
       this.focusedLine.set(line);
       this.h.settled.set(line);
       this.focus('.settled', () => this.focusedLine.set(''));

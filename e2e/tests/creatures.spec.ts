@@ -185,7 +185,7 @@ test(
       await dialog.getByLabel('Nome, em português ou inglês').fill('ma');
       await dialog.getByLabel('Tipo').selectOption('beast');
       await dialog.getByLabel('Nível de desafio').selectOption('1/8');
-      await expect(dialog.getByText('2 de 334 · em ordem de nome')).toBeVisible();
+      await expect(dialog.getByText('2 de 334', { exact: true })).toBeVisible();
       await dialog.locator('label', { hasText: /Mastim/ }).click();
       await expect(dialog.getByLabel('Nome da criatura')).toHaveValue('Mastim');
       await dialog.getByRole('button', { name: 'Dar Mastim a Pensantus' }).click();

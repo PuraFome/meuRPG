@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { getEncounterRPC } from './combat-support';
-import { aimBowAtPensantus, hiddenAttackFight, KEEP, REASON, REMINDER, REVEAL, rollMode, SNEAK, typeHit } from './hidden-attack-support';
+import { aimBowAtPensantus, hiddenAttackFight, KEEP, REASON, REMINDER, REVEAL, openRollMode, rollMode, SNEAK, typeHit } from './hidden-attack-support';
 import { closeFight } from './initiative-fix-support';
 import { openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -30,6 +30,7 @@ test(
       await openSessionPage(p, campaignId);
 
       const card = await aimBowAtPensantus(m);
+      await openRollMode(card);
       const advantage = rollMode(card, 'Vantagem');
       const normal = rollMode(card, 'Normal');
       await expect(advantage.radio).toBeChecked();
