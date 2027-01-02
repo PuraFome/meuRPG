@@ -60,6 +60,13 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   When a damage holds the turn too, the region says the damage and the card keeps the wait.
   What comes to hold the turn closes an open "Encerrar mesmo?" for good.
   A refused end of turn that this reason explains says nothing at the top of the page.
+- **An offer still to decide** (a push, a pull, a lasting effect, Stunning Strike, Open Hand) does not hold the turn.
+  "Encerrar turno" asks first and names it: "Falta decidir: Explosão Repulsiva em Goblin 1. Encerrar mesmo?".
+  What is still left to use is said before it.
+  "Decidir" takes the place of "Voltar", closes the question and brings the card into view, with the focus on its first button.
+  The card stands between the turn card and the actions.
+  When the attack sheet closes with an offer open, the focus goes to the card.
+  Brought into view, the card stands clear of the top bar and of the pinned one.
 - **Outlined actions have an ink label** ("Atacar", "Conjurar", "Mover"): the outline is `control-line` and the words are `ink`; the accent is for the one filled button and for links. The spell's "?" is 44 px and named ("Detalhes de Sono"). The hint of a tap on the map ("Adaga · toque num inimigo com anel.") is `ink` at 14 px. On a phone the map comes right under the header (a 12 px step, not 24). A move that opens a door says so in a toast ("Você abriu a porta."), besides the log line and the map.
 - **The economy is shapes** (`app-economy-shapes`, `app-economy-mark`, `shared/economy-shapes`): a circle for the Ação, a triangle for the Bônus, a square for the Reação, a walker for the metres left. A shape is filled while it is there; spent, it is a dashed outline with a slash and the word in `ink-muted`. The words ("Ação", "Bônus", "Reação", "9,0 m") stay beside the shapes and `aria-label` says the state ("Ação bônus usada"), so a shape is never the only sign. With Extra Attack the Ação stays filled while attacks remain ("Ação, 1 ataque restante"); a creature that cannot act has all three spent. The same marks tell each row of the tabs which economy it spends ("Ação", "Bônus", "Reação", "Sem custo" for what costs nothing, such as Surto de Ação).
 - **Movement is a row under the map** (`app-move-row`, inside the map card): the walker and "Restam 9,0 m · 6 quadrados" with a bar. The row has no button. "Mover" is the first row of "O que você pode fazer" at every width (44 px, dashed while an answer is awaited). It is absent when the character is grappled or surprised, in a combat with no map, and when there is no movement left (a creature in the air with both speeds that may still land keeps it). A grappled character's movement row says "Indisponível: Agarrada.". A surprised character's says "Indisponível: Surpresa.". While the master acts for a character, "Mover" is in the map card's header. Nothing floats over the map but the map's name and the "Ver mapa" icon. From 1024 px the row has no bar and says "arraste o seu token no mapa". There is exactly one "Encerrar turno" on every screen.
@@ -372,14 +379,6 @@ It is hidden from a screen reader, because each chip carries its word.
 It wraps by whole items.
 
 - **What the player reads when the master undoes.** An open attack or cast sheet shows "O mestre desfez este ataque." or "O mestre desfez esta magia." with what came back ("Sua ação e o espaço de 3º nível voltaram.", "Você ainda tem 1 ataque desta ação.", or nothing) in place of its steps, result and roll, with no "×" and one focused button, "Voltar à sua vez" or, when the turn on screen is not the reader's, "Fechar". With only the damage undone the sheet goes back to the damage step, announced in a status region: "O mestre desfez o dano. Role de novo.", or "O mestre desfez a cura. Role de novo." when what waits again is a heal; on the attack sheet the focus goes to the button that rolls it. A turn put back says "O mestre devolveu a vez para Brisa. A sua vem em seguida." on the turn's card, and on a sheet open with nothing rolled, with "Fechar".
-
-**An offer still to decide** (a push, a pull, a lasting effect, Stunning Strike, Open Hand) does not hold the turn.
-"Encerrar turno" asks first and names it: "Falta decidir: Explosão Repulsiva em Goblin 1. Encerrar mesmo?".
-What is still left to use is said before it.
-"Decidir" takes the place of "Voltar", closes the question and brings the card into view, with the focus on its first button.
-The card stands between the turn card and the actions.
-When the attack sheet closes with an offer open, the focus goes to the card.
-
 
 ## Distance and units
 

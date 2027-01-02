@@ -33,7 +33,7 @@ let nextId = 0;
  * its one filled button (`filled`), as on the phone's bar, it is always filled.
  * With beams or strikes still to make, attacks left or the Ação unused it asks
  * in place ("Ainda tem ação disponível. Encerrar mesmo?"), the focus on the safe
- * "Voltar". It stands in the pinned bar on a phone and in the turn card on a
+ * "Voltar"; with an offer undecided the question names it, and "Decidir" leads to its card. It stands in the pinned bar on a phone and in the turn card on a
  * laptop. A tap that comes while the turn's options are being read again after a
  * change (`settling`: an action just spent) waits for them, so it never asks
  * about an action the server already counted. While something holds the turn (`hold`) the button is off and the
@@ -243,12 +243,9 @@ export class EndTurn {
     if (this.hold()) {
       return;
     }
-    const unsure = this.own().actionUsed && this.unread();
+    const idle = this.surprised() || cannotAct(this.own());
+    const unsure = !idle && this.own().actionUsed && this.unread();
     if (!this.somethingLeft() && !unsure && !this.pending()) {
-      this.endTurn.emit();
-      return;
-    }
-    if (unsure && (this.surprised() || cannotAct(this.own())) && !this.pending()) {
       this.endTurn.emit();
       return;
     }

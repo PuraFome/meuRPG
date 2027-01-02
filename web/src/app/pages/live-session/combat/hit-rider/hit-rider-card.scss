@@ -4,6 +4,8 @@
 
 .rider {
   align-items: flex-start;
+  // Brought into view (`focusRider`), it stands clear of the page's top bar.
+  scroll-margin-top: calc(var(--mr-app-bar-height) + var(--mr-space-2));
 }
 
 // With no note the region stays for the screen reader, out of the column's gaps.

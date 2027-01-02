@@ -30,7 +30,7 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
  * does not end with it: the group's does, when the last part ends). A part
  * that ended cannot be reopened, so the button asks in place first,
  * "Encerrar a sua parte?", with what is still to make and still left, and
- * "Voltar" takes the focus; "Encerrar a minha parte" under it ends it. It stands in the pinned
+ * "Voltar" takes the focus (with an offer undecided, named there, "Decidir" leads to its card); "Encerrar a minha parte" under it ends it. It stands in the pinned
  * bar on a phone and in the turn card from the tablet up. As with `EndTurn`, a tap while the turn's options are being
  * read again (`settling`) is kept and asks once that read is over, so the question does not open on what was left before
  * the action just spent. A confirmation made while they are read ends the part once they come. While something holds the

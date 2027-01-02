@@ -1,10 +1,11 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { TurnHold } from '../../../../core/combat/turn-hold';
 import { endLabel, partLeftSentence } from '../../../../core/combat/creature-names';
 import { type MineTab } from '../../../../core/combat/mine';
 import { partLeftOf } from '../../../../core/combat/joint-turn';
+import { keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
 import { EndPart } from '../joint-turn/end-part';
 import { MineTabs } from '../mine-tabs/mine-tabs';
 import { EndTurn } from '../turn-panel/end-turn';
@@ -82,6 +83,8 @@ import { EndTurn } from '../turn-panel/end-turn';
   `,
 })
 export class CreatureBar {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   readonly tabs = input.required<readonly MineTab[]>();
   readonly tab = input.required<MineTab>();
   readonly busy = input(false);
@@ -112,6 +115,11 @@ export class CreatureBar {
     const own = this.ownerTurn();
     return own ? partLeftOf(own, this.surprised()) : '';
   });
+
+  constructor() {
+    // The bar covers the foot of the page: what is focused or scrolled into view stops above it.
+    keepClear(() => this.host.nativeElement, 'bottom');
+  }
 
   readonly select = output<string>();
   readonly endPart = output<void>();
