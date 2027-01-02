@@ -6,6 +6,8 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from '../../../../core/combat/combat-grid';
 import type { JumpMode } from '../../../../core/combat/jump-plan';
+import { blockSquares, heldSquares } from '../../../../core/combat/space';
+import { rangeFromSpace } from '../../../../core/combat/spell-area';
 import {
   LANDS_OUT_OF_REACH,
   type MoveIndex,
@@ -62,6 +64,8 @@ export interface JumpScene {
   readonly height: number;
   readonly chosen: Square | null;
   readonly origin: Square;
+  /** The side of the jumper's space, in squares. */
+  readonly side?: number;
   readonly verdict: SquareVerdict | null;
   /** What a jump can really do: the server's limit and no more than the movement left. */
   readonly cap: number;
@@ -103,8 +107,10 @@ function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
       return refused(text.title, text.detail);
     }
   }
-  const occupied = read?.kind === 'refused' && read.reason === MoveRefusal.OCCUPIED;
-  if (occupied || scene.combatants.some((c) => c.placed && c.col === to.col && c.row === to.row)) {
+  const { col, row } = scene.origin;
+  const land = blockSquares(to, scene.side ?? 1);
+  const lands = (c: Combatant) => heldSquares(c).some((s) => rangeFromSpace(land, s) === 0);
+  if (scene.combatants.some((c) => c.placed && (c.col !== col || c.row !== row) && lands(c))) {
     return refused('Ocupado', 'Há alguém nesse quadrado. Escolha onde cair.');
   }
   if (read?.kind === 'refused' && read.reason === MoveRefusal.WALL) {

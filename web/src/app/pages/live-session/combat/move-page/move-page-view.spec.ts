@@ -71,11 +71,9 @@ describe('move page view', () => {
     expect(jumpSummary(scene({ chosen: origin })).title).toBe('Você já está aqui');
   });
 
-  it('refuses a wall, an occupied square, a creature standing there and a landing too far', () => {
+  it('refuses a wall, a creature standing there and a landing too far', () => {
     const wall = { kind: 'refused', reason: MoveRefusal.WALL } as const;
-    const taken = { kind: 'refused', reason: MoveRefusal.OCCUPIED } as const;
     expect(jumpSummary(scene({ verdict: wall })).title).toBe('Sem caminho');
-    expect(jumpSummary(scene({ verdict: taken })).title).toBe('Ocupado');
     const standing = combatant({ id: 'g', col: 4, row: 2, placed: true } as never);
     expect(jumpSummary(scene({ combatants: [standing] })).title).toBe('Ocupado');
     expect(jumpSummary(scene({ cost: 200 })).detail).toContain('Seu salto vai até');

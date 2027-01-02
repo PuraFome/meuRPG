@@ -82,7 +82,10 @@ export class MoveCrawl {
     const read = this.crawl().options();
     const cost = Math.floor(own.standUpCostDft / (read?.draggingHalved ? 2 : 1));
     const price = cost > 0 ? `Gasta ${metres(cost)}. ` : '';
-    const then = row.off || !read ? '' : `Depois restam ${metres(this.crawl().left() - cost)}.`;
+    // Less left than the combatant has, and not said to be halved: what stays is not known.
+    const short = !read?.draggingHalved && (read?.movementLeftDft ?? 0) < own.movementLeftDft;
+    const then =
+      row.off || !read || short ? '' : `Depois restam ${metres(this.crawl().left() - cost)}.`;
     return { id: own.id, off: row.off, reason: row.reason, detail: tight(price + then) };
   });
   protected readonly said = signal('');

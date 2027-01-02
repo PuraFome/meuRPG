@@ -290,6 +290,7 @@ export class MovePage {
     height: this.height(),
     chosen: this.chosen(),
     origin: this.origin(),
+    side: sideOf(this.own()),
     verdict: this.verdict(),
     cap: this.cap(),
     limit: this.limit(),

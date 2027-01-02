@@ -79,7 +79,6 @@ export function verdictFor(
   }
   const { gridColumns: cols, gridRows: rows } = grid;
   const off = to.col < 0 || to.row < 0 || to.col + side > cols || to.row + side > rows;
-  // No answer lists what is off the grid.
   const at = off ? -1 : key(to.col, to.row);
   const ok = index.reachable.get(at);
   if (ok) {
