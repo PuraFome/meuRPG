@@ -59,9 +59,11 @@ export class MapScroll {
     const row = sq.row - this.from().row;
     const top = el.getBoundingClientRect().top + row * this.cell() - el.scrollTop;
     const bar = getComputedStyle(el).getPropertyValue('--mr-app-bar-height');
+    const said = dock.querySelector('.move__talk') ?? dock;
+    const tops = [said, dock].map((e) => e.getBoundingClientRect().top);
     const by = pageScrollBy(
       { top, bottom: top + this.side() * this.cell() },
-      { top: Number.parseFloat(bar) || 0, bottom: dock.getBoundingClientRect().top },
+      { top: Number.parseFloat(bar) || 0, bottom: Math.min(...tops) },
     );
     if (by !== 0) {
       // A fight in full screen scrolls in itself.

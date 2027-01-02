@@ -350,11 +350,19 @@ test(
   },
 );
 
-/** The map's box and one square's: what a tap must not change, to the pixel. */
-const still = async (p: Page) => ({
-  map: await boxOf(surface(p)),
-  square: await boxOf(surface(p).locator(".cm__tk").first()),
-});
+/** The map's box, one square's and the page's scroll, read at one moment: what a tap must not change, to the pixel. */
+const still = (p: Page) =>
+  surface(p).evaluate((map) => {
+    const box = (el: Element) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    return {
+      map: box(map),
+      square: box(map.querySelector(".cm__tk")!),
+      scrollY: window.scrollY,
+    };
+  });
 
 /** Standing, and prone: how the character gets there, and what the opened page shows of it. */
 const postures = [
@@ -367,10 +375,12 @@ const postures = [
     told: ", caído",
     prepare: (m: Page, campaignId: string) =>
       proneRPC(m, campaignId, "Pensantus"),
-    opened: (p: Page) =>
-      expect(
+    opened: async (p: Page) => {
+      await expect(
         p.getByRole("button", { name: "Levantar-se", exact: true }),
-      ).toBeVisible(),
+      ).toBeVisible();
+      await expect(p.getByText(/Depois restam/)).toBeVisible();
+    },
   },
 ];
 
@@ -416,19 +426,25 @@ for (const viewport of phones) {
           await posture.opened(t.p);
           // A long legend makes this page taller than the screen: what counts is that a tap does not scroll it.
           const top = () => t.p.evaluate(() => window.scrollTo(0, 0));
-          const at = async () => ({
-            ...(await still(t.p)),
-            scrollY: await t.p.evaluate(() => window.scrollY),
-          });
           const tap = async (col: number, row: number) => {
             await top();
             await tapSquare(t.p, col, row);
           };
           await top();
-          const before = await at();
+          // The page is still settling while two reads in a row differ.
+          let last = "";
+          await expect
+            .poll(async () => {
+              const now = JSON.stringify(await still(t.p));
+              const settled = now === last;
+              last = now;
+              return settled;
+            })
+            .toBe(true);
+          const before = await still(t.p);
           const go = t.p.getByRole("button", { name: "Mover para cá" });
           const unmoved = async (said: string) => {
-            expect(await at(), said).toEqual(before);
+            expect(await still(t.p), said).toEqual(before);
             await expect(go).toBeInViewport({ ratio: 1 });
           };
           const good = async () => {
@@ -467,7 +483,7 @@ for (const viewport of phones) {
           await expect(
             t.p.getByRole("button", { name: "Mover assim mesmo" }),
           ).toBeInViewport({ ratio: 1 });
-          expect(await at(), "the trap's question").toEqual(before);
+          expect(await still(t.p), "the trap's question").toEqual(before);
           await back.click();
           await unmoved("the question closed");
         } finally {

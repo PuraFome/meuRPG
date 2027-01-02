@@ -362,8 +362,7 @@ export class MovePage {
     // A refusal belongs to the square it came for.
     effect(() => {
       if (this.serverError()) {
-        const at = untracked(() => this.chosen());
-        this.errorFor.set(at);
+        this.errorFor.set(untracked(() => this.chosen()));
       }
     });
     // A locked door stopped the move: the square chosen is behind us now, so the choice is cleared (and "Mover para cá" with it).

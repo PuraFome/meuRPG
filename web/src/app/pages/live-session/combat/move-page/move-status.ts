@@ -33,9 +33,6 @@ export interface MoveSummary {
   imports: [MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div role="status" data-testid="door-hint" [class]="door() ? 'status' : 'mr-visually-hidden'">
-      <p [class.status__text]="door()">{{ door() ? hint : '' }}</p>
-    </div>
     @switch (summary().kind) {
       @case ('ok') {
         <div class="status" role="status">
@@ -72,6 +69,9 @@ export interface MoveSummary {
         </div>
       }
     }
+    <div role="status" data-testid="door-hint" [class]="door() ? 'status' : 'mr-visually-hidden'">
+      <p [class.status__text]="door()">{{ door() ? hint : '' }}</p>
+    </div>
     @if (summary().kind === 'ok' && summary().squeeze) {
       <div role="status" class="mr-notice mr-notice--warning" data-testid="squeeze-warning">
         <mat-icon aria-hidden="true">compress</mat-icon>

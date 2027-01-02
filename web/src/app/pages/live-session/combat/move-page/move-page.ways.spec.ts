@@ -295,6 +295,7 @@ describe('MovePage: "A pé" or "Voando"', () => {
     Object.defineProperty(map, 'clientWidth', { value: 390 });
     map.scrollTop = 0;
     el.querySelector<HTMLElement>('.move__dock')!.getBoundingClientRect = at(300);
+    el.querySelector<HTMLElement>('.move__talk')!.getBoundingClientRect = at(300);
     choose(9, 7);
     await fixture.whenStable();
     expect(scrolled).toHaveBeenCalledExactlyOnceWith({ top: 48, behavior: 'smooth' });

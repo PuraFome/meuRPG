@@ -12,7 +12,7 @@
       100dvh - var(--mr-app-bar-height) -
         1px - var(--mr-page-top, 0px) - var(--mr-fight-top, 0px) - var(--mr-session-nav, 0px)
     );
-    // Two lines of what is said; what grows over them takes the rule's line too.
+    // Two lines of what is said, one line on a short screen; what grows over them takes the rule's line too.
     --said: 74px;
     --rule-room: 32px;
     // The page's bottom padding is under the dock, not between it and the tabs.
@@ -48,8 +48,9 @@
     .move__said {
       position: relative;
       height: var(--said);
-      // The box is the frame of what stands in it.
+      // The status card loses its frame to the box's; a warning stands first in it.
       --said-frame: 0;
+      --said-first: -1;
     }
 
     .move:has(.move__rule) .move__said {
@@ -76,6 +77,7 @@
 
     .move__ask {
       inset: auto 0 100%;
+      margin: 0;
       padding: 8px 12px;
     }
   }
@@ -161,10 +163,12 @@
 
 .move__main {
   grid-area: main;
+  min-width: 0;
 }
 
 .move__side {
   grid-area: side;
+  min-width: 0;
 }
 
 .move--solo {
@@ -172,11 +176,6 @@
     display: flex;
     max-width: 640px;
   }
-}
-
-.move__main,
-.move__side {
-  min-width: 0;
 }
 
 .move__map {
@@ -323,7 +322,7 @@
   }
 
   :host(.fill) {
-    --said: 56px;
+    --said: 40px;
     --rule-room: 0px;
   }
 
@@ -357,6 +356,10 @@
   .move__body > app-move-adjust {
     grid-column: 1;
     margin: 0;
+  }
+
+  .move__talk ::ng-deep .mr-notice {
+    padding-block: 2px;
   }
 
   .move__foot {

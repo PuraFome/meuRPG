@@ -47,6 +47,10 @@
   color: var(--mr-ink-muted);
 }
 
+.mr-notice--warning {
+  order: var(--said-first);
+}
+
 .err__title {
   display: block;
 }
@@ -64,7 +68,7 @@
   margin-inline-start: -12px;
 }
 
-// Beside a crawl's parts the title and the detail share a line (a short screen's flex box has its own gap).
+// Beside a crawl's parts the title and the detail share a line.
 .status p:has(~ .status__parts) {
   display: inline;
   margin-right: var(--mr-space-2);

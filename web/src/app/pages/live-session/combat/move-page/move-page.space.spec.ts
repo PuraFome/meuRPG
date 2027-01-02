@@ -187,6 +187,7 @@ describe('MovePage: a big mover (#973)', () => {
     Object.defineProperty(map, 'clientWidth', { value: 390 });
     map.scrollTop = 0;
     el.querySelector<HTMLElement>('.move__dock')!.getBoundingClientRect = at(240);
+    el.querySelector<HTMLElement>('.move__talk')!.getBoundingClientRect = at(240);
     choose(2, 3);
     await fixture.whenStable();
     expect(scrolled.mock.calls.map(([to]) => to)).toEqual(row.by);

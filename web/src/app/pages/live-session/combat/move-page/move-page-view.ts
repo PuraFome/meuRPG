@@ -7,7 +7,7 @@ import {
 import type { Square } from '../../../../core/combat/combat-grid';
 import type { JumpMode } from '../../../../core/combat/jump-plan';
 import { blockSquares, heldSquares } from '../../../../core/combat/space';
-import { rangeFromSpace } from '../../../../core/combat/spell-area';
+import { rangeFromSpace, sameSquare } from '../../../../core/combat/spell-area';
 import {
   LANDS_OUT_OF_REACH,
   type MoveIndex,
@@ -40,11 +40,10 @@ export const IDLE_SUMMARY: MoveSummary = {
 };
 
 const refused = (title: string, detail: string): MoveSummary => ({
+  ...IDLE_SUMMARY,
   kind: 'refused',
   title,
   detail,
-  warning: '',
-  trap: '',
 });
 
 /** The warning of a move that ends squeezed or pays for squeezing. */
@@ -89,11 +88,10 @@ function highJumpSummary(scene: JumpScene): MoveSummary {
     );
   }
   return {
+    ...IDLE_SUMMARY,
     kind: 'ok',
     title: `Saltar ${metersFixed(h / DFT_PER_FT)}`,
     detail: `${scene.who || 'Você'} sobe sem mudar de quadrado, para agarrar uma borda. ${afterLeftText(Math.max(scene.leftHere - h, 0))}`,
-    warning: '',
-    trap: '',
   };
 }
 
@@ -198,7 +196,7 @@ export function walkSummary(
     };
   }
   const text = refusalText(v, left, who);
-  return text ? { kind: 'refused', ...text, warning: '', trap: '' } : IDLE_SUMMARY;
+  return text ? refused(text.title, text.detail) : IDLE_SUMMARY;
 }
 
 /** The frame on the chosen square: the cost beside it when the move can be made, the refusal's title ("Sem caminho")
@@ -369,10 +367,7 @@ export function canMoveOf(
 
 /** A refusal belongs to the square it came for. */
 export function errorShown(serverError: string, at: Square | null, to: Square | null): boolean {
-  if (serverError === '') {
-    return false;
-  }
-  return (!at && !to) || (!!at && !!to && at.col === to.col && at.row === to.row);
+  return serverError !== '' && ((!at && !to) || sameSquare(at, to));
 }
 
 /** The two ways to move, and the two kinds of jump, as the segmented controls list them. */
