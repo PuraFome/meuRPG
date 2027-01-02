@@ -4,7 +4,6 @@ import {
   computed,
   effect,
   input,
-  linkedSignal,
   untracked,
   type WritableSignal,
 } from '@angular/core';
@@ -34,8 +33,9 @@ export interface OwnHitPoints {
 
 /**
  * "PV 23 de 23 · CA 12 · 1º ○○○● 2º ○○" (C4-03): the character's own numbers under the turn's title, or under a creature's card
- * while its tab is open. On a phone the line wraps as its numbers need: from 440px each circle has its rings and "3 de 4";
- * below, the count "3/4" takes the place of the rings (and below 320px the icons go), the words still being the circle's accessible name. Only the player's own numbers are here (RN-20); an open ring is a free slot, a
+ * while its tab is open. From 440px each circle has its rings and "3 de 4"; on a phone the slots have a line of their own, and the
+ * count "3/4" takes the place of the rings (and below 320px the icons go), the words still being the circle's accessible name. Only
+ * the player's own numbers are here (RN-20); an open ring is a free slot, a
  * crossed disc a used one, and each circle's words ("3 livres de 4") are its accessible name.
  */
 @Component({
@@ -58,9 +58,8 @@ export interface OwnHitPoints {
         }
       </span>
     }
-    @if (temporary() !== null && (temporary() || !block())) {
-      <span class="num num--temp">+{{ temporary() }} temporários</span>
-    }
+    <!-- Its room is kept while there are none, so the numbers stand where they stood. -->
+    <span class="num num--temp">@if (temporary()) {+{{ temporary() }} temporários}</span>
     @if (hit() && block()) {
       <span class="num num--hit">{{ hit() }}</span>
     } @else {
@@ -68,7 +67,7 @@ export interface OwnHitPoints {
       <span class="num"><mat-icon aria-hidden="true">shield</mat-icon>CA {{ shownArmorClass() }}</span>
     }
     @if (rows().length) {
-      <span class="num" role="group" aria-label="Espaços de magia">
+      <span class="num num--slots" role="group" aria-label="Espaços de magia">
         <mat-icon aria-hidden="true">auto_fix_high</mat-icon>
         @for (r of rows(); track r.name) {
           <span class="slot" role="img" [attr.aria-label]="r.name + ': ' + r.text">
@@ -98,15 +97,11 @@ export class OwnNumbers {
   /** The card's own block off the turn: the hit points large, the rest beside them, one height in every state. */
   readonly block = input(false);
 
-  /** `null` until there are some: the one row then keeps the tag, as "+0", so that it loses no line. */
-  protected readonly temporary = linkedSignal<number, number | null>({
-    source: () => this.hitPoints()?.temporary ?? 0,
-    computation: (now, before) => now || (before?.value == null ? null : 0),
-  });
+  protected readonly temporary = computed(() => this.hitPoints()?.temporary ?? 0);
 
   protected readonly hit = computed(() => {
     const hurt = this.hurt();
-    return hurt ? hitSentence(hurt, this.temporary() ?? 0) : '';
+    return hurt ? hitSentence(hurt, this.temporary()) : '';
   });
   protected readonly short = computed(() => {
     const hurt = this.hurt();

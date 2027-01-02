@@ -87,7 +87,6 @@ function setup(
   );
   ref.setInput('image', { url: '/images/x', width: 2000, height: 1400 });
   ref.setInput('mapName', 'A caverna do Vale Seco');
-  ref.setInput('sessionNumber', 6);
   ref.setInput('options', over.options === undefined ? options : over.options);
   ref.setInput('optionsFailed', over.failed ?? false);
   ref.setInput('layers', over.layers ?? layers);
@@ -129,6 +128,12 @@ function setup(
   return { fixture, el, choose, press, confirmed, jumped, disengaged: () => disengaged };
 }
 
+/** The legend's entries that are seen: "Quadrado escolhido" keeps its room, hidden, before a choice. */
+const named = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLElement>('.mr-legend li'))
+    .filter((li) => li.style.visibility !== 'hidden')
+    .map((li) => plain(li.textContent));
+
 describe('MovePage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -150,7 +155,7 @@ describe('MovePage', () => {
     expect(el.querySelectorAll('app-map-layers .sq--wall').length).toBe(1);
     expect(el.querySelectorAll('app-map-layers .sq--terrain').length).toBe(1);
     // The legend names every mark that is drawn, layers first (docs/design/README.md).
-    const legend = Array.from(el.querySelectorAll('.mr-legend li'), (li) => plain(li.textContent));
+    const legend = named(el);
     // The chosen square is named only once there is one.
     expect(legend).toEqual(['Parede', 'Terreno difícil', 'Você alcança', 'Alcance de 9,0 m']);
     expect(plain(el.textContent)).toContain(
@@ -171,7 +176,7 @@ describe('MovePage', () => {
     });
     expect(el.querySelectorAll('app-map-layers .sq--water').length).toBe(1);
     expect(el.querySelectorAll('app-map-layers .sq--climb').length).toBe(2);
-    const legend = Array.from(el.querySelectorAll('.mr-legend li'), (li) => plain(li.textContent));
+    const legend = named(el);
     expect(legend).toEqual([
       'Parede',
       'Terreno difícil',
@@ -219,8 +224,9 @@ describe('MovePage', () => {
   it('says what is left before anything is chosen', () => {
     const { el } = setup();
     expect(plain(el.querySelector('h1')?.textContent)).toBe('Mover Toren');
-    expect(plain(el.querySelector('.move__lead')?.textContent)).toBe(
-      'Restam 9,0 m de 9,0 m (6 quadrados de 1,5 m). Toque num quadrado destacado.',
+    expect(plain(el.querySelector('.bar__left')?.textContent)).toBe('Restam 9,0 m');
+    expect(plain(el.querySelector('app-move-status')?.textContent)).toBe(
+      'Toque num quadrado destacado',
     );
     expect(el.querySelector<HTMLButtonElement>('.move__go')?.getAttribute('aria-disabled')).toBe(
       'true',
@@ -310,7 +316,9 @@ describe('MovePage', () => {
   it('still lets the server judge when the options could not be read', () => {
     const { el, choose, press, confirmed } = setup({ options: null, failed: true });
     expect(plain(el.textContent)).toContain('Não deu para ler o alcance.');
-    expect(plain(el.textContent)).toContain('Dá para tentar um quadrado: o servidor diz se vale.');
+    expect(plain(el.textContent)).toContain(
+      'Não deu para ler o alcance. Escolha um quadrado e tente.',
+    );
     choose(9, 8);
     expect(
       el.querySelector<HTMLButtonElement>('.move__go')!.getAttribute('aria-disabled'),

@@ -1,11 +1,11 @@
 import { expect, type Browser } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { adjustVitalsRPC, passTurnsToAndWait } from './combat-support';
+import { adjustVitalsRPC, passTurnsTo, passTurnsToAndWait } from './combat-support';
 import { openConversaTable, say } from './conversa-support';
 import { openSessionPage, showMasterTab } from './live-session-support';
 import { damageCombatantRPC } from './rests-support';
-import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable, wizardTable, wolfTable } from './players-page-support';
+import { askedTable, beamsTable, blockOf, closeQuestion, fireBeam, goblinHits, heightOf, lineOf, nav, stripOf, vexHitsGoblin, vexTable, wizardTable, wizardWolfTable, wolfTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): the table's wait on the tabs away from the fight, what a hit does there and on the
 // card, and the mark of the unread lines after a reload.
@@ -203,6 +203,94 @@ for (const who of ['Vex', 'Maximiliana Ventoescurano']) {
   }
 }
 
+/** Where the character's numbers are drawn: off the turn, on it, and under the card of a creature of theirs. */
+test('PV temporários que o mestre dá e tira não mudam a altura do cartão dos pontos de vida', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const t = await vexTable(browser, 'Cartão parado');
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    const card = t.p.locator('app-player-vitals .top--compact').filter({ visible: true });
+    const heights = async () => {
+      const got: number[] = [];
+      for (const width of [320, 390, 1280]) {
+        await t.p.setViewportSize({ width, height: 844 });
+        got.push(await heightOf(card));
+      }
+      return got;
+    };
+    const before = await heights();
+    for (const temporary of [8, 0]) {
+      await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsTemporary: temporary });
+      await expect(card.getByText(/\+\d+ temporários/)).toHaveCount(temporary ? 1 : 0);
+      expect(await heights(), `com ${temporary} temporários`).toEqual(before);
+    }
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});
+
+const PLACES = { 'fora da vez': blockOf, 'na própria vez': lineOf, 'com a aba da criatura aberta': lineOf } as const;
+const TURNS = { 'fora da vez': [], 'na própria vez': ['Pensantus'], 'com a aba da criatura aberta': ['Lobo Cinzento', 'Goblin 2'] } as const;
+
+for (const where of Object.keys(PLACES) as (keyof typeof PLACES)[]) {
+  test(`PV temporários que o mestre dá e tira não mexem nos números de quem conjura, ${where}`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const t = await (where === 'com a aba da criatura aberta' ? wizardWolfTable : wizardTable)(browser, 'Números parados');
+    const p = t.p;
+    try {
+      await p.clock.install();
+      await openSessionPage(p, t.campaignId);
+      for (const turn of TURNS[where]) {
+        await passTurnsToAndWait(t.m, t.campaignId, turn, p);
+      }
+      const row = PLACES[where](p);
+      await expect(row).toContainText('CA 13');
+      // The row in its card, its height, and where the hit points stand in it.
+      const place = async () => {
+        const got: number[] = [];
+        for (const width of [320, 390]) {
+          await p.setViewportSize({ width, height: 844 });
+          got.push(...(await row.evaluate((el) => {
+            const [box, pv, card] = [el, el.querySelector('.num--pv')!, el.parentElement!].map((part) => part.getBoundingClientRect());
+            return [box.y - card.y, box.height, card.height, pv.x - box.x, pv.y - box.y].map(Math.round);
+          })));
+        }
+        return got;
+      };
+      // The card is still filling while two reads in a row differ.
+      let before = await place();
+      await expect
+        .poll(async () => {
+          const last = before;
+          before = await place();
+          return before.join() === last.join();
+        })
+        .toBe(true);
+      const adjust = async (temporary: number) => {
+        await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsTemporary: temporary });
+        await expect(row).toContainText('O mestre ajustou os seus PV.');
+        expect(await place(), `a correção para ${temporary}`).toEqual(before);
+        await p.clock.runFor(9_000);
+        await expect(row).not.toContainText('O mestre ajustou');
+      };
+      await adjust(8);
+      await expect(row).toContainText('+8 temporários');
+      expect(await place(), 'com 8 temporários').toEqual(before);
+      await goblinHits(t, 5, 'Pensantus');
+      await expect(row).toContainText('acertou você');
+      expect(await place(), 'durante o golpe').toEqual(before);
+      await p.clock.runFor(9_000);
+      await expect(row).toContainText('+3 temporários');
+      expect(await place(), 'depois do golpe').toEqual(before);
+      await adjust(0);
+      await expect(row).not.toContainText('temporários');
+      expect(await place(), 'sem temporários').toEqual(before);
+    } finally {
+      await t.done().catch(() => undefined);
+    }
+  });
+}
+
 test('um golpe lido em "Conversa" aparece na faixa', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   const t = await vexTable(browser, 'Golpe na conversa');
@@ -278,6 +366,56 @@ test('de 1024 px para cima o cartão fora da vez tem uma linha só, e o golpe na
     await expect(bar).toContainText('Em seguida:', { timeout: 15_000 });
     await damageCombatantRPC(t.m, t.campaignId, 'Vex', 2);
     await expect(bar).toContainText('O mestre ajustou os seus PV.');
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});
+
+for (const width of [390, 1280]) {
+  test(`um dano por rolar fica dito junto de "Encerrar turno", e "Rolar o dano" abre a folha, em ${width}px`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const t = await vexTable(browser, 'Motivo junto do botão', { playerWidth: width });
+    try {
+      await passTurnsTo(t.m, t.campaignId, 'Vex');
+      await vexHitsGoblin(t);
+      await openSessionPage(t.p, t.campaignId);
+      await expect(t.p.getByRole('dialog')).toHaveCount(0);
+      const end = t.p.getByRole('button', { name: 'Encerrar turno' });
+      await expect(end).toHaveAttribute('aria-disabled', 'true');
+      await expect(end).toHaveAccessibleDescription(/Falta rolar o dano:.*em Goblin 1\./);
+      await t.p.getByRole('button', { name: 'Rolar o dano' }).click();
+      await expect(t.p.getByRole('dialog')).toBeVisible();
+    } finally {
+      await t.done().catch(() => undefined);
+    }
+  });
+}
+
+test('depois do último raio nenhum raio sobra, e encerrar com um empurrão por decidir diz o nome dele e leva até o cartão', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const t = await beamsTable(browser, 'Empurrão por decidir');
+  const p = t.p;
+  try {
+    await openSessionPage(p, t.campaignId);
+    await fireBeam(p, 19);
+    const first = p.getByTestId('hit-rider').getByRole('button').first();
+    await expect(first, 'a ficha fechou com um empurrão por decidir').toBeFocused();
+    await expect(p.getByText('Rajada Mística: 1 raio restante')).toBeVisible();
+    await fireBeam(p, 2);
+    await expect(p.getByText(/raios? restantes?/)).toHaveCount(0);
+    await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await p.getByRole('button', { name: 'Encerrar turno' }).click();
+    const question = p.getByRole('alertdialog');
+    await expect(question).toContainText(/Falta decidir: .*Explosão Repulsiva em Capitão Goblin\. Encerrar mesmo\?/);
+    await expect(question).not.toContainText('raio');
+    await expect(question.getByRole('button', { name: 'Decidir' })).toBeFocused();
+    await p.keyboard.press('Enter');
+    await expect(question).toHaveCount(0);
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 1 });
+    // The whole card, clear of the page's top bar.
+    const bar = (await p.locator('.app-bar').boundingBox())!;
+    expect((await p.getByTestId('hit-rider').boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   } finally {
     await t.done().catch(() => undefined);
   }

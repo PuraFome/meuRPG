@@ -169,16 +169,16 @@ export class ActionGroups {
   readonly attacksPerAction = input(1);
   /** What the last feature said ("Você tem outra ação"), in a live region. */
   readonly note = input('');
-  /** A hit of this turn whose damage is still to roll. */
+  /** A hit of this turn whose damage is still to roll, for the master who acts for a character (a player reads it by the end button). */
   readonly pendingRoll = input<PendingDamage | null>(null);
   readonly busy = input(false);
   /** Why nothing can be done now ("Esperando a reação do mestre"): every row is off with this
    * reason instead of failing on click (an opportunity attack waits for its answer); `''` when free. */
   readonly locked = input('');
-  /** The lock is the master's wait: the turn card says it once, and what is off points to that card. */
+  /** The lock is the master's wait: it is said once (`MASTER_WAIT_NOTE_ID`), and what is off points there. */
   protected readonly masterWait = computed(() => isMasterWait(this.locked()));
   protected readonly waitNoteId = MASTER_WAIT_NOTE_ID;
-  /** The line under "Ações padrão": the lock, unless it is the master's wait (the turn card says that once), else why one of them is off. */
+  /** The line under "Ações padrão": the lock, unless it is the master's wait (said once elsewhere), else why one of them is off. */
   protected readonly standardReason = computed(() =>
     this.masterWait() ? this.standardWhy() : this.locked() || this.standardWhy(),
   );

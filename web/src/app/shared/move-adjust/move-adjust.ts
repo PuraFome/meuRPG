@@ -4,11 +4,9 @@ import { MatIconModule } from '@angular/material/icon';
 let nextId = 0;
 
 /**
- * "Ajustar a escolha" (E9-05): four arrows, 44 px each, that move the chosen
- * square one over. A square is 30 px on a phone, too small to hit with a thumb
- * every time, so the arrows finish what the tap started (the map also takes
- * the arrow keys). While `disabled` the arrows answer nothing and say so, but
- * stay focusable: a move on its way must not drop the focus.
+ * "Ajustar a escolha" (E9-05): four 44 px arrows that move the chosen square one over, for a square too small for a thumb
+ * (the map also takes the arrow keys). While `disabled` they answer nothing and say so, but stay focusable: a move on its
+ * way must not drop the focus.
  */
 @Component({
   selector: 'app-move-adjust',

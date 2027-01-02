@@ -38,7 +38,7 @@ import { type EffectCardView, exhaustionLabel } from '../../../core/effects/effe
 import { EffectCards } from '../effects/effect-cards/effect-cards';
 import { focusWithRing } from '../../../core/creatures/focus-ring';
 import { hitDiceLeftWords, totalDiceLeft } from '../../../core/resources/hit-dice-text';
-import { slotRecoveryStates } from '../hit-dice-sheet/slot-recovery';
+import { levelsWords, slotRecoveryStates } from '../hit-dice-sheet/slot-recovery';
 import { openHitDice } from '../hit-dice-sheet/hit-dice-sheet';
 import { PrepareNotice } from '../prepare-notice/prepare-notice';
 import { WildPools } from '../../../shared/wild-shape/wild-pools';
@@ -248,11 +248,14 @@ export class PlayerVitals {
   protected readonly freeWords = freeWords;
   /** "Gastar dados de vida" has nothing to spend when every die is used. */
   protected readonly noDiceLeft = computed(
-    () => totalDiceLeft(this.vitals().hitDiceSizes) === 0 && !this.recoveryOpen(),
+    () => totalDiceLeft(this.vitals().hitDiceSizes) === 0 && !this.recoveryLines(),
   );
-  /** A character whose Recuperação Arcana or Natural is not spent keeps the short rest sheet open even without a die. */
-  private readonly recoveryOpen = computed(() =>
-    slotRecoveryStates(this.vitals()).some((state) => !state.spent),
+  /** A recovery of slots that is not spent: the button names it, and stays on even without a die. */
+  protected readonly recoveryLines = computed(() =>
+    slotRecoveryStates(this.vitals())
+      .filter((state) => !state.spent)
+      .map((s) => `${s.def.title}: até ${levelsWords(s.allowance)} de espaços`)
+      .join('\n'),
   );
 
   /** "Gastar dados de vida": the sheet where a short rest's dice are spent one by one. */

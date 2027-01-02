@@ -14,6 +14,8 @@
   --mr-app-bar-height: 0px;
   --mr-session-nav: 0px;
   --mr-combat-bar-top: 0px;
+  --mr-page-top: var(--mr-space-3); // Its own padding stands over the page.
+  --mr-fight-top: 0px;
   // The columns end inside the window: the gap under the bar and the page's padding at the foot.
   --mr-tri-tail: calc(var(--mr-space-3) + var(--mr-space-5));
 

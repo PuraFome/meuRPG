@@ -27,6 +27,7 @@ describe('OpenDown', () => {
 
   afterEach(() => {
     Element.prototype.scrollIntoView = previousScrollIntoView;
+    vi.unstubAllGlobals();
   });
 
   function setup(selectBottom: number) {

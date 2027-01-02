@@ -14,7 +14,6 @@ import {
   extraBreakdown,
   extrasOf,
   indexOptions,
-  leftLine,
   ofThe,
   jumpCardText,
   provokeWarning,
@@ -49,24 +48,36 @@ const options = create(GetMoveOptionsResponseSchema, {
 });
 
 describe("the move page reads the server's options", () => {
-  const index = indexOptions(options);
+  const index = indexOptions(options, 300);
+  const grid = { gridColumns: 20, gridRows: 12 };
+
+  it('says a space that passes the edge has no way to it, as its corner off the grid', () => {
+    const wall = { kind: 'refused', reason: MoveRefusal.WALL };
+    const far = indexOptions(options, 900);
+    expect(verdictFor(far, origin, { col: 19, row: 5 }, grid, 2)).toEqual(wall);
+    expect(verdictFor(far, origin, { col: 5, row: 11 }, grid, 2)).toEqual(wall);
+    expect(verdictFor(index, origin, { col: 18, row: 10 }, grid, 2)).not.toEqual(wall);
+  });
 
   it('finds where a square stands in the options', () => {
-    expect(verdictFor(index, origin, { col: 7, row: 8 }).kind).toBe('ok');
-    expect(verdictFor(index, origin, { col: 8, row: 5 })).toEqual({
+    expect(verdictFor(index, origin, { col: 7, row: 8 }, grid).kind).toBe('ok');
+    expect(verdictFor(index, origin, { col: 8, row: 5 }, grid)).toEqual({
       kind: 'refused',
       reason: MoveRefusal.WALL,
     });
-    expect(verdictFor(index, origin, { col: 15, row: 7 }).kind).toBe('beyond');
+    expect(verdictFor(index, origin, { col: 15, row: 7 }, grid).kind).toBe('beyond');
     // A refusal the server did not name (the zero of the enum) is still a refusal, not "beyond".
     const unnamed = indexOptions(
       create(GetMoveOptionsResponseSchema, {
         refused: [create(RefusedSquareSchema, { col: 4, row: 4, reason: MoveRefusal.UNSPECIFIED })],
       }),
+      300,
     );
-    expect(verdictFor(unnamed, origin, { col: 4, row: 4 }).kind).toBe('refused');
-    expect(verdictFor(index, origin, origin).kind).toBe('here');
-    expect(verdictFor(indexOptions(null), origin, { col: 7, row: 8 }).kind).toBe('unknown');
+    expect(verdictFor(unnamed, origin, { col: 4, row: 4 }, grid).kind).toBe('refused');
+    expect(verdictFor(index, origin, origin, grid).kind).toBe('here');
+    expect(verdictFor(indexOptions(null, 300), origin, { col: 7, row: 8 }, grid).kind).toBe(
+      'unknown',
+    );
   });
 
   it("says the cost in metres and what is left, from the server's numbers", () => {
@@ -193,13 +204,6 @@ describe("the move page reads the server's options", () => {
     expect(plain(jumpCardText(150, null))).toBe('Cai 4,5 m adiante.');
     // A trap the character does not know has no name on the card: the server sends none.
     expect(jumpCardText(150, 50, '')).not.toMatch(/Fosso|armadilha/i);
-  });
-
-  it('writes what is left of a part, and what was walked', () => {
-    expect(plain(leftLine(300, 300, 0, 6))).toBe('Restam 9,0 m de 9,0 m (6 quadrados de 1,5 m).');
-    expect(plain(leftLine(200, 300, 100, null))).toBe(
-      'Restam 6,0 m de 9,0 m. Você já se moveu 3,0 m.',
-    );
   });
 });
 

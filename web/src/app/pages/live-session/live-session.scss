@@ -1,5 +1,11 @@
 :host {
   display: block;
+  // The padding of the app's page (app.scss): "Mover" counts its height from it.
+  --mr-page-top: var(--mr-space-4);
+
+  @media (min-width: 768px) {
+    --mr-page-top: var(--mr-space-5);
+  }
 }
 
 .page-notice {
@@ -353,14 +359,22 @@
 .familiar,
 .fog-panel {
   display: block;
-  margin-top: var(--mr-space-6);
+  --mr-fight-top: var(--mr-space-6);
+  margin-top: var(--mr-fight-top);
 }
 
 // On a phone the map (or the bar) comes right under the header: the 24px step was dead space above it.
 @media (max-width: 767.98px) {
   .combat,
   .grupo {
-    margin-top: var(--mr-space-3);
+    --mr-fight-top: var(--mr-space-3);
+  }
+}
+
+// "Mover" on a phone, and on a short tablet, takes the margin over its title.
+@media (max-width: 767.98px), (max-width: 1023.98px) and (max-height: 699.98px) {
+  .combat--moving:not(.full-fight) {
+    --mr-fight-top: calc(-1 * var(--mr-page-top));
   }
 }
 

@@ -7,12 +7,10 @@ import {
   MoveMode,
   ReachableSquareSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import type { JumpMode } from '../../../../core/combat/jump-plan';
 import type { Square } from '../../../../core/combat/combat-grid';
 import { type SquareVerdict } from '../../../../core/combat/move-plan';
 import { type WayChoice, wayWord } from '../../../../core/combat/move-ways';
-import { creatureSubject } from '../../../../core/combat/commanded-words';
-import { cappedMovement, leadOf } from './move-page-view';
+import { cappedMovement } from './move-page-view';
 
 /** What the page knows that the choice between walking and flying changes. */
 export interface PageWaysInputs {
@@ -25,7 +23,7 @@ export interface PageWaysInputs {
   readonly own: Signal<Combatant | null>;
 }
 
-/** The "Mover" page of a creature that walks and flies (#1229): the choice as it shows, the lead's total and the landing. */
+/** The "Mover" page of a creature that walks and flies (#1229): the choice as it shows, what is left and the landing. */
 export class PageWays {
   readonly choice = computed(() => {
     const ways = this.i.hidden() ? null : this.i.ways();
@@ -46,13 +44,6 @@ export class PageWays {
   });
 
   constructor(private readonly i: PageWaysInputs) {}
-
-  /** "Restam … de …. Toque num quadrado destacado."; nothing while the way shown is not read. */
-  lead(jumping: boolean, kind: JumpMode, left: number): string {
-    return this.unread()
-      ? ''
-      : leadOf(jumping, kind, left, this.total(), this.used(), creatureSubject(this.i.own()));
-  }
 
   /** The most a jump can be: its limit, and no more than what is left, when that was read. */
   cap(limit: number, left: number): number {
@@ -76,27 +67,6 @@ export class PageWays {
       this.i.options()?.movementLeftDft ?? side ?? undefined,
       this.i.own()?.movementLeftDft,
     );
-  }
-
-  /** What was moved this turn; a readied move spends none of it. */
-  used(): number {
-    return this.i.release() ? 0 : (this.i.own()?.movementUsedDft ?? 0);
-  }
-
-  /**
-   * The turn's movement of the way shown: what is left and what was moved, both the server's, when something is left and nobody
-   * halves it; else `0`, not said. The combatant's speed is the most of the two ways, so it is the total only without a choice.
-   */
-  total(): number {
-    const left = this.left();
-    if (this.i.release()) {
-      return left;
-    }
-    const own = this.i.own();
-    if (!this.choice()) {
-      return own?.speedDft ?? 0;
-    }
-    return left > 0 && !this.i.options()?.draggingHalved ? left + (own?.movementUsedDft ?? 0) : 0;
   }
 
   /** "A pé" chosen by a creature in the air: its own square lands it, at no cost. */

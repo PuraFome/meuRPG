@@ -35,18 +35,20 @@ describe('OwnNumbers', () => {
     expect(render({}, { hitPointsTemporary: 5 }).text).not.toContain('temporários');
   });
 
-  it('keeps a tag it has shown on the one row, as "+0", and drops it from the block', () => {
+  it('keeps the room of the temporary points with nothing written in it, in the line and in the block', () => {
     for (const block of [false, true]) {
       const fixture = TestBed.createComponent(OwnNumbers);
       const set = (name: string, value: unknown) => fixture.componentRef.setInput(name, value);
-      const tag = () => (fixture.nativeElement as HTMLElement).querySelector('.num--temp');
+      const tag = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('.num--temp')?.textContent?.trim();
       set('own', create(CombatantSchema, { hitPointsCurrent: 19, hitPointsMax: 28 }));
       set('block', block);
-      set('hitPoints', { current: 19, max: 28, temporary: 3 });
-      fixture.detectChanges();
-      set('hitPoints', { current: 17, max: 28, temporary: 0 });
-      fixture.detectChanges();
-      expect(tag()?.textContent?.trim() ?? null).toBe(block ? null : '+0 temporários');
+      const read = [0, 3, 0].map((temporary) => {
+        set('hitPoints', { current: 19, max: 28, temporary });
+        fixture.detectChanges();
+        return tag();
+      });
+      expect(read).toEqual(['', '+3 temporários', '']);
     }
   });
 

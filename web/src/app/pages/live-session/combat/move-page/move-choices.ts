@@ -15,11 +15,8 @@ import { KINDS, MODES } from './move-page-view';
 
 let nextId = 0;
 
-/**
- * The choices above the map of the "Mover" page: "A pé | Voando" (#1229), when the server offers it; "Andar | Saltar", not in
- * the air; the kind of jump. A prone creature's "Saltar" and "Voando" are off with one reason under the rows (#1164), whose
- * `status` is on the page from the start, for one that falls with it open.
- */
+/** The choices above the map of "Mover": "A pé | Voando" (#1229), when the server offers it; "Andar | Saltar", not in the air; the
+ * kind of jump. A prone creature's "Saltar" and "Voando" are off with one reason (#1164), in a `status` there from the start. */
 @Component({
   selector: 'app-move-choices',
   imports: [MatIconModule, Segmented],

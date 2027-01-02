@@ -1,4 +1,8 @@
 import { create } from '@bufbuild/protobuf';
+import { createComponent, EnvironmentInjector, Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { vi } from 'vitest';
 
 import {
   AttackTargetsSchema,
@@ -99,8 +103,13 @@ const turnOptions = () => ({
   maneuverDice: [],
 });
 
-async function mount(matches: readonly string[] = [PHONE_QUERY], map = true, master = false) {
-  const m = mountCombatView({ enc, matches, turnOptions, master });
+async function mount(
+  matches: readonly string[] = [PHONE_QUERY],
+  map = true,
+  master = false,
+  api: Readonly<Record<string, () => unknown>> = {},
+) {
+  const m = mountCombatView({ enc, matches, turnOptions, master, api });
   if (map) {
     m.mapState.setMap({
       id: 'map',
@@ -257,7 +266,8 @@ describe('CombatView: choosing the target on the map, at 1280', () => {
     expect(m.el.querySelector('app-combat-map-card .bar__pick')?.textContent).toContain(
       'Toque no alvo',
     );
-    expect(m.el.querySelector('app-turn-bar')).not.toBeNull();
+    // The phone's bars are not on the page from 1024px: nothing takes the place of one.
+    expect(m.el.querySelector('.player__bar')).toBeNull();
     await m.tap('g2');
     expect(groups.querySelector('app-target-bar')?.textContent).toContain('Adaga em Goblin 2');
     await m.press('Confirmar');
@@ -270,7 +280,51 @@ describe('CombatView: choosing the target on the map, at 1280', () => {
     const named = (name: string) =>
       [...m.el.querySelectorAll('button')].filter((b) => b.textContent?.trim().endsWith(name));
     expect(named('Mover')).toHaveLength(1);
-    // The turn bar of the phone is `display: none` from 1024px: the banner's is the one on the screen.
+    expect(named('Encerrar turno')).toHaveLength(1);
     expect(m.el.querySelectorAll('app-turn-panel .banner button.end')).toHaveLength(1);
+  });
+
+  it('keeps the turn bar from sticking while a target is chosen, until the choice ends', async () => {
+    const m = await mount(LAPTOP);
+    const still = () => m.el.querySelector('app-turn-panel .banner')!.matches('.banner--still');
+    expect(still()).toBe(false);
+    await m.press('Atacar com Adaga');
+    expect(still()).toBe(true);
+    await m.press('Cancelar');
+    expect(still()).toBe(false);
+    await m.press('Atacar com Adaga');
+    await m.tap('g2');
+    await m.press('Confirmar');
+    expect(still()).toBe(false);
+    // The sheet it opened goes away with nothing done.
+    m.opened[0].close();
+    m.fixture.detectChanges();
+    await settle(m.fixture);
+    expect(still()).toBe(false);
+  });
+
+  it('lets the turn bar stick after the call of the attack fails', async () => {
+    const rollAttack = vi.fn(async () => Promise.reject(new Error('sem rede')));
+    const m = await mount(LAPTOP, true, false, { rollAttack });
+    await m.press('Atacar com Adaga');
+    await m.tap('g2');
+    await m.press('Confirmar');
+    const sheet = createComponent(AttackSheet, {
+      environmentInjector: TestBed.inject(EnvironmentInjector),
+      elementInjector: Injector.create({
+        parent: TestBed.inject(EnvironmentInjector),
+        providers: [
+          { provide: MAT_DIALOG_DATA, useValue: m.opened[0].config.data },
+          { provide: MatDialogRef, useValue: { close: m.opened[0].close } },
+        ],
+      }),
+    });
+    await (sheet.instance as unknown as { rollAttack(d: { face: number }): Promise<void> })
+      .rollAttack({ face: 12 })
+      .catch(() => undefined);
+    expect(rollAttack).toHaveBeenCalledTimes(1);
+    m.fixture.detectChanges();
+    await settle(m.fixture);
+    expect(m.el.querySelector('app-turn-panel .banner')!.matches('.banner--still')).toBe(false);
   });
 });

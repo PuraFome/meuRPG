@@ -69,7 +69,7 @@
           [slots]="r.ownSlots()"
           [details]="r.spellDetails()"
           [note]="r.actionNote()"
-          [pendingRoll]="r.ownPendingRoll()"
+          [pendingRoll]="r.acting() ? r.ownPendingRoll() : null"
           [locked]="r.waiting()?.title ?? ''"
           [busy]="r.busy()"
           [commands]="ownerRows(r.tabs()).length"

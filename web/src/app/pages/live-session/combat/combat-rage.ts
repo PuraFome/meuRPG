@@ -12,8 +12,8 @@ export interface CombatRageContext {
   readonly encounter: () => Encounter | null;
   readonly isMaster: () => boolean;
   readonly state: () => CombatState;
-  /** The words of a refused end of turn, or `''` for the usual ones. */
-  readonly words: (err: unknown) => string;
+  /** Makes a call; one that `ends` the part says its refusal by a player's end button. */
+  readonly run: (ends: boolean, call: Parameters<CombatCalls['run']>[0]) => Promise<boolean>;
 }
 
 /** The raging barbarian's calls: the question the turn waits for and the bonus action that ends the rage. */
@@ -32,7 +32,7 @@ export class CombatRage {
   async answer(id: string, endRage: boolean): Promise<void> {
     // "Deixar a fúria acabar" ends the rage and then passes the turn, in one tap, as the
     // question says: the server only ends the rage, so the turn goes in the same call.
-    await this.ctx.calls.run(async (e) => {
+    await this.ctx.run(endRage, async (e) => {
       const answered = await this.ctx.api.turn.answerRageEnd(
         this.ctx.campaignId(),
         e.id,
@@ -44,7 +44,7 @@ export class CombatRage {
       }
       this.ctx.state().apply(answered);
       return this.ctx.api.turn.endTurn(this.ctx.campaignId(), e.id, id, false, answered.round);
-    }, this.ctx.words);
+    });
   }
 
   /** "Encerrar fúria": the bonus action. */

@@ -134,12 +134,6 @@ export function shadeRuns(vision: Vision): ShadeRun[] {
   return runs;
 }
 
-/** Whether the viewer knows anything of the square: none outside the grid. */
-export function knownAt({ columns, states }: Vision, s: { col: number; row: number }): boolean {
-  const inside = s.col >= 0 && s.col < columns && s.row >= 0;
-  return inside && (states[s.row * columns + s.col] ?? Sight.Unseen) !== Sight.Unseen;
-}
-
 /** How many squares the viewer sees now (a wall next to a seen square counts:
  * it is seen). Counting, not rules: the server decided each square. */
 export function seenCount(vision: Vision): number {
@@ -150,6 +144,13 @@ export function seenCount(vision: Vision): number {
     }
   }
   return n;
+}
+
+/** The viewer knows something of every one of `squares`, none past the grid; with no fog, always. */
+export function knows(vision: Vision | null, squares: readonly Square[]): boolean {
+  const seen = (v: Vision, s: Square) =>
+    s.col >= 0 && s.col < v.columns && v.states[s.row * v.columns + s.col] > Sight.Unseen;
+  return !vision?.fogEnabled || squares.every((s) => seen(vision, s));
 }
 
 /** A rectangle of squares: `cols` by `rows` from (`col`, `row`). */

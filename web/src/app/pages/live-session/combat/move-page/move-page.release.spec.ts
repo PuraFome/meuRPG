@@ -53,7 +53,6 @@ function setup(over: { master?: boolean; gone?: boolean } = {}) {
   );
   ref.setInput('image', { url: '/images/x', width: 2000, height: 1400 });
   ref.setInput('mapName', 'A cripta');
-  ref.setInput('sessionNumber', 6);
   ref.setInput('options', options);
   ref.setInput('layers', {
     columns: 20,
@@ -96,16 +95,16 @@ describe('MovePage: a readied move released off the readier’s turn (#856, boar
     expect(plain(el.querySelector('[data-testid=release-band]')?.textContent)).toContain(
       'Ação preparada: “Quando o ogro passar pela porta”Fora da sua vez · vez do Ogro · gasta a ■ reação',
     );
-    expect(plain(el.querySelector('.move__lead')?.textContent)).toContain('Restam 9,0 m de 9,0 m');
+    expect(plain(el.querySelector('.bar__left')?.textContent)).toBe('Restam 9,0 m');
   });
 
-  it('reads the band before the budget for the player (857-06) and the budget before the band for the master (857-07)', () => {
-    const order = (el: HTMLElement) =>
-      Array.from(
-        el.querySelectorAll('.move__main > .move__lead, .move__main > app-release-band'),
-      ).map((n) => n.tagName.toLowerCase() + (n.classList.contains('move__lead') ? '.lead' : ''));
-    expect(order(setup().el)).toEqual(['app-release-band', 'p.lead']);
-    expect(order(setup({ master: true }).el)).toEqual(['p.lead', 'app-release-band']);
+  it('reads the band under the head, which has the budget, and says nothing else over the map', () => {
+    for (const master of [false, true]) {
+      const { el } = setup({ master });
+      expect(el.querySelector('.bar__left')).not.toBeNull();
+      expect(el.querySelector('.move__main > app-release-band')).not.toBeNull();
+      expect(el.querySelector('.move__lead')).toBeNull();
+    }
   });
 
   it('names the mover in the legend when the master moves for someone ("Tor alcança"), and keeps "Você alcança" for the player (857-07)', () => {
@@ -177,11 +176,10 @@ describe('MovePage: a readied move released off the readier’s turn (#856, boar
     );
   });
 
-  it('caps the map width on the release page only, and names the mover in the legend only for the master', () => {
+  it("caps the map width by the window's shape, and names the mover in the legend only for the master", () => {
     const player = setup();
-    expect(player.el.querySelector('.move__map')?.classList.contains('move__map--release')).toBe(
-      true,
-    );
+    const map = player.el.querySelector<HTMLElement>('.move__map')!;
+    expect(map.style.getPropertyValue('--move-ratio')).not.toBe('');
     expect(plain(player.el.querySelector('.move__legend')?.textContent)).toContain('Você alcança');
     const master = setup({ master: true });
     expect(plain(master.el.querySelector('.move__legend')?.textContent)).toMatch(/\S+ alcança/);

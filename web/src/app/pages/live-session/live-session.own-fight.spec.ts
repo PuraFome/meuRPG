@@ -32,6 +32,9 @@ import { FakeSceneClient } from '../../core/play/scene-testing';
 import { LiveSession } from './live-session';
 import { FakeLiveSessionSource } from './live-session-testing';
 
+/** jsdom's own `matchMedia`, which a spec that takes its place puts back. */
+const jsdomMatchMedia = window.matchMedia;
+
 const plain = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 /** Pensantus, the player's own combatant. */
@@ -117,7 +120,7 @@ describe('LiveSession: "Ficha" in a fight (#1921)', () => {
   });
 
   afterEach(() => {
-    delete (window as unknown as Record<string, unknown>)['matchMedia'];
+    window.matchMedia = jsdomMatchMedia;
   });
 
   async function settle(fixture: ComponentFixture<LiveSession>): Promise<void> {

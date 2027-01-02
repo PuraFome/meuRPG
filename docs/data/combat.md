@@ -299,7 +299,7 @@ The opportunity attack a move offered to a hostile reactor (MR-034, RN-21): `mov
 `pending` waits for the answer and the mover's turn waits too; `attacked` is the attack made (`attack_pending_id` is the damage it opened, `SET NULL` if the undo deletes it); `declined` and `skipped` are the controller's "Não atacar" and the master's "Seguir sem esperar" (also what happens when the master ends the mover's turn); `withdrawn` is the master's "Retirar a oferta", which the undo puts back to `pending`.
 `move_id` is the same across one move's offers (the move's undo deletes them).
 In a gridless combat the master makes the offer (`OfferOpportunity`): `left_col` and `left_row` are `NULL` and `move_id` is just the offer's identifier.
-Indexes: the pending ones of a combat (partial), the move, the mover, the reactor and the damage.
+Indexes: those of a combat, the pending ones of a combat (partial), the move, the mover, the reactor and the damage.
 
 ## `hidden_reveals`
 

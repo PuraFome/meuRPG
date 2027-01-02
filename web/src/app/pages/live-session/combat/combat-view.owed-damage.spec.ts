@@ -439,9 +439,10 @@ describe('CombatView, a damage of a creature on its player’s own turn', () => 
     expect((opened[0].config.data['resume'] as { pending: PendingDamage }).pending.id).toBe('c');
   });
 
-  it('keeps the character’s own to the actions’ banner, beside the creature’s notice', async () => {
+  it('keeps the character’s own to the end button, beside the creature’s notice', async () => {
     const { el } = await mount({ mine: [damage('a')], creature: [bite], current: 'p' });
-    expect(el.querySelector('.groups__pending')).not.toBeNull();
+    expect(el.querySelector('.groups__pending')).toBeNull();
+    expect(el.querySelector('app-turn-bar app-end-hold p')).not.toBeNull();
     expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 2']]);
     expect(names(el).sort()).toEqual(['Rolar o dano', 'Rolar o dano: Lobo 1']);
   });
@@ -485,6 +486,7 @@ describe('CombatView, a damage of a creature on its player’s own turn', () => 
     tab.click();
     await settle(view.fixture);
     expect(view.el.querySelector('app-creature-hero')).not.toBeNull();
+    // The creature's own banner alone: its end button only says why (#1917).
     expect(names(view.el)).toHaveLength(1);
   });
 });
@@ -498,8 +500,13 @@ const USUAL = 'Um ataque de oportunidade ainda espera resposta.';
 
 describe('CombatView, the refused end of the turn of a player who owes a roll', () => {
   const spent = { ...pen, actionUsed: true, bonusActionUsed: true };
+  // What the end button on screen says: a refusal of an end stands by the button that was pressed (#1917), not at the top.
   const said = (el: HTMLElement) =>
-    plain(el.querySelector('.mr-notice--danger, [role="alert"]')?.textContent ?? el.textContent);
+    plain(
+      el.querySelector('app-creature-bar app-end-hold [role="status"]')?.textContent ??
+        el.querySelector('app-turn-bar app-end-hold [role="status"]')?.textContent,
+    );
+  const top = (el: HTMLElement) => plain(el.querySelector('.mr-live[role="alert"]')?.textContent);
 
   async function end(view: Awaited<ReturnType<typeof mount>>, label = 'Encerrar turno') {
     const press = [...view.el.querySelectorAll('button')].find((b) =>
@@ -516,11 +523,17 @@ describe('CombatView, the refused end of the turn of a player who owes a roll', 
     const view = await mount({ creature: [bite], current: 'p', players, api });
     await end(view);
     expect(said(view.el)).toContain('Falta rolar o dano: Lobo 1, Mordida em Goblin 2.');
+    expect(top(view.el)).toBe('');
     expect(view.el.textContent).not.toContain(USUAL);
   });
 
   it('says how many more when several are owed, and not the ones that wait for the master', async () => {
-    const waits = damage('r', { targetId: 't', status: PendingDamageStatus.ROLLED, amount: 3 });
+    const waits = damage('r', {
+      attackerId: 'w',
+      targetId: 't',
+      status: PendingDamageStatus.ROLLED,
+      amount: 3,
+    });
     const view = await mount({
       mine: [waits],
       creature: [bite, damage('d', { ...bite, id: 'd', targetId: 'g' })],
@@ -533,16 +546,23 @@ describe('CombatView, the refused end of the turn of a player who owes a roll', 
   });
 
   it('keeps the usual words for a player whose damage only waits for the master', async () => {
-    const waits = damage('r', { targetId: 't', status: PendingDamageStatus.ROLLED, amount: 3 });
+    const waits = damage('r', {
+      attackerId: 'w',
+      targetId: 't',
+      status: PendingDamageStatus.ROLLED,
+      amount: 3,
+    });
     const view = await mount({ mine: [waits], current: 'p', players, api });
     await end(view);
-    expect(view.el.textContent).toContain(USUAL);
+    expect(said(view.el)).toContain(USUAL);
+    expect(top(view.el)).toBe('');
   });
 
   it('keeps the usual words for a player who owes nothing', async () => {
     const view = await mount({ current: 'p', players, api });
     await end(view);
-    expect(view.el.textContent).toContain(USUAL);
+    expect(said(view.el)).toContain(USUAL);
+    expect(top(view.el)).toBe('');
   });
 
   it('never names a target the page no longer has', async () => {
@@ -613,6 +633,6 @@ describe('CombatView, the refused end of the turn of a player who owes a roll', 
   it('keeps the usual words on the master’s page', async () => {
     const view = await mount({ creature: [bite], current: 'p', players, master: true, api });
     await end(view, 'Próximo turno');
-    expect(view.el.textContent).toContain(USUAL);
+    expect(top(view.el)).toContain(USUAL);
   });
 });

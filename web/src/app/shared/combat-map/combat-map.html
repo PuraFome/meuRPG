@@ -6,7 +6,7 @@
   [class.cm--scroll]="cellPx() !== null"
   [class.cm--pick]="!!pick()"
   [class.cm--squares]="!!squarePicker()"
-  [class.cm--window]="!!shownView()"
+  [class.cm--window]="!!view()"
 >
   <div
     #surface
@@ -140,7 +140,7 @@
           <line [attr.x1]="line.x1" [attr.y1]="line.y1" [attr.x2]="line.x2" [attr.y2]="line.y2" />
         </svg>
       }
-      <app-chosen-frame [frame]="f" [columns]="columns()" [rows]="rows()" [view]="shownView()" [roomBelow]="!costAbove(f.square)" />
+      <app-chosen-frame [frame]="f" [columns]="columns()" [rows]="rows()" [view]="view()" [roomBelow]="!costAbove(f.square)" />
     }
 
     @for (c of shown(); track c.id) {

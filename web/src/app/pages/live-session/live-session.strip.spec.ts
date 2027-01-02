@@ -26,6 +26,9 @@ import { FakeSceneClient } from '../../core/play/scene-testing';
 import { LiveSession } from './live-session';
 import { FakeLiveSessionSource } from './live-session-testing';
 
+/** jsdom's own `matchMedia`, which a spec that takes its place puts back. */
+const jsdomMatchMedia = window.matchMedia;
+
 const plain = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 const own = combatant({ id: 'me', label: 'Pensantus', mine: true, characterId: 'pensantus' });
@@ -85,7 +88,7 @@ describe('LiveSession: the strip of what waits', () => {
   });
 
   afterEach(() => {
-    delete (window as unknown as Record<string, unknown>)['matchMedia'];
+    window.matchMedia = jsdomMatchMedia;
   });
 
   async function settle(fixture: ComponentFixture<LiveSession>): Promise<void> {

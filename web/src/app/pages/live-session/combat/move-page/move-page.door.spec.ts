@@ -93,6 +93,15 @@ describe('MovePage, "Mover": a closed door within reach', () => {
     expect(region.querySelector('p.status__text')?.textContent?.trim()).toBe(HINT);
   });
 
+  it('says the square chosen before the door, so its cost is read first', () => {
+    const { fixture, el } = setup();
+    fixture.componentRef.setInput('start', { col: 5, row: 2 });
+    fixture.detectChanges();
+    const choice = el.querySelector('app-move-status .status__title')!;
+    const hint = el.querySelector('[data-testid="door-hint"]')!;
+    expect(choice.compareDocumentPosition(hint)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('says nothing of a door that is not within reach, open or a grade', () => {
     expect(setup({ door: 8 }).says()).toBe(false);
     expect(setup({ state: 1 }).says()).toBe(false);

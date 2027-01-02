@@ -66,7 +66,6 @@ function setup(options = dragging) {
   );
   ref.setInput('image', { url: '/images/x', width: 2000, height: 1400 });
   ref.setInput('mapName', 'A caverna do Vale Seco');
-  ref.setInput('sessionNumber', 6);
   ref.setInput('options', options);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
@@ -97,7 +96,17 @@ describe('MovePage: moving with a grappled creature (board W7-Xb 6)', () => {
     expect(textOf(el.querySelector('[data-testid="drag-line"]')!)).toBe(
       'Deslocamento: 4,5 m (metade, arrastando o Hobgoblin)',
     );
-    expect(textOf(el.querySelector('.move__lead')!)).toContain('Restam 4,5 m de 9,0 m');
+    expect(textOf(el.querySelector('.bar__left')!)).toBe('Restam 4,5 m');
+  });
+
+  it('says the square chosen before the drag, so its cost is read first', () => {
+    const { el, choose } = setup();
+    choose(6, 7);
+    const choice = el.querySelector('app-move-status .status__title')!;
+    for (const id of ['drag-line', 'drag-text']) {
+      const said = el.querySelector(`[data-testid="${id}"]`)!;
+      expect(choice.compareDocumentPosition(said)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
   });
 
   it('names the dashed token in the legend', () => {

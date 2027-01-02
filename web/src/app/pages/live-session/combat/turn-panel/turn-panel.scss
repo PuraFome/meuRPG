@@ -26,6 +26,10 @@
 // filled button belongs to a decision, not to a status).
 .turn--mine {
   border: 2px solid var(--mr-accent);
+  // The first action row stays above a phone's bar for who casts too.
+  @media (max-width: 767.98px) {
+    padding-block: 9px;
+  }
 }
 
 .turn__kicker {
@@ -81,7 +85,8 @@
 }
 
 // Under the second line: the condition tags (Esquivando), which take no row of their own when there are none.
-.turn__states:empty {
+.turn__states:empty,
+.turn__rage:empty {
   display: none;
 }
 
@@ -115,33 +120,6 @@
   }
 }
 
-// On a phone and a tablet "Encerrar turno" lives in the pinned bar at the
-// bottom (`turn-bar`); from 1024px it sits here (E6-14).
-.turn__end {
-  display: none;
-  align-self: flex-start;
-
-  @media (min-width: 1024px) {
-    display: block;
-  }
-}
-
-.turn__why {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -4px 0 0;
-  font-size: var(--mr-font-14);
-  font-weight: 500;
-
-  .mat-icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    font-size: var(--mr-font-18);
-  }
-}
-
 // From 1024px the player's own turn is a banner (E6-14): the token, "Sua vez,
 // Pensantus", the round and who is next, and "Encerrar turno" at the right.
 .banner {
@@ -158,6 +136,11 @@
   border: 2px solid var(--mr-accent);
   border-radius: var(--mr-radius-lg);
   background: var(--mr-surface);
+}
+
+// Nothing stands over the map while a target is chosen on it.
+.banner--still {
+  position: static;
 }
 
 .banner__main {

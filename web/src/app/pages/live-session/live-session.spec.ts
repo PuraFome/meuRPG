@@ -124,6 +124,9 @@ import { brisaVitals, pensantusVitals } from '../../core/play/live-testing';
 import { nextTurn } from '../../../test-settle';
 import { FakeLiveSessionSource, KindError } from './live-session-testing';
 
+/** jsdom's own `matchMedia`, which a spec that takes its place puts back. */
+const jsdomMatchMedia = window.matchMedia;
+
 /**
  * The page's protected members, looked up where the page keeps them (its own, the state, the view, the sheets, the events
  * and the loader), so a test reads `page.vitals()` as the user of the page would think of it.
@@ -1568,7 +1571,7 @@ describe('LiveSession', () => {
         })) as unknown as typeof window.matchMedia;
       };
       afterEach(() => {
-        delete (window as unknown as Record<string, unknown>)['matchMedia'];
+        window.matchMedia = jsdomMatchMedia;
       });
 
       it("puts the map and the images left in the scene's tabs, once each, and the image shown above the scene", async () => {
@@ -1610,7 +1613,7 @@ describe('LiveSession', () => {
         })) as unknown as typeof window.matchMedia;
       };
       afterEach(() => {
-        delete (window as unknown as Record<string, unknown>)['matchMedia'];
+        window.matchMedia = jsdomMatchMedia;
       });
 
       it('draws the card "Há uma cena aberta" and the rest of the page as with no scene: the map and the images', async () => {
@@ -2043,6 +2046,18 @@ describe('LiveSession', () => {
         }),
       );
       source.snapshot = { ...(source.snapshot as LiveSnapshotVm), currentMapId: 'map-1' };
+    });
+
+    it('draws no light under a page of the fight that takes the whole screen', async () => {
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      const page = flat(fixture) as unknown as { combat: CombatState };
+      page.combat.apply(encounter({ id: 'e1', mapId: 'map-1', combatants: [] }));
+      await tick();
+      expect(el.querySelector('app-fog-player-tools')).not.toBeNull();
+      page.combat.moving.set(true);
+      await tick();
+      expect(el.querySelector('app-fog-player-tools')).toBeNull();
     });
 
     it('gives a player the fog map in place: the vision, the layers and the tiles are read, and the image never is', async () => {
@@ -2610,7 +2625,7 @@ describe('LiveSession', () => {
       })) as unknown as typeof window.matchMedia;
     };
     afterEach(() => {
-      delete (window as unknown as Record<string, unknown>)['matchMedia'];
+      window.matchMedia = jsdomMatchMedia;
     });
 
     it('puts the panel beside the stage on a computer, with the composer of a player, and no tabs', async () => {
@@ -3110,7 +3125,7 @@ describe('LiveSession', () => {
         expect(el.querySelector('.grupo')?.hasAttribute('hidden')).toBe(true);
         expect(el.querySelector('app-combat-view')?.hasAttribute('hidden')).toBe(false);
       } finally {
-        delete (window as unknown as Record<string, unknown>)['matchMedia'];
+        window.matchMedia = jsdomMatchMedia;
       }
     });
 
@@ -3587,7 +3602,7 @@ describe('LiveSession', () => {
     };
     beforeEach(() => phone(false));
     afterEach(() => {
-      delete (window as unknown as Record<string, unknown>)['matchMedia'];
+      window.matchMedia = jsdomMatchMedia;
     });
 
     it('opens "Ajustar" in a dialog and takes the numbers the sheet saved', async () => {

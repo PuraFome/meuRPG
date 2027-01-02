@@ -1420,11 +1420,11 @@ describe("CombatView calls: moving a token (the master's drag and a player's dro
     expect(callsOf('move')).toEqual([]);
   });
 
-  it('a player\'s drop on a square not seen opens the "Mover" page with no square chosen', async () => {
+  it('a player\'s drop on a square past the grid\'s edge opens the "Mover" page with that square chosen', async () => {
     const { view, state, callsOf } = mountCombatView({ enc: grid('t', toren(), goblin()) });
-    await view.moves.drop({ id: 't', col: 4, row: 4, unseen: true });
+    await view.moves.drop({ id: 't', col: -1, row: 4 });
     expect(state.moving()).toBe(true);
-    expect(view.moves.dropStart()).toBeNull();
+    expect(view.moves.dropStart()).toEqual({ col: -1, row: 4 });
     expect(callsOf('move')).toEqual([]);
   });
 
@@ -1983,6 +1983,19 @@ describe('CombatView calls: opening the movement', () => {
     expect(state.moving()).toBe(false);
     expect(opened).toHaveLength(1);
     expect(opened[0].config.data).toMatchObject({ combatantId: 'w' });
+  });
+
+  it('"Levantar-se" of the "Mover" page is the same call, and a refusal is said on the page', async () => {
+    const own = mountCombatView({ enc: grid('t', toren()) });
+    await own.view.moves.stoodUp(own.view.standUp());
+    expect(own.callsOf('standUp')[0].args).toEqual(['c', 'enc', 't']);
+    const refused = mountCombatView({
+      enc: grid('t', toren()),
+      api: { standUp: refuse(Code.PermissionDenied) },
+    });
+    await refused.view.moves.stoodUp(refused.view.standUp());
+    expect(refused.view.moves.moveError()).not.toBe('');
+    expect(refused.view.error()).toBe('');
   });
 
   it('standUp stands up the character when no id is given, and nobody when there is none', async () => {

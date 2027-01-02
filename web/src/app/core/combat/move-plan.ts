@@ -6,6 +6,9 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { tieNumbers } from '../format/text';
 import { metersFixed } from '../units';
+import { lineLengthDft } from './jump-plan';
+import { blockSquares, clampCorner } from './space';
+import { knows, type Vision } from '../maps/vision';
 import { article } from './combat-log';
 import type { Square } from './combat-grid';
 
@@ -20,8 +23,8 @@ import type { Square } from './combat-grid';
 export type SquareVerdict =
   | { readonly kind: 'here' }
   | { readonly kind: 'ok'; readonly square: ReachableSquare }
-  | { readonly kind: 'refused'; readonly reason: MoveRefusal }
-  /** Not in the options at all: beyond the circle. */
+  | { readonly kind: 'refused'; readonly reason: MoveRefusal; readonly unseen?: boolean }
+  /** Past what the move can go. */
   | { readonly kind: 'beyond' }
   /** The options are not known (not answered yet, or the read failed): the server decides. */
   | { readonly kind: 'unknown' };
@@ -34,9 +37,17 @@ export interface MoveIndex {
   readonly refused: ReadonlyMap<number, MoveRefusal>;
   /** There is an answer to read the squares from. */
   readonly known: boolean;
+  /** How far the move goes, and whether the answer is a long jump's. */
+  readonly reachDft: number;
+  readonly jumping: boolean;
 }
 
-export function indexOptions(options: GetMoveOptionsResponse | null): MoveIndex {
+export function indexOptions(
+  options: GetMoveOptionsResponse | null,
+  leftDft: number,
+  /** The most the long jump can be, when the answer is its own. */
+  jumpCapDft?: number,
+): MoveIndex {
   const reachable = new Map<number, ReachableSquare>();
   const refused = new Map<number, MoveRefusal>();
   for (const s of options?.reachable ?? []) {
@@ -45,7 +56,9 @@ export function indexOptions(options: GetMoveOptionsResponse | null): MoveIndex 
   for (const s of options?.refused ?? []) {
     refused.set(key(s.col, s.row), s.reason);
   }
-  return { reachable, refused, known: options !== null };
+  const reachDft = jumpCapDft ?? leftDft;
+  const jumping = jumpCapDft !== undefined;
+  return { reachable, refused, known: options !== null, reachDft, jumping };
 }
 
 /** The trap the character knows on a square the options reach, or `''`. */
@@ -53,19 +66,35 @@ export function knownTrapAt(index: MoveIndex, to: Square): string {
   return index.reachable.get(key(to.col, to.row))?.knownTrapName ?? '';
 }
 
-export function verdictFor(index: MoveIndex, origin: Square, to: Square): SquareVerdict {
+export function verdictFor(
+  index: MoveIndex,
+  origin: Square,
+  to: Square,
+  grid: { readonly gridColumns: number; readonly gridRows: number },
+  side = 1,
+  vision: Vision | null = null,
+): SquareVerdict {
   if (to.col === origin.col && to.row === origin.row) {
     return { kind: 'here' };
   }
-  const ok = index.reachable.get(key(to.col, to.row));
+  if (!index.known) {
+    return { kind: 'unknown' };
+  }
+  const off = lineLengthDft(to, clampCorner(to, side, grid.gridColumns, grid.gridRows)) > 0;
+  const at = off ? -1 : key(to.col, to.row);
+  const ok = index.reachable.get(at);
   if (ok) {
     return { kind: 'ok', square: ok };
   }
-  const reason = index.refused.get(key(to.col, to.row));
-  if (reason !== undefined) {
-    return { kind: 'refused', reason };
+  const reason = index.refused.get(at);
+  // A walk's answer lists all its circle, a jump's only where it can land.
+  const inside = (off || index.jumping) && lineLengthDft(origin, to) <= index.reachDft;
+  if (reason === undefined && !inside) {
+    return { kind: 'beyond' };
   }
-  return index.known ? { kind: 'beyond' } : { kind: 'unknown' };
+  return knows(vision, blockSquares(to, side))
+    ? { kind: 'refused', reason: reason ?? MoveRefusal.WALL }
+    : { kind: 'refused', reason: MoveRefusal.WALL, unseen: true };
 }
 
 /** What a refused or unreachable square says: a title, the way out. It never
@@ -247,23 +276,4 @@ export const LANDS_OUT_OF_REACH = 'Cai fora do alcance';
 /** The question before a move into a trap the character knows. */
 export function trapQuestion(name: string): string {
   return `Isso entra no ${name}. Mover assim mesmo?`;
-}
-
-/** The line under the title: "Restam 6,0 m de 9,0 m (4 quadrados de 1,5 m). Você já se moveu 3,0 m."
- * `squares` is the count of whole squares left, or `null` to leave it out. */
-export function leftLine(
-  leftDft: number,
-  totalDft: number,
-  usedDft: number,
-  squares: number | null = null,
-  who = '',
-): string {
-  const count =
-    squares === null
-      ? ''
-      : ` (${squares} ${squares === 1 ? 'quadrado' : 'quadrados'} de 1,5\u00a0m)`;
-  const moved = usedDft > 0 ? ` ${who || 'Você'} já se moveu ${metersFixed(usedDft / 10)}.` : '';
-  // A total of 0 is one the server did not tell (the other way of a creature that may choose): it is left out.
-  const total = totalDft > 0 ? ` de ${metersFixed(totalDft / 10)}` : '';
-  return `Restam ${metersFixed(leftDft / 10)}${total}${count}.${moved}`;
 }

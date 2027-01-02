@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  afterNextRender,
   computed,
   effect,
   input,
@@ -21,7 +20,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { Vision } from '../../../../core/maps/vision';
-import { type Square, stepSquare } from '../../../../core/combat/combat-grid';
+import { type Square, arrowStep } from '../../../../core/combat/combat-grid';
 import {
   HEIGHT_STEP_DFT,
   type JumpMode,
@@ -37,7 +36,7 @@ import {
   verdictFor,
 } from '../../../../core/combat/move-plan';
 import type { WayChoice } from '../../../../core/combat/move-ways';
-import { ownCombatant, roundLabel } from '../../../../core/combat/combat-view';
+import { ownCombatant, roundLabel, turnBanner } from '../../../../core/combat/combat-view';
 import { type MapLayers, NO_LAYERS } from '../../../../core/maps/layers';
 import { metersFixed } from '../../../../core/units';
 import { tieNumbers } from '../../../../core/format/text';
@@ -46,7 +45,6 @@ import {
   type CombatMapImage,
   type Reach,
 } from '../../../../shared/combat-map/combat-map';
-import { LivePill } from '../../../../shared/live-pill/live-pill';
 import { MapLayersLegend } from '../../../../shared/map-layers/map-layers-legend';
 import { mediaQuery } from '../../../../shared/map-view/media-query';
 import type { MoveReleaseView } from '../../../../core/combat/move-release';
@@ -62,6 +60,7 @@ import {
   goLabelOf,
   jumpSummary,
   goIconOf,
+  idleLine,
   type JumpRequest,
   jumpRequestOf,
   provokesOnJump,
@@ -71,46 +70,34 @@ import {
 } from './move-page-view';
 import { creatureJump, creatureSubject } from '../../../../core/combat/commanded-words';
 import { MoveChoices } from './move-choices';
+import { MoveCrawl, crawlOf } from './move-crawl';
 import { MoveDrag } from './move-drag';
-import { MapScroll } from './move-page-scroll';
+import { MovePageMap } from './move-page-map';
 import { PageWays } from './move-page-ways';
 import { onMap, sideOf, spaceFrame } from './mover-space';
 import { MoveStatus, type MoveSummary } from './move-status';
 import { SpellAreas } from './spell-areas';
 
-/** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
-const ZOOM_PX = { far: 22, near: 30, closer: 40, closest: 52 } as const;
-const ZOOMS = [ZOOM_PX.far, ZOOM_PX.near, ZOOM_PX.closer, ZOOM_PX.closest] as const;
-const DEFAULT_ZOOM = 1;
-
 export type { JumpRequest } from './move-page-view';
 
-/**
- * "Mover" and "Saltar" (E6-10, E9-05, E9-06, E9-13; RN-21, MR-034): a full page
- * where the map is the control. The reach comes from the server
- * (`GetMoveOptions`): the squares it can go to are tinted inside the dashed
- * circle of the movement left, each with its cost, and a square it refuses says
- * why (wall, enemy, taken, too costly) without naming what is in the way. The
- * browser only draws and words that: it never works out a cost, a wall or a
- * cover. The player taps a square (or moves the choice with the arrows below
- * the map, or the arrow keys), reads the move in a live region and confirms with
- * "Mover para cá", under the map, where the thumb is. A move that may provoke an
- * opportunity attack warns first, and so does one into a trap the character
- * knows. "Saltar" swaps the walk for a long jump (a square, inside the circle of
- * the server's limit) or a high one (a height, in 0,3 m steps).
- */
+/** "Mover" and "Saltar" (E6-10, E9-05, E9-06, E9-13; RN-21, MR-034): a full page where the map is the control. The server
+ * (`GetMoveOptions`) says which squares are reached, their cost and why one is refused; the browser draws and words that, and works
+ * out no cost, wall or cover. A tap or the arrows choose, a live region says the move, and a provoked attack or a known trap warns
+ * first. "Saltar" is a long jump (a square) or a high one (a height). */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-move-page',
+  // Below 1024px the page is as high as the screen, and the map takes what is left.
+  host: { '[class.fill]': '!readOnly() && !soloHeight() && !goneView()' },
   imports: [
     CombatMap,
     JumpPanel,
-    LivePill,
     MapLayersLegend,
     MatButtonModule,
     MatIconModule,
     MoveAdjust,
     MoveChoices,
+    MoveCrawl,
     MoveStatus,
     ReleaseBandView,
     SpellAreas,
@@ -122,7 +109,6 @@ export class MovePage {
   readonly encounter = input.required<Encounter>();
   readonly image = input.required<CombatMapImage>();
   readonly mapName = input('');
-  readonly sessionNumber = input(0);
   /** "Ver mapa": the same page without the reach and the buttons. */
   readonly readOnly = input(false);
   /** What the player sees of the map with the fog on: the page draws it instead of the image (MR-036). */
@@ -130,6 +116,8 @@ export class MovePage {
   /** The master's "Abrir mapa": hidden combatants are drawn too. */
   readonly isMaster = input(false);
   readonly busy = input(false);
+  /** Why the turn waits; empty when it does not. */
+  readonly locked = input('');
   /** A refusal from the server ("Longe demais…"), shown like a local one. */
   readonly serverError = input('');
   /** The last move stopped before a locked door (RN-26): the notice says why, and the map keeps drawing "Porta fechada". */
@@ -160,6 +148,7 @@ export class MovePage {
   readonly jump = output<JumpRequest>();
   /** "Desengajar (gasta a ação)": takes the action here, so the warning goes. */
   readonly disengage = output<void>();
+  readonly standUp = output<void>();
   /** What the page reads from the server (`GetMoveOptions`): the squares of a long jump (`runningStart` as the limits say), or `null` for a walk. */
   readonly readJump = output<{ readonly runningStart: boolean } | null>();
   /** "Cancelar", or the back arrow. */
@@ -169,9 +158,8 @@ export class MovePage {
   protected readonly mode = signal<'walk' | 'jump'>('walk');
   protected readonly kind = signal<JumpMode>('long');
   protected readonly height = signal(0);
-  protected readonly zoom = signal(DEFAULT_ZOOM);
   /** Desengajar was chosen for the jump: the action is spent with the jump, not before it. */
-  private readonly disengageChoice = signal(false);
+  protected readonly disengageChoice = signal(false);
   /** The question about the known trap is open in the footer. */
   protected readonly trapAsk = signal(false);
   private readonly errorFor = signal<Square | null>(null);
@@ -186,15 +174,11 @@ export class MovePage {
 
   /** From 1024px the map fits the left column and the controls sit beside it. */
   protected readonly wide = mediaQuery('(min-width: 1024px)');
-  protected readonly cell = computed(() => ZOOMS[this.zoom()]);
-  private readonly scroll = new MapScroll(
-    this.scroller,
-    this.cell,
-    this.wide,
-    computed(() => sideOf(this.own())),
-  );
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
-  protected readonly sessionLabel = computed(() => tieNumbers(`Sessão ${this.sessionNumber()}`));
+  /** "Sua vez": the player's own turn, for the character and for a creature; a release is off it. */
+  protected readonly mine = computed(
+    () => !this.isMaster() && !this.release() && turnBanner(this.encounter()).mine,
+  );
   /** The height of a high jump has no map: the page is one column, with the content where the eye starts. */
   protected readonly soloHeight = computed(() => this.jumping() && this.kind() === 'high');
   protected readonly own = computed(() => {
@@ -215,6 +199,17 @@ export class MovePage {
     options: this.options,
     own: computed(() => this.own()),
   });
+  protected readonly map = new MovePageMap({
+    scroller: this.scroller,
+    encounter: this.encounter,
+    fog: this.fog,
+    isMaster: this.isMaster,
+    readOnly: this.readOnly,
+    wide: this.wide,
+    origin: this.origin,
+    chosen: this.chosen,
+    side: computed(() => sideOf(this.own())),
+  });
   protected readonly standUpFirst = computed(() => !!this.jumps()?.standUpFirst);
   protected readonly leftDft = computed(() => this.ways_.left());
   /** The window went away under the page: nothing can be moved, and "Voltar à sessão" is the one button. */
@@ -222,7 +217,10 @@ export class MovePage {
   protected readonly jumping = computed(
     () => this.mode() === 'jump' && !!this.jumps() && !this.standUpFirst() && !this.ways_.flying(),
   );
-  protected readonly index = computed(() => indexOptions(this.options()));
+  protected readonly crawl = crawlOf(this.own, this.options, this.leftDft, this.jumping);
+  protected readonly index = computed(() =>
+    indexOptions(this.crawl.options(), this.leftDft(), this.jumping() ? this.cap() : undefined),
+  );
   protected readonly verdict = computed<SquareVerdict | null>(() => {
     const to = this.chosen();
     if (!to) {
@@ -231,7 +229,7 @@ export class MovePage {
     const at = this.origin();
     return (
       this.ways_.landingVerdict(to, at, this.leftDft(), this.jumping()) ??
-      verdictFor(this.index(), at, to)
+      verdictFor(this.index(), at, to, this.encounter(), sideOf(this.own()), this.fog())
     );
   });
   /** The limit of the jump that is picked (the server's, running or standing). */
@@ -262,12 +260,12 @@ export class MovePage {
   /** The reach the map draws: the walk's squares, or the circle of the jump. */
   protected readonly reach = computed<Reach | null>(() =>
     reachOf(
-      this.readOnly() || (this.ways_.unread() && !this.jumping()),
+      this.readOnly() || this.crawl.stale() || (this.ways_.unread() && !this.jumping()),
       this.jumping(),
       this.kind(),
       this.origin(),
       this.cap(),
-      this.leftDft(),
+      this.crawl.ringDft(),
       this.options(),
     ),
   );
@@ -292,6 +290,7 @@ export class MovePage {
     height: this.height(),
     chosen: this.chosen(),
     origin: this.origin(),
+    side: sideOf(this.own()),
     verdict: this.verdict(),
     cap: this.cap(),
     limit: this.limit(),
@@ -301,8 +300,7 @@ export class MovePage {
     who: this.who(),
     jumpOf: creatureJump(this.own()),
   }));
-  /** The frame on the chosen square: the cost beside it when the move can be made, the
-   * refusal's title ("Sem caminho") when it cannot. */
+  /** The frame on the chosen square: its cost, or the refusal's title ("Sem caminho"). */
   protected readonly frame = computed(() => {
     const [at, kind, verdict] = [this.chosen(), this.kind(), this.verdict()];
     const frame = frameOf(at, this.summary(), this.jumping(), kind, verdict, this.jumpCost());
@@ -319,6 +317,8 @@ export class MovePage {
   protected readonly canMove = computed(
     () =>
       !this.goneView() &&
+      // Old squares confirm nothing until the new ones come; a read that failed is as any other.
+      (!this.crawl.stale() || this.optionsFailed()) &&
       canMoveOf(
         this.busy(),
         this.jumping(),
@@ -335,8 +335,8 @@ export class MovePage {
   protected readonly title = computed(
     () => `${this.jumping() ? 'Saltar' : 'Mover'} ${this.own()?.label ?? ''}`,
   );
-  protected readonly lead = computed(() =>
-    this.ways_.lead(this.jumping(), this.kind(), this.leftDft()),
+  protected readonly idle = computed(() =>
+    this.ways_.unread() ? '' : idleLine(this.jumping(), this.kind()),
   );
   protected readonly leftText = computed(() => metersFixed(this.leftDft() / 10));
   protected readonly limitText = computed(() => metersFixed(this.cap() / 10));
@@ -344,17 +344,14 @@ export class MovePage {
   protected readonly goLabel = computed(() =>
     goLabelOf(this.jumping(), this.kind(), this.disengaging(), this.height()),
   );
-  /** What the footer's button says it is for when it cannot be pressed. */
   protected readonly trapName = computed(() =>
     trapNameOf(this.jumping(), this.kind(), this.chosen(), this.index(), this.verdict()),
   );
   protected readonly trapText = computed(() => trapQuestion(this.trapName()));
 
   constructor() {
-    // The map is bigger than the frame it scrolls in: open with the token in the middle of it.
-    afterNextRender(() => this.scroll.centreOn(this.origin()));
     // A chosen square never scrolls out of sight, under the app bar or under the cost card.
-    this.scroll.follow(this.chosen, this.dock);
+    this.map.scroll.follow(this.chosen, this.dock);
     // A drop on the main map starts here, on the square it was dropped on.
     effect(() => {
       const start = this.start();
@@ -365,8 +362,7 @@ export class MovePage {
     // A refusal belongs to the square it came for.
     effect(() => {
       if (this.serverError()) {
-        const at = untracked(() => this.chosen());
-        this.errorFor.set(at);
+        this.errorFor.set(untracked(() => this.chosen()));
       }
     });
     // A locked door stopped the move: the square chosen is behind us now, so the choice is cleared (and "Mover para cá" with it).
@@ -387,10 +383,11 @@ export class MovePage {
       untracked(() => this.height.set(max));
     });
     // The question about a trap closes when another square is chosen, and
-    // opens with the focus on the safe answer.
+    // opens with the focus on the safe answer. The box is read from its top again.
     effect(() => {
       this.chosen();
       untracked(() => this.trapAsk.set(false));
+      untracked(this.dock)?.nativeElement.querySelector('.move__talk')?.scrollTo?.({ top: 0 });
     });
     effect(() => this.trapAsk() && queueMicrotask(() => this.safe()?.nativeElement.focus()));
   }
@@ -402,15 +399,16 @@ export class MovePage {
   }
 
   protected choose(square: Square): void {
-    if (this.jumping() && this.kind() === 'high') {
-      return;
+    // A high jump has no square.
+    if (!this.jumping() || this.kind() !== 'high') {
+      this.chosen.set(onMap(this.own(), square, this.map.frame()));
     }
-    this.chosen.set(onMap(this.own(), square, this.encounter()));
   }
 
   protected nudge(key: string): void {
-    const { gridColumns, gridRows } = this.encounter();
-    this.choose(stepSquare(this.chosen() ?? this.origin(), key, gridColumns, gridRows));
+    const at = this.chosen() ?? this.origin();
+    const { dc, dr } = arrowStep(key)!;
+    this.choose({ col: at.col + dc, row: at.row + dr });
   }
 
   protected setMode(mode: 'walk' | 'jump'): void {
@@ -434,10 +432,6 @@ export class MovePage {
     this.disengage.emit();
   }
 
-  protected takeBackDisengage(): void {
-    this.disengageChoice.set(false);
-  }
-
   protected setKind(kind: JumpMode): void {
     this.kind.set(kind);
     this.chosen.set(null);
@@ -447,10 +441,6 @@ export class MovePage {
 
   protected step(direction: 1 | -1): void {
     this.height.update((h) => stepHeight(h, direction, this.cap()));
-  }
-
-  protected zoomBy(delta: 1 | -1): void {
-    this.zoom.update((z) => Math.min(ZOOMS.length - 1, Math.max(0, z + delta)));
   }
 
   protected go(): void {

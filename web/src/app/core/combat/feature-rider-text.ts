@@ -64,6 +64,32 @@ export function riderTitle(o: HitRiderOffer, creature: string): string {
   return creature ? `${creature}: ${o.actionNamePt.toLowerCase()}` : o.actionNamePt;
 }
 
+/** The title of an offer's card, and its name in the question that ends the turn. */
+export function riderName(o: HitRiderOffer, combatants: readonly Combatant[]): string {
+  return o.kind === HitRiderKind.OPEN_HAND
+    ? 'Técnica da Mão Aberta'
+    : o.kind === HitRiderKind.STUNNING_STRIKE
+      ? 'Golpe Atordoante'
+      : riderTitle(o, creatureName(combatants.find((c) => c.id === o.attackerId)));
+}
+
+/** The offers of `ids` still to decide, named with their targets: "A em Goblin 1 e em Goblin 2 e B em Goblin 3", or `''`. */
+export function undecidedNames(
+  e: Encounter,
+  ids: ReadonlySet<string>,
+  over: ReadonlySet<string>,
+): string {
+  const targets = new Map<string, Set<string>>();
+  for (const o of e.hitRiders ?? []) {
+    if (o.kind !== HitRiderKind.REMINDER && ids.has(o.attackerId) && !over.has(o.id)) {
+      const name = riderName(o, e.combatants);
+      const label = e.combatants.find((c) => c.id === o.targetId)?.label ?? '';
+      targets.set(name, (targets.get(name) ?? new Set()).add(`em ${label}`));
+    }
+  }
+  return listWithE([...targets].map(([name, at]) => `${name} ${listWithE([...at])}`));
+}
+
 /** The riders an attacker still has to decide on, each name once: "Explosão Repulsiva e Puxão Sombrio", or `''`. */
 export function leftToDecide(e: Encounter | null | undefined, attackerId: string): string {
   const creature = creatureName(e?.combatants.find((c) => c.id === attackerId));

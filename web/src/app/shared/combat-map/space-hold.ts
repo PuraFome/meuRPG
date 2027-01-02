@@ -16,7 +16,7 @@ import type { ChosenSpace } from '../../core/combat/space-choice';
 import { combatantInitial, isPlayer } from '../../core/combat/combat-view';
 import { isCreature } from '../../core/combat/creature-names';
 import type { MapLayers } from '../../core/maps/layers';
-import { knownAt, type SquareWindow, type Vision } from '../../core/maps/vision';
+import type { SquareWindow } from '../../core/maps/vision';
 import { centreOf, middleOf, tokenBox } from './space-box';
 
 /** The big creature held over the map, and what the page judges of the place. */
@@ -45,8 +45,6 @@ export interface SpaceHoldSources {
   readonly grid: () => { readonly columns: number; readonly rows: number };
   /** The squares the map shows. */
   readonly frame: () => SquareWindow;
-  /** What the player sees, while the map is a window; `null` otherwise. */
-  readonly windowFog: () => Vision | null;
   readonly layers: () => MapLayers | null;
   /** The token under the pointer, and the top left square it is over. */
   readonly drag: () => (Square & { readonly id: string }) | null;
@@ -166,13 +164,6 @@ export class SpaceHold {
   inPlace(drop: Square & { readonly id: string }): boolean {
     const c = this.combatant(drop.id);
     return !!c && spaceSide(c) > 1 && c.col === drop.col && c.row === drop.row;
-  }
-
-  /** In a window, a token let go on a square not seen, in the grid or past it. */
-  unseen(drop: Square & { readonly id: string }): boolean {
-    const c = this.combatant(drop.id);
-    const fog = this.from.windowFog();
-    return !!fog && !blockSquares(drop, c ? spaceSide(c) : 1).every((s) => knownAt(fog, s));
   }
 
   private combatant(id: string): Combatant | undefined {

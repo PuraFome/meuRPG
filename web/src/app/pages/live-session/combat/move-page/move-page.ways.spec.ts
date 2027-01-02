@@ -93,7 +93,7 @@ describe('MovePage: "A pé" or "Voando"', () => {
     expect(labels().join(' | ')).toContain('Voando · 18,0 m');
     expect(radio('Voando').checked).toBe(true);
     expect(groups()).toEqual(['A pé ou voando']);
-    expect(textOf(el.querySelector('.move__lead')!)).toContain('Restam 18,0 m de 18,0 m');
+    expect(textOf(el.querySelector('.bar__left')!)).toBe('Restam 18,0 m');
   });
 
   it('only asks to change the way: nothing moves, and "Andar | Saltar" comes back on foot', () => {
@@ -108,11 +108,11 @@ describe('MovePage: "A pé" or "Voando"', () => {
     fixture.componentRef.setInput('options', answer(50));
     fixture.detectChanges();
     expect(groups()).toEqual(['A pé ou voando', 'Como se mover']);
-    expect(textOf(el.querySelector('.move__lead')!)).toContain('Restam 1,5 m de 1,5 m');
+    expect(textOf(el.querySelector('.bar__left')!)).toBe('Restam 1,5 m');
     expect(moved).toEqual([]);
   });
 
-  it('states the total of the way shown, not the most of the two, for a creature that landed', () => {
+  it('states what is left of the way shown, not the most of the two, for a creature that landed', () => {
     const { el } = setup(
       {
         ways: choice({ selected: MoveMode.WALK, walkDft: 100, flyDft: 500 }),
@@ -120,8 +120,7 @@ describe('MovePage: "A pé" or "Voando"', () => {
       },
       owl({ airborne: false, speedDft: 500, movementLeftDft: 500 }),
     );
-    expect(textOf(el.querySelector('.move__lead')!)).toContain('Restam 3,0 m de 3,0 m');
-    expect(textOf(el.querySelector('.move__lead')!)).not.toContain('15,0 m');
+    expect(textOf(el.querySelector('.bar__left')!)).toBe('Restam 3,0 m');
   });
 
   it('says the way on the cost card', () => {
@@ -214,9 +213,8 @@ describe('MovePage: "A pé" or "Voando"', () => {
       { ways: choice({ selected: MoveMode.WALK }), options: answer(40) },
       owl({ movementUsedDft: 10, movementLeftDft: 590 }),
     );
-    expect(textOf(el.querySelector('.move__lead')!)).toContain(
-      'Restam 1,2 m de 1,5 m (0 quadrados de 1,5 m). Você já se moveu 0,3 m.',
-    );
+    expect(textOf(el.querySelector('.bar__left')!)).toBe('Restam 1,2 m');
+    expect(el.querySelector('.move__lead')).toBeNull();
   });
 
   const release = (master: boolean) => ({
@@ -240,7 +238,7 @@ describe('MovePage: "A pé" or "Voando"', () => {
       options: null,
       optionsFailed: true,
     });
-    expect(textOf(el.querySelector('.move__lead')!)).toBe('');
+    expect(el.querySelector('.bar__left')).toBeNull();
     expect(textOf(el)).not.toContain('18,0 m');
     expect(textOf(el)).not.toContain('Alcance de');
   });
@@ -262,10 +260,16 @@ describe('MovePage: "A pé" or "Voando"', () => {
           ],
         }),
       },
-      owl({ airborne: false, crawling: true, movementLeftDft: 300, movementLeftFt: 30 }),
+      owl({
+        airborne: false,
+        conditions: ['condition:prone'],
+        crawling: true,
+        movementLeftDft: 300,
+        movementLeftFt: 30,
+      }),
     );
     choose(9, 7);
-    expect(textOf(el.querySelector('.status__extra')!)).toContain('rastejando');
+    expect(textOf(el.querySelector('.status__parts')!)).toContain('rastejando');
   });
 
   afterEach(() => {
@@ -291,6 +295,7 @@ describe('MovePage: "A pé" or "Voando"', () => {
     Object.defineProperty(map, 'clientWidth', { value: 390 });
     map.scrollTop = 0;
     el.querySelector<HTMLElement>('.move__dock')!.getBoundingClientRect = at(300);
+    el.querySelector<HTMLElement>('.move__talk')!.getBoundingClientRect = at(300);
     choose(9, 7);
     await fixture.whenStable();
     expect(scrolled).toHaveBeenCalledExactlyOnceWith({ top: 48, behavior: 'smooth' });

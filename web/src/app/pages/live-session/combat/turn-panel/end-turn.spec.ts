@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { EndPart } from '../joint-turn/end-part';
 import { EndTurn } from './end-turn';
 
 describe('EndTurn', () => {
@@ -95,26 +96,36 @@ describe('EndTurn', () => {
 
   it('while a reaction is awaited it stays reachable, dashed, with the reason read with it', () => {
     const { fixture, el, ended, end } = setup({ actionUsed: true, bonusActionUsed: true });
-    fixture.componentRef.setInput('waiting', 'Esperando a reação de Brisa');
+    fixture.componentRef.setInput('hold', {
+      lead: 'Esperando a reação de Brisa.',
+      rest: '',
+      owed: null,
+      master: false,
+      button: true,
+    });
     fixture.detectChanges();
     expect(end().getAttribute('aria-disabled')).toBe('true');
-    expect(end().classList).toContain('end--off');
+    expect(end().classList).toContain('mr-button--off');
     expect(end().tabIndex).toBeGreaterThanOrEqual(0);
     const why = el.querySelector(`#${end().getAttribute('aria-describedby')}`);
-    expect(why?.textContent).toBe(
-      'Esperando a reação de Brisa: a vez continua quando responderem.',
-    );
+    expect(why?.textContent?.trim()).toBe('hourglass_topEsperando a reação de Brisa.');
     end().click();
     expect(ended).toEqual([]);
   });
 
-  it("while the master's wait holds the turn it says nothing itself: the button points to the card that says it once", () => {
+  it("says the master's wait by the button, with the id the held rows point to", () => {
     const { fixture, el, ended, end } = setup({ actionUsed: true, bonusActionUsed: true });
-    fixture.componentRef.setInput('waiting', 'Esperando o mestre');
+    fixture.componentRef.setInput('hold', {
+      lead: 'Esperando o mestre.',
+      rest: '',
+      owed: null,
+      master: true,
+      button: true,
+    });
     fixture.detectChanges();
     expect(end().getAttribute('aria-disabled')).toBe('true');
     expect(end().getAttribute('aria-describedby')).toBe('master-wait-note');
-    expect(el.textContent).not.toContain('Esperando o mestre');
+    expect(el.querySelector('#master-wait-note')?.textContent).toContain('Esperando o mestre.');
     end().click();
     expect(ended).toEqual([]);
   });
@@ -222,5 +233,33 @@ describe('EndTurn', () => {
     expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
       'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
     );
+  });
+
+  const held = { lead: 'Falta rolar o dano:', rest: '', owed: null, master: false, button: true };
+
+  it('closes its question for good when something comes to hold the turn', () => {
+    const { fixture, el, end } = setup({ actionUsed: false, bonusActionUsed: false });
+    end().click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alertdialog"]')).not.toBeNull();
+    for (const hold of [held, null]) {
+      fixture.componentRef.setInput('hold', hold);
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alertdialog"]')).toBeNull();
+    }
+  });
+
+  it('as the button of a part does', () => {
+    const fixture = TestBed.createComponent(EndPart);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alertdialog"]')).not.toBeNull();
+    for (const hold of [held, null]) {
+      fixture.componentRef.setInput('hold', hold);
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alertdialog"]')).toBeNull();
+    }
   });
 });

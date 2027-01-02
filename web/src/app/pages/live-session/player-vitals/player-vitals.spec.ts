@@ -409,6 +409,57 @@ describe('PlayerVitals "Gastar dados de vida" (decisions batch 2 B 6)', () => {
     expect(button().classList.contains('mr-button--off')).toBe(false);
   });
 
+  /** The button's second line, `''` when it has none. */
+  const more = (button: HTMLButtonElement) =>
+    button.querySelector('.dice__more')?.textContent?.trim() ?? '';
+
+  it.each([
+    [
+      'arcane_recovery',
+      { arcaneRecoveryAllowance: 2 },
+      'Recuperação Arcana: até 2 níveis de espaços',
+    ],
+    [
+      'natural_recovery',
+      { naturalRecoveryAllowance: 1 },
+      'Recuperação Natural: até 1 nível de espaços',
+    ],
+  ])(
+    'names the recovery of slots that is not spent (%s), and only then',
+    (key, allowance, words) => {
+      const use = (used: number) => ({
+        ...allowance,
+        resources: [{ key, total: 1, used, recharge: 'long_rest' as const }],
+      });
+      const open = render(use(0)).button();
+      expect(more(open)).toBe(words);
+      expect(open.textContent).toContain('Gastar dados de vida');
+      expect(more(render(use(1)).button())).toBe('');
+    },
+  );
+
+  it('gives each of two recoveries a line', () => {
+    const resources = ['arcane_recovery', 'natural_recovery'].map((key) => ({
+      key,
+      total: 1,
+      used: 0,
+      recharge: 'long_rest' as const,
+    }));
+    const { button } = render({
+      resources,
+      arcaneRecoveryAllowance: 2,
+      naturalRecoveryAllowance: 1,
+    });
+    expect(more(button()).split('\n')).toEqual([
+      'Recuperação Arcana: até 2 níveis de espaços',
+      'Recuperação Natural: até 1 nível de espaços',
+    ]);
+  });
+
+  it('says nothing of a recovery to who has none', () => {
+    expect(more(render({ resources: [] }).button())).toBe('');
+  });
+
   it("is not on the combat's compact card: a rest does not happen in a combat", () => {
     const { button } = render({}, true);
     expect(button()).toBeNull();

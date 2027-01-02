@@ -241,4 +241,12 @@ describe('CombatCalls: how long a refusal stays', () => {
     calls.follow(false);
     expect(calls.error()).not.toBe('');
   });
+
+  it('about something else stays when the end button says why the turn cannot end', async () => {
+    const { calls } = setup();
+    await calls.run(refuse());
+    calls.follow(null, true);
+    calls.follow(null, true);
+    expect(calls.error()).not.toBe('');
+  });
 });

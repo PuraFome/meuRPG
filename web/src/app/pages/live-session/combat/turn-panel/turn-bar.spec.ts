@@ -40,17 +40,28 @@ describe('TurnBar', () => {
   });
 
   it('says why the turn cannot end while an opportunity attack waits', () => {
-    const el = setup({}, { waiting: 'Esperando a reação do mestre' });
-    expect(text(el.querySelector('.row'))).toContain(
-      'Esperando a reação do mestre: a vez continua quando responderem.',
+    const el = setup(
+      {},
+      {
+        hold: {
+          lead: 'Esperando a reação do mestre.',
+          rest: '',
+          owed: null,
+          master: false,
+          button: true,
+        },
+      },
     );
+    expect(text(el.querySelector('.row'))).toContain('Esperando a reação do mestre.');
     expect(el.querySelector<HTMLButtonElement>('.end')?.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it("leaves the master's wait to the turn card: the bar shows what is left, and the button stays off", () => {
-    const el = setup({}, { waiting: 'Esperando o mestre' });
-    expect(text(el)).not.toContain('Esperando o mestre');
-    expect(text(el.querySelector('.row'))).toBe('flagEncerrar turno');
+  it("says the master's wait over the button, which stays off", () => {
+    const el = setup(
+      {},
+      { hold: { lead: 'Esperando o mestre.', rest: '', owed: null, master: true, button: true } },
+    );
+    expect(text(el.querySelector('#master-wait-note'))).toContain('Esperando o mestre.');
     expect(el.querySelector<HTMLButtonElement>('.end')?.getAttribute('aria-disabled')).toBe('true');
   });
 

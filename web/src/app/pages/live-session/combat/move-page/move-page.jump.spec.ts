@@ -128,10 +128,66 @@ describe('MovePage: the jump card and the lines of the page', () => {
 
   it('says the long jump is to a square, and asks to tap where to land', () => {
     const { el } = jumpMode();
-    expect(plain(el.querySelector('.move__lead')?.textContent)).toContain(
-      'Toque no quadrado onde quer cair.',
+    expect(plain(el.querySelector('app-move-status')?.textContent)).toContain(
+      'Toque no quadrado onde quer cair',
     );
-    expect(plain(el.querySelector('.move__title')?.textContent)).toBe('Saltar Toren');
+    expect(plain(el.querySelector('h1')?.textContent)).toBe('Saltar Toren');
+  });
+
+  it('says a square a large creature holds, off its corner, is taken', () => {
+    const t = jumpMode();
+    t.fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          toren(300),
+          combatant({ id: 'og', label: 'Ogro', col: 10, row: 6, spaceSquares: 2 }),
+        ],
+        currentCombatantId: 'toren',
+        turnGroupIds: ['toren'],
+      }),
+    );
+    t.choose(11, 7);
+    expect(plain(t.el.querySelector('app-move-status')?.textContent)).toContain('Ocupado');
+  });
+
+  it('says a large jumper cannot land over a creature that its space would reach', () => {
+    const t = jumpMode();
+    t.fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          { ...toren(300), spaceSquares: 2 },
+          combatant({ id: 'g2', label: 'Goblin 2', col: 7, row: 7 }),
+        ],
+        currentCombatantId: 'toren',
+        turnGroupIds: ['toren'],
+      }),
+    );
+    t.choose(6, 6);
+    expect(plain(t.el.querySelector('app-move-status')?.textContent)).toContain('Ocupado');
+  });
+
+  it('lets a jump land where a defeated large creature lies, before the answer and after it', () => {
+    const t = jumpMode();
+    const ref = t.fixture.componentRef;
+    const ogre = combatant({ id: 'og', label: 'Ogro', col: 9, row: 6, spaceSquares: 2 });
+    ref.setInput(
+      'encounter',
+      encounter({
+        combatants: [toren(300), { ...ogre, defeated: true }],
+        currentCombatantId: 'toren',
+        turnGroupIds: ['toren'],
+      }),
+    );
+    for (const answer of [null, options(300)]) {
+      ref.setInput('options', answer);
+      t.fixture.detectChanges();
+      t.choose(10, 7);
+      const status = plain(t.el.querySelector('app-move-status')?.textContent);
+      expect(status).toContain('Saltar');
+      expect(status).not.toContain('Ocupado');
+    }
   });
 
   it('refuses the square the jumper stands on', () => {
@@ -174,7 +230,14 @@ describe('MovePage: the jump card and the lines of the page', () => {
     expect(plain(el.querySelector('.status')?.textContent)).toContain(
       'Você sobe sem mudar de quadrado, para agarrar uma borda.',
     );
-    expect(plain(el.querySelector('.move__lead')?.textContent)).not.toContain('Toque');
+    expect(plain(el.querySelector('app-move-status')?.textContent)).not.toContain('Toque');
+  });
+
+  it('has no stop for the keyboard on what is said when the box has no height to keep', () => {
+    const said = (t: { el: HTMLElement }) => t.el.querySelector('.move__talk')!;
+    expect(said(jumpMode()).getAttribute('tabindex')).toBe('0');
+    const high = said(highMode());
+    expect(['tabindex', 'role', 'aria-label'].filter((a) => high.hasAttribute(a))).toEqual([]);
   });
 
   it('says there is no high jump when not even a step fits the movement left', () => {
@@ -196,14 +259,11 @@ describe('MovePage: the jump card and the lines of the page', () => {
     expect(plain(walk.el.querySelector('.move__go')?.textContent)).toContain('Mover para cá');
   });
 
-  it('says how much is left to walk, with the squares, and nothing about squares when jumping', () => {
+  it('asks for a square of the walk in the box', () => {
     const walk = open(300);
-    expect(plain(walk.el.querySelector('.move__lead')?.textContent)).toContain(
-      'Toque num quadrado destacado.',
+    expect(plain(walk.el.querySelector('app-move-status')?.textContent)).toContain(
+      'Toque num quadrado destacado',
     );
-    expect(plain(walk.el.querySelector('.move__lead')?.textContent)).toContain('quadrados');
-    const jump = jumpMode();
-    expect(plain(jump.el.querySelector('.move__lead')?.textContent)).not.toContain('quadrados');
   });
 
   it('keeps the zoom between the first and the last step', () => {

@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { combatant, spellZone } from '../../core/combat/combat-testing';
 import { zoneView, type ZoneView } from '../../core/combat/zones';
-import { decodeVision, type Vision } from '../../core/maps/vision';
+import { decodeVision, type Vision, fightWindow } from '../../core/maps/vision';
 import { visionResponse } from '../../core/maps/vision-testing';
 import { CombatMap, type TokenDrop } from './combat-map';
 import { ZoneLayer } from './zone-layer/zone-layer';
@@ -41,7 +41,7 @@ function setup([columns, rows]: readonly [number, number], mover = me) {
   ref.setInput('rows', rows);
   ref.setInput('fog', seen(columns, rows));
   ref.setInput('combatants', [mover]);
-  ref.setInput('windowed', true);
+  ref.setInput('view', fightWindow(seen(columns, rows), [mover], false));
   ref.setInput('ownMoveId', 'p');
   const drops: TokenDrop[] = [];
   fixture.componentInstance.tokenDrop.subscribe((d) => drops.push(d));
@@ -94,6 +94,12 @@ describe('CombatMap in a window', () => {
       const { fixture, el } = setup([columns, rows], { ...me, col: 2 + by, row: 2 + by });
       fixture.componentRef.setInput('fog', seen(columns, rows, by));
       fixture.componentRef.setInput('isMaster', master);
+      const view = fightWindow(
+        seen(columns, rows, by),
+        [{ ...me, col: 2 + by, row: 2 + by }],
+        master,
+      );
+      fixture.componentRef.setInput('view', view);
       fixture.detectChanges();
       return /Pensantus, coluna -?\d+, linha -?\d+/.exec(el.textContent ?? '')?.[0];
     };
@@ -104,16 +110,16 @@ describe('CombatMap in a window', () => {
 
   for (const map of MAPS) {
     describe(`a drag on a ${map[0]} x ${map[1]} map`, () => {
-      it('says of a drop that its square is not seen, past the edge or inside', () => {
+      it('drops on any square of the window, past the edge or inside', () => {
         const t = setup(map);
         t.drag(-1, 2);
         t.drag(0, 2);
         t.drag(8, 6);
         t.drag(4, 3);
         expect(t.drops).toEqual([
-          { id: 'p', col: -1, row: 2, unseen: true },
-          { id: 'p', col: 0, row: 2, unseen: true },
-          { id: 'p', col: 8, row: 6, unseen: true },
+          { id: 'p', col: -1, row: 2 },
+          { id: 'p', col: 0, row: 2 },
+          { id: 'p', col: 8, row: 6 },
           { id: 'p', col: 4, row: 3 },
         ]);
       });
@@ -124,13 +130,13 @@ describe('CombatMap in a window', () => {
         t.key('ArrowLeft');
         t.key('ArrowLeft');
         t.key('Enter');
-        expect(t.drops).toEqual([{ id: 'p', col: -1, row: 2, unseen: true }]);
+        expect(t.drops).toEqual([{ id: 'p', col: -1, row: 2 }]);
         t.key('ArrowRight');
         t.key('Enter');
         expect(t.drops.at(-1)).toEqual({ id: 'p', col: 3, row: 2 });
       });
 
-      it('takes a big token to the sides of the window, and says when a square of its space is not seen', () => {
+      it('takes a big token to the sides of the window', () => {
         const t = setup(map, big);
         t.send('pointerdown', 2, 2);
         t.send('pointermove', -1, 2);
@@ -141,8 +147,8 @@ describe('CombatMap in a window', () => {
         t.drag(2, 2);
         t.drag(5, 3);
         expect(t.drops).toEqual([
-          { id: 'p', col: -1, row: 2, unseen: true },
-          { id: 'p', col: 6, row: 3, unseen: true },
+          { id: 'p', col: -1, row: 2 },
+          { id: 'p', col: 6, row: 3 },
           { id: 'p', col: 5, row: 3 },
         ]);
       });
@@ -160,7 +166,7 @@ describe('CombatMap in a window', () => {
       [rows]="rows()"
       [fog]="fog()"
       [combatants]="[]"
-      [windowed]="true"
+      [view]="window()"
     >
       <app-zone-layer [columns]="columns()" [rows]="rows()" [zones]="zones" />
     </app-combat-map>
@@ -170,6 +176,7 @@ class WithZone {
   readonly columns = input.required<number>();
   readonly rows = input.required<number>();
   readonly fog = input.required<Vision>();
+  protected readonly window = computed(() => fightWindow(this.fog(), [], false));
   /** A zone of one square on the side of the window's last column but one. */
   readonly zones: ZoneView[] = [
     zoneView(spellZone({ id: 'z', squares: [{ col: 7, row: 2 }] }), {

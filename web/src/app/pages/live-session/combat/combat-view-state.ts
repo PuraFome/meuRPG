@@ -2,6 +2,9 @@ import { vitalsPool } from '../../../core/combat/form-pool';
 import type { MapAim } from '../../../core/combat/target-side';
 import type { RollDie } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { endTurnRefusal, owedDamages } from '../../../core/combat/owed-damage';
+import type { RuleCancelled } from '../../../core/combat/rule-warning';
+import { removeErrorWords } from '../../../core/combat/take-out-errors';
+import { Undecided, endKey } from './turn-holds';
 import {
   ElementRef,
   Injector,
@@ -376,6 +379,7 @@ export abstract class CombatViewStateDirective {
     () =>
       this.vitals().find((v) => v.characterId === this.own()?.characterId)?.hitPointsMax ?? null,
   );
+  protected readonly undecided = inject(Undecided);
   protected readonly ownDown = computed(() => {
     const own = this.own();
     return !!own && isDown(own);
@@ -393,6 +397,22 @@ export abstract class CombatViewStateDirective {
     const e = this.encounter();
     return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${this.turnId()}` : '';
   });
+  protected remove(id: string): Promise<boolean> {
+    return this.calls.run(
+      (e) => this.api.moves.remove(this.campaignId(), e.id, id),
+      removeErrorWords,
+    );
+  }
+
+  /** A call that ends a part: the character's, or `tab`'s on a creature's page. A player's refusal stands by that button. */
+  protected endingRun(
+    call: (e: Encounter) => Promise<Encounter | RuleCancelled>,
+    tab?: MineTab,
+  ): Promise<boolean> {
+    const ends = this.isMaster() ? '' : endKey(tab);
+    return this.calls.run(call, (err) => this.endTurnWords(err), ends);
+  }
+
   /** A refused end of turn of a player who owes a roll says which; `''` leaves the usual words. */
   protected endTurnWords(err: unknown): string {
     const e = this.encounter();
