@@ -429,6 +429,11 @@ describe('the row of the turn', () => {
     expect(rail.style.scrollPaddingTop + rail.style.scrollPaddingBottom).toBe('');
     expect(moves).toEqual([]);
     expect(pageMoves).toBe(0);
+    // A list that goes away with its row held (the window crosses 1280 px) leaves nothing on the rail.
+    await railTo(0);
+    expect(rail.style.scrollPaddingBottom).not.toBe('');
+    f.destroy();
+    expect(rail.style.scrollPaddingTop + rail.style.scrollPaddingBottom).toBe('');
     rail.remove();
   });
 

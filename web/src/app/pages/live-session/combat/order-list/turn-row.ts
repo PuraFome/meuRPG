@@ -76,6 +76,7 @@ export class TurnRow {
     document.addEventListener('scroll', hold, { capture: true, passive: true });
     window.addEventListener('resize', hold);
     destroy.onDestroy(() => {
+      this.release();
       this.observer?.disconnect();
       document.removeEventListener('scroll', hold, true);
       window.removeEventListener('resize', hold);
