@@ -17,7 +17,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 - **Order and turn card:** the player's turn is a 2 px `accent` frame: the token, "Sua vez, Pensantus", "Rodada 3 · Emboscada na estrada · em seguida: Toren" and one line of the character's own numbers ("PV 23 de 23 · CA 12 · 1º ○○○● 2º ○○": hit points, armor class and the slots; never another creature's numbers, RN-20). Off turn the card says whose turn it is and who comes next.
 - **Temporary hit points** are words apart from the hit points, never in the sum, and only while there are some.
   The player's vitals in a fight have the tag "+8 temporários" under the bar, and under the two reserves of a beast form.
-  On the own turn the card's line of numbers has "+8 temporários" after the armor class.
+  On the own turn the card's line of numbers has "+8 temporários" after the armor class, and after the slots where the line is 440 px wide or more.
   The master's order row has "+8 temp." before "24/24", and open it reads "CA 12 · 24 de 24 PV · 8 temporários".
   The master's card "Vez do Pensantus" has a line in the tile of the hit points.
   Another player sees nothing of them.
@@ -25,7 +25,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 - **The player's own block** (`app-own-numbers`): off the turn the card has the hit points, the temporary ones, the armor class and the slots.
   Under 1024 px it is 78 px high in every state, and the slots take the card's whole width; from 1024 px it is one row of 20 px.
   For 8 seconds after a hit its sentence takes the place of the armor class and the slots.
-  The hit points and the armor class have its first row, the temporary points the second, and the slots what is under them.
+  Under 1024 px the block has the hit points and the armor class in its first row, the temporary points under them, then the slots; during a hit the temporary points stand in the first row.
 - **On the own turn** the line of numbers wraps as its numbers need, and on a phone the slots have a line of their own.
   A hit stands beside the hit points, over the temporary ones, the armor class and the slots, and the line keeps its height.
   It has a short form: "7 de dano do Lobo Sombrio", "7 de dano de alguém", "14 de dano de fogo", "ajuste do mestre".
