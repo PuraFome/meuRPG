@@ -4,7 +4,7 @@ import { test } from './diagnostics';
 import { expectScreenPasses } from './a11y-support';
 import { passTurnsTo, passTurnsToAndWait } from './combat-support';
 import { openSessionPage, openSheetTab } from './live-session-support';
-import { askedTable, blockOf, closeQuestion, goblinHits, nav, stripOf, vexHitsGoblin, vexTable } from './players-page-support';
+import { askedTable, beamsTable, blockOf, closeQuestion, fireBeam, goblinHits, nav, stripOf, vexHitsGoblin, vexTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): each state of the pill, the strip, the card's block and the turn's bar.
 
@@ -80,6 +80,19 @@ async function scanHold(browser: Browser, colorScheme: Scheme, width: number): P
   }
 }
 
+async function scanDecide(browser: Browser, colorScheme: Scheme, width: number): Promise<void> {
+  const t = await beamsTable(browser, 'Acessibilidade empurrão', { colorScheme, playerWidth: width });
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    await fireBeam(t.p, 19);
+    await t.p.getByRole('button', { name: 'Encerrar turno' }).click();
+    await expect(t.p.getByRole('alertdialog')).toContainText('Falta decidir');
+    await expectScreenPasses(t.p, `A pergunta que diz o que falta decidir (${colorScheme}, ${width}px)`);
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+}
+
 for (const [scheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
   for (const width of [390, 1280]) {
     test(`a vez e o golpe na página do jogador passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
@@ -93,6 +106,10 @@ for (const [scheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const)
     test(`o motivo junto de "Encerrar turno" passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
       test.setTimeout(240_000);
       await scanHold(browser, scheme, width);
+    });
+    test(`a pergunta que diz o que falta decidir passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
+      test.setTimeout(240_000);
+      await scanDecide(browser, scheme, width);
     });
   }
 }

@@ -5,7 +5,7 @@ import { adjustVitalsRPC, passTurnsTo, passTurnsToAndWait } from './combat-suppo
 import { openConversaTable, say } from './conversa-support';
 import { openSessionPage, showMasterTab } from './live-session-support';
 import { damageCombatantRPC } from './rests-support';
-import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexHitsGoblin, vexTable, wizardTable, wizardWolfTable, wolfTable } from './players-page-support';
+import { askedTable, beamsTable, blockOf, closeQuestion, fireBeam, goblinHits, heightOf, lineOf, nav, stripOf, vexHitsGoblin, vexTable, wizardTable, wizardWolfTable, wolfTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): the table's wait on the tabs away from the fight, what a hit does there and on the
 // card, and the mark of the unread lines after a reload.
@@ -384,3 +384,29 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+test('depois do último raio nenhum raio sobra, e encerrar com um empurrão por decidir diz o nome dele e leva até o cartão', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const t = await beamsTable(browser, 'Empurrão por decidir');
+  const p = t.p;
+  try {
+    await openSessionPage(p, t.campaignId);
+    await fireBeam(p, 19);
+    const first = p.getByTestId('hit-rider').getByRole('button').first();
+    await expect(first, 'a ficha fechou com um empurrão por decidir').toBeFocused();
+    await expect(p.getByText('Rajada Mística: 1 raio restante')).toBeVisible();
+    await fireBeam(p, 2);
+    await expect(p.getByText(/raios? restantes?/)).toHaveCount(0);
+    await p.getByRole('button', { name: 'Encerrar turno' }).click();
+    const question = p.getByRole('alertdialog');
+    await expect(question).toContainText(/Falta decidir: .*Explosão Repulsiva em Capitão Goblin\. Encerrar mesmo\?/);
+    await expect(question).not.toContainText('raio');
+    await expect(question.getByRole('button', { name: 'Decidir' })).toBeFocused();
+    await p.keyboard.press('Enter');
+    await expect(question).toHaveCount(0);
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 1 });
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});

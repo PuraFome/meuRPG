@@ -2,8 +2,9 @@ import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 
 import { rollsTable, pipo, vex, type RollsTable } from './combat-rolls-support';
 import { combatRPC, getEncounterRPC, toren, pensantusAttacks } from './combat-support';
+import { warlockBuild, warlockSheet } from './levelup-support';
 import { openSessionPage } from './live-session-support';
-import { callRPC, pensantus } from './support';
+import { callRPC, pensantus, viaTargetList } from './support';
 
 // The player's own page in a fight (#1920): what the table waits of them and what a hit does. Used by its spec and its accessibility rows.
 
@@ -25,6 +26,31 @@ export const wizardTable = (browser: Browser, name: string, level = 3) => rollsT
 
 /** The wizard with a wolf of theirs, which plays after them. */
 export const wizardWolfTable = (browser: Browser, name: string) => rollsTable(browser, name, pensantus, noShield, { 'Capitão Goblin': 20, Pensantus: 15, 'Lobo Cinzento': 10, 'Goblin 1': 5, 'Goblin 2': 4 }, {}, { creature: { key: 'monster:wolf', name: 'Lobo Cinzento' } });
+
+const warlock = { ...warlockBuild(5), name: 'Brasa' };
+const blasts = warlockSheet[5].featureChoiceKeys.map((key) => key.replace('devils-sight', 'repelling-blast'));
+
+/** A warlock on their own turn, with two beams of Rajada Mística, each of which may push (Explosão Repulsiva). */
+export const beamsTable = (browser: Browser, name: string, look: Look = {}) => rollsTable(browser, name, warlock, { ...warlockSheet[5], featureChoiceKeys: blasts }, { Brasa: 20, 'Capitão Goblin': 10, 'Goblin 1': 5, 'Goblin 2': 4 }, look);
+
+/** One beam of Rajada Mística at the Capitão, typed from the page (Goblin 1 stands beside, so two d20), and its sheet closed. */
+export async function fireBeam(p: Page, face: number): Promise<void> {
+  await p.getByRole('button', { name: /Atacar com Rajada Mística/ }).first().click();
+  const sheet = p.getByRole('dialog');
+  await viaTargetList(p, sheet);
+  await sheet.locator('label', { hasText: 'Capitão Goblin' }).click();
+  await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+  for (const die of ['Primeiro d20', 'Segundo d20']) {
+    await sheet.getByLabel(die).fill(String(face));
+  }
+  await sheet.getByRole('button', { name: /^Confirmar/ }).click();
+  if (face > 10) {
+    await sheet.getByRole('button', { name: /^Rolar \d+d\d+ no app$/ }).click();
+    await expect(sheet.getByTestId('rider-left')).toContainText('Falta decidir');
+  }
+  await sheet.getByRole('button', { name: /Voltar à sua vez|^Fechar$/ }).last().click();
+  await expect(sheet).toHaveCount(0);
+}
 
 /** Goblin 1, which stands beside the player's character (`target`), hits them as a reaction (so it works off its turn) and the master applies `amount`. `faces` are the
  * d20s the master types: two against one who is down. */
