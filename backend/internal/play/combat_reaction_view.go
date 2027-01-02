@@ -189,15 +189,11 @@ func (wv *windowView) reactorOf(w playdb.ReactionWindow) *playdb.Combatant {
 // offerWindows adds the opportunity-attack offers the reader may see, as windows (RN-21): the offer's
 // own calls answer them.
 func (wv *windowView) offerWindows(offers []playdb.OpportunityOffer, windows []*playv1.ReactionWindow, line *waitline.Line) []*playv1.ReactionWindow {
-	// The opportunity attacks are windows too (RN-21): the offer's own calls answer them.
 	for _, o := range offers {
 		mover, ok1 := wv.byID[o.MoverID]
 		reactor, ok2 := wv.byID[o.ReactorID]
-		if o.State != offerPending { // answered, its damage still open: only the mover's player waits, and nobody is named
-			if ok1 && wv.v.owns(mover) && len(windows) == 0 && inTurn(wv.d.enc, mover) { // never the master
-				line.Wait.Master = true
-				line.HoldFirst(reaction.HoldsTurn)
-			}
+		if o.State != offerPending {
+			wv.waitForOfferDamage(mover, ok1, windows, line)
 			continue
 		}
 		var ground grid.Terrain
@@ -212,15 +208,22 @@ func (wv *windowView) offerWindows(offers []playdb.OpportunityOffer, windows []*
 		if !answers && !wv.v.owns(mover) {
 			continue
 		}
+		wv.waitOf(playdb.ReactionWindow{Kind: "opportunity"}, &reactor, answers, &line.Wait)
 		if answers {
 			windows = append(windows, wv.opportunityWindow(o, mover, reactor))
-		}
-		wv.waitOf(playdb.ReactionWindow{Kind: "opportunity"}, &reactor, answers, &line.Wait)
-		if !answers {
+		} else {
 			line.HoldFirst(reaction.HoldsTurn)
 		}
 	}
 	return windows
+}
+
+// waitForOfferDamage tells the mover's player alone of an answered offer whose damage is still open, naming nobody.
+func (wv *windowView) waitForOfferDamage(mover playdb.Combatant, known bool, windows []*playv1.ReactionWindow, line *waitline.Line) {
+	if known && wv.v.owns(mover) && len(windows) == 0 && inTurn(wv.d.enc, mover) { // never the master
+		line.Wait.Master = true
+		line.HoldFirst(reaction.HoldsTurn)
+	}
 }
 
 // revealWindows adds the master's questions about hidden creatures an area hit: the master reads each
