@@ -542,7 +542,10 @@ test('um dano que entra em parte nos PV temporários: o jogador e o mestre leem 
     await card.getByLabel('Dano a aplicar').fill('8');
     await card.getByRole('button', { name: 'Aplicar 8 de dano' }).click();
 
-    await expect(card.getByText(/(Dano de 8 aplicado|8 de dano aplicados), 3 nos PV temporários( \(o dado deu \d+\))?\. Pensantus: 18 de 23 PV · sem temporários\./).first()).toBeVisible();
+    // One line over the form that came back: what was done, and the hit points under it.
+    const line = card.locator('app-npc-result .last');
+    await expect(line).toContainText(/(Dano de 8 aplicado|8 de dano aplicados), 3 nos PV temporários( \(o dado deu \d+\))?\./);
+    await expect(line.locator('small')).toHaveText('Pensantus: 18 de 23 PV · sem temporários');
     // The sentence is said to a screen reader; the tag is gone with the last of them.
     await expect(p.getByText('O Capitão Goblin acertou você: 8 de dano cortante, 3 nos PV temporários.').first()).toBeAttached();
     await expect(p.locator('app-player-vitals').getByText(/\+\d+ temporários/)).toHaveCount(0);
