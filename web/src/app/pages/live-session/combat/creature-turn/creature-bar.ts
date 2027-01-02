@@ -38,7 +38,6 @@ import { EndTurn } from '../turn-panel/end-turn';
           [unread]="unread()"
           [busy]="busy()"
           [hold]="hold()"
-         
           [block]="true"
           (endTurn)="endOwnTurn.emit()"
         />
@@ -54,7 +53,6 @@ import { EndTurn } from '../turn-panel/end-turn';
           [detail]="left()"
           [busy]="busy()"
           [hold]="hold()"
-         
           (asked)="asking.set($event)"
           (endPart)="endPart.emit()"
         />

@@ -24,8 +24,6 @@ import { Undecided } from '../turn-holds';
 import { endTurnIsPrimary } from '../../../../core/combat/combat-options';
 import { cannotAct } from '../../../../core/combat/conditions';
 
-let nextId = 0;
-
 /**
  * "Encerrar turno" of the player (E6-06, E6-14, timeline.md decision 2): an
  * outline while the Ação or the Ação bônus is still available or something is
@@ -127,7 +125,6 @@ let nextId = 0;
   `,
 })
 export class EndTurn {
-  protected readonly id = `end-turn-${nextId++}`;
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly doc = inject(DOCUMENT);
