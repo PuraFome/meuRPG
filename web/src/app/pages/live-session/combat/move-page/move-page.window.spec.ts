@@ -300,6 +300,27 @@ describe('MovePage counts from its window', () => {
     expect(t.map().style.width).toBe('390px');
   });
 
+  it('never shows a chosen size below the whole, and "−" never enlarges', async () => {
+    room = { width: 200, height: 160 };
+    const t = await page(12, 8);
+    await t.press('Aproximar o mapa');
+    expect(t.said()).toMatchObject({ width: '300px', zoom: [false, false] });
+    const measure = async (width: number, height: number) => {
+      room = { width, height };
+      measures.forEach((seen) => seen());
+      await t.fixture.whenStable();
+    };
+    await measure(390, 400);
+    expect(t.said()).toMatchObject({ width: '390px', zoom: [true, false] });
+    await t.press('Afastar o mapa');
+    await measure(200, 160);
+    // The chosen size is kept.
+    expect(t.said()).toMatchObject({ width: '300px', zoom: [false, false] });
+    await measure(390, 400);
+    await t.press('Aproximar o mapa');
+    expect(t.map().style.width).toBe('400px');
+  });
+
   it('opens a large map with no fog whole, on half pixels', async () => {
     room = { width: 396, height: 400 };
     const t = await page(24, 16, false);

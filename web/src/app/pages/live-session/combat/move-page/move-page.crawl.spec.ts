@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import {
   CombatantKind,
   GetMoveOptionsResponseSchema,
+  MoveMode,
   ReachableSquareSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { JumpLimitsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -232,6 +233,18 @@ describe('MovePage: a prone character crawls, and stands up there (#1924)', () =
     t.ref.setInput('optionsFailed', true);
     t.fixture.detectChanges();
     expect(go.classList).not.toContain('move__go--off');
+  });
+
+  it('lights and confirms the squares of a Prone creature in the air that chose "A pé"', () => {
+    const ways = { selected: MoveMode.WALK, walkDft: 300, flyDft: 300, takeOffBlocked: false };
+    const t = setup(brisa({ crawling: false, airborne: true }), { inputs: { ways } });
+    expect(t.map().reach()?.squares).toEqual([{ col: 3, row: 2 }]);
+    const off = () => t.el.querySelector('.move__go')!.classList.contains('move__go--off');
+    t.choose();
+    expect(off()).toBe(false);
+    t.map().choose.emit({ col: 2, row: 2 });
+    t.fixture.detectChanges();
+    expect(off()).toBe(false);
   });
 
   it('turns the row off while the turn waits, with why', () => {
