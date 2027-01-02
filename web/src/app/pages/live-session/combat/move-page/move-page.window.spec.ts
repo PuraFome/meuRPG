@@ -56,13 +56,13 @@ const walled = (columns: number, rows: number) => {
   return create(GetMoveOptionsResponseSchema, { ...options, refused });
 };
 
-async function page(columns: number, rows: number, fog = true, given = options) {
+async function page(columns: number, rows: number, fog = true, given = options, who = me) {
   const states = Array.from({ length: rows }, (_, r) =>
     Array.from({ length: columns }, (_, c) => (c <= 5 && r <= 3 ? 'B' : '.')).join(''),
   );
   const fixture = TestBed.createComponent(MovePage);
   const ref = fixture.componentRef;
-  ref.setInput('encounter', encounter({ gridColumns: columns, gridRows: rows, combatants: [me] }));
+  ref.setInput('encounter', encounter({ gridColumns: columns, gridRows: rows, combatants: [who] }));
   ref.setInput('image', { url: 'map.png', width: columns * 60, height: rows * 60 });
   ref.setInput('mapName', 'Cripta');
   ref.setInput('options', given);
@@ -160,6 +160,24 @@ describe('MovePage counts from its window', () => {
       expect((await t.tap(col, row)).go).toBe(true);
       expect(t.status()).toContain('Sem caminho');
       expect(t.status()).toContain('Um salto não atravessa parede.');
+    }
+  });
+
+  it('says a large creature whose space passes the edge has no way to it, walking and jumping', async () => {
+    const t = await page(6, 4, true, options, { ...me, spaceSquares: 2 });
+    // The corner is on the grid; the space is not.
+    for (const jumping of [false, true]) {
+      if (jumping) {
+        await t.jumpMode();
+      }
+      for (const [col, row] of [
+        [5, 2],
+        [3, 3],
+      ]) {
+        expect((await t.tap(col, row)).go).toBe(true);
+        expect(t.status()).toContain('Sem caminho');
+        expect(t.status()).not.toContain('Longe demais');
+      }
     }
   });
 

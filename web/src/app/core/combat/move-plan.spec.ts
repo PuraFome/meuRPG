@@ -51,6 +51,14 @@ describe("the move page reads the server's options", () => {
   const index = indexOptions(options);
   const grid = { gridColumns: 20, gridRows: 12 };
 
+  it('says a space that passes the edge has no way to it, as its corner off the grid', () => {
+    const sized: (...a: [...Parameters<typeof verdictFor>, side: number]) => unknown = verdictFor;
+    const wall = { kind: 'refused', reason: MoveRefusal.WALL };
+    expect(sized(index, origin, { col: 19, row: 5 }, grid, 2)).toEqual(wall);
+    expect(sized(index, origin, { col: 5, row: 11 }, grid, 2)).toEqual(wall);
+    expect(sized(index, origin, { col: 18, row: 10 }, grid, 2)).not.toEqual(wall);
+  });
+
   it('finds where a square stands in the options', () => {
     expect(verdictFor(index, origin, { col: 7, row: 8 }, grid).kind).toBe('ok');
     expect(verdictFor(index, origin, { col: 8, row: 5 }, grid)).toEqual({
