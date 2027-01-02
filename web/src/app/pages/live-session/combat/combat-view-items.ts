@@ -184,8 +184,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   private readonly endHold = turnHolds({
     encounter: () => this.encounter(),
     isMaster: () => this.isMaster(),
-    own: () => this.own(),
-    ownTurn: () => this.myTurn() && !this.ownDown(),
+    own: () => (this.myTurn() && !this.ownDown() ? this.own() : null),
     creatureTab: () => this.creatureTab(),
     options: () => this.options(),
     creatureOptions: () => this.creatureOptions.data(),

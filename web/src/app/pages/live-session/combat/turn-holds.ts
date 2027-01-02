@@ -14,9 +14,8 @@ import { partIds, type TurnHold, turnHold } from '../../../core/combat/turn-hold
 export interface HoldsContext {
   readonly encounter: () => Encounter | null;
   readonly isMaster: () => boolean;
+  /** The player's character on its own turn and on its feet: its end button is on the page. */
   readonly own: () => Combatant | null | undefined;
-  /** The player's turn, on its feet: its own end button is on the page. */
-  readonly ownTurn: () => boolean;
   readonly creatureTab: () => MineTab | null | undefined;
   readonly options: () => GetTurnOptionsResponse | null;
   readonly creatureOptions: () => ReadonlyMap<string, GetTurnOptionsResponse>;
@@ -35,7 +34,7 @@ export class Undecided {
 function ending(ctx: HoldsContext): readonly Combatant[] | null {
   const tab = ctx.creatureTab();
   const me = ctx.own();
-  const own = me && ctx.ownTurn() && !ctx.isMaster() ? [me] : null;
+  const own = me && !ctx.isMaster() ? [me] : null;
   if (!tab) {
     return own;
   }
