@@ -2001,10 +2001,8 @@ async function scanGroupCheckScreens(browser: Browser, colorScheme: 'light' | 'd
     await expect(open).toContainText('1 de 1 responderam');
     await expectScreenPasses(m, `O teste em grupo aberto do mestre ${where}`);
     await open.getByRole('button', { name: 'Encerrar o teste' }).click();
-    await expect(sheet.getByTestId('group-wait')).toHaveCount(0);
-    await expect(sheet.getByText('O resultado fica com o mestre.')).toBeVisible();
-    await expectScreenPasses(p, `O teste em grupo, o resultado ${where}`);
-    await closeSheet(sheet);
+    // The end closes the sheet of the page that rolled: its result was scanned while it waited.
+    await expect(sheet).toHaveCount(0);
 
     // A check the master ends with no answer: the sheet goes and the card says why.
     await m.getByRole('button', { name: 'Pedir teste em grupo' }).click();
