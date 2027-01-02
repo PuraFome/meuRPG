@@ -9,7 +9,10 @@ import { onTestFinished, vi } from 'vitest';
 
 import { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
-import { type GetTurnOptionsResponse } from '../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  GetMoveOptionsResponseSchema,
+  type GetTurnOptionsResponse,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import { TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { TableRulesClient } from '../../../core/campaigns/table-rules';
 import { anyCallCombatClient } from '../../../core/combat/combat-client-testing';
@@ -118,6 +121,11 @@ export function mountCombatView(opts: MountOptions) {
         return async (...args: unknown[]) => {
           calls.push({ name, args });
           return { ...emptyOptions(), ...opts.turnOptions?.(args[2] as string) };
+        };
+      case 'moveOptions':
+        return async (...args: unknown[]) => {
+          calls.push({ name, args });
+          return create(GetMoveOptionsResponseSchema);
         };
       // These two answer with the combat itself, as the client does.
       case 'get':
