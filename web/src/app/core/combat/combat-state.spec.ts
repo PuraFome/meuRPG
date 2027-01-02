@@ -261,6 +261,16 @@ describe('CombatState', () => {
     expect(dead.actionUsed).toBe(true);
   });
 
+  it('reads the fight when the told groups say that the turn begins shared (#1907)', () => {
+    const state = new CombatState();
+    const sharedTurnGroups = [{ combatantIds: ['a', 'b'] }] as never;
+    // A player has no total of an NPC to compare.
+    const combatants = two.map((c) => ({ ...c, initiative: undefined }));
+    state.apply(encounter({ combatants, sharedTurnGroups }));
+    const turn = { encounterId: 'enc', round: 1, currentCombatantId: 'a', masterTurn: false };
+    expect(state.applyTurn(turn)).toBe(false);
+  });
+
   it('drops a read that started before turn_changed, which the read may not show, and says to read again', () => {
     const state = new CombatState();
     state.apply(encounter({ combatants: two, currentCombatantId: 'a', round: 1 }));

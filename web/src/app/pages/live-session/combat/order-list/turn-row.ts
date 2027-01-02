@@ -17,6 +17,8 @@ const GAP = 16;
 const CLOSABLE = '.row__open, .row--under, .rows';
 const HELD = ['mo-held', 'mo-held--top', 'mo-held--bottom'];
 
+type Edge = 'top' | 'bottom';
+
 /** Who was on turn, and in which round. */
 interface Turn {
   readonly round: number;
@@ -156,7 +158,7 @@ export class TurnRow {
     return !(closed && item.contains(closed)) && !item.querySelector(ASKING);
   }
 
-  private stick(list: HTMLElement, item: HTMLElement): 'top' | 'bottom' | null {
+  private stick(list: HTMLElement, item: HTMLElement): Edge | null {
     const scroller = scrollerOf(list);
     const view = viewOf(scroller);
     const box = item.getBoundingClientRect();
@@ -183,7 +185,8 @@ export class TurnRow {
     this.shut = Array.from(item.querySelectorAll('.row__head[aria-expanded="true"]'));
     this.shut.forEach((head) => head.setAttribute('aria-expanded', 'false'));
     this.roomed.style[side] = `${margin + Math.max(0, box.height - closed)}px`;
-    this.padded = pin(item, scroller, view, edge, closed);
+    this.padded = scroller;
+    pin(item, scroller, edge, closed);
     return edge;
   }
 
@@ -210,39 +213,26 @@ export class TurnRow {
   }
 }
 
-/** Sticks the held row at the edge of the view, and gives what scrolls it the room beside it: what was padded, if any. */
-function pin(
-  item: HTMLElement,
-  scroller: HTMLElement | null,
-  view: Pick<DOMRect, 'top' | 'bottom'>,
-  edge: 'top' | 'bottom',
-  closed: number,
-): HTMLElement | null {
+/** Sticks the held row at an edge of the view, and gives what scrolls it, if not the page, the room beside it. */
+function pin(item: HTMLElement, scroller: HTMLElement | null, edge: Edge, closed: number): void {
   // A sticky row's edges are those of what scrolls it, less its padding; the window's, where the page scrolls.
   const frame = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
   const style = scroller && getComputedStyle(scroller);
-  const over = view.top - frame.top;
-  const under = frame.bottom - view.bottom;
-  item.style.top = `${over - (parseFloat(style?.paddingTop ?? '') || 0)}px`;
-  item.style.bottom = `${under - (parseFloat(style?.paddingBottom ?? '') || 0)}px`;
-  if (scroller) {
-    const inset = edge === 'top' ? 'scrollPaddingTop' : 'scrollPaddingBottom';
-    scroller.style[inset] = `${closed + GAP + (edge === 'top' ? over : under)}px`;
-  }
-  return scroller;
+  const view = viewOf(scroller);
+  const room = { top: view.top - frame.top, bottom: frame.bottom - view.bottom };
+  item.style.top = `${room.top - (parseFloat(style?.paddingTop ?? '') || 0)}px`;
+  item.style.bottom = `${room.bottom - (parseFloat(style?.paddingBottom ?? '') || 0)}px`;
+  scroller?.style.setProperty(`scroll-padding-${edge}`, `${closed + GAP + room[edge]}px`);
 }
 
-const listScrolls = (list: HTMLElement) => getComputedStyle(list).overflowY !== 'visible';
+const listScrolls = (list: HTMLElement) => scrollerOf(list) === list;
 
-/** What scrolls the list: the list itself, else its nearest ancestor that does (the rail's panels), else `null`, the page. */
-function scrollerOf(list: HTMLElement): HTMLElement | null {
-  let e: HTMLElement | null = list;
-  if (!listScrolls(list)) {
-    do {
-      e = e.parentElement;
-    } while (e && e !== document.body && !/auto|scroll|hidden/.test(getComputedStyle(e).overflowY));
+/** What scrolls the list: itself, else its nearest ancestor that does (the rail's panels), else `null`, the page. */
+function scrollerOf(e: HTMLElement | null): HTMLElement | null {
+  if (!e || e === document.body) {
+    return null;
   }
-  return e === document.body ? null : e;
+  return /auto|scroll|hidden/.test(getComputedStyle(e).overflowY) ? e : scrollerOf(e.parentElement);
 }
 
 const sameTurn = (was: Turn | null, now: Turn) =>
@@ -258,11 +248,7 @@ function viewOf(scroller: HTMLElement | null): Pick<DOMRect, 'top' | 'bottom'> {
   return {
     top: Math.max(box?.top ?? 0, bar('.app-bar')?.bottom ?? 0),
     // With the page at its top a column ends under the window's edge.
-    bottom: Math.min(
-      box?.bottom ?? window.innerHeight,
-      bar('.phone__bar')?.top ?? window.innerHeight,
-      window.innerHeight,
-    ),
+    bottom: Math.min(box?.bottom ?? Infinity, bar('.phone__bar')?.top ?? Infinity, innerHeight),
   };
 }
 

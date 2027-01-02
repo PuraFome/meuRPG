@@ -28,6 +28,8 @@ export function kindsOf(list: readonly Combatant[]): Combatant[][] {
 export const namedByKind = (list: readonly Combatant[]) =>
   listNames(kindsOf(list).map((kind) => groupLabel(kind.map((c) => c.label))));
 
+const isNpc = (c: Combatant) => c.kind === CombatantKind.NPC;
+
 /**
  * Who has no square (#1683), the master's alone. Before the combat begins it says where the app will put each NPC; once it
  * runs, who is off the map. A player's character or creature only enters the map when the master places it.
@@ -74,7 +76,7 @@ export const namedByKind = (list: readonly Combatant[]) =>
         <div class="body">
           <p>
             <strong
-              >{{ named(g.list) }} {{ g.list.length > 1 ? g.many : g.one }} fora do mapa{{ g.end }}</strong
+              >{{ named(g.list) }} {{ g.list.length > 1 ? g.many : g.one }} fora do mapa{{ g.why ? ':' : '.' }}</strong
             >
             {{ g.why }}
           </p>
@@ -139,12 +141,8 @@ export class UnplacedNotice {
   protected readonly setup = computed(() => this.encounter().status === EncounterStatus.SETUP);
   protected readonly creature = CombatantKind.CREATURE;
   /** Whom the server never places by itself: the players' characters and creatures. */
-  protected readonly ofPlayers = computed(() =>
-    this.unplaced().filter((c) => c.kind !== CombatantKind.NPC),
-  );
-  private readonly npcs = computed(() =>
-    this.unplaced().filter((c) => c.kind === CombatantKind.NPC),
-  );
+  protected readonly ofPlayers = computed(() => this.unplaced().filter((c) => !isNpc(c)));
+  private readonly npcs = computed(() => this.unplaced().filter(isNpc));
   /** Before the fight, those the app places when it begins. */
   protected readonly waiting = computed(() =>
     this.setup() ? this.npcs().filter((c) => !this.refused().has(c.id)) : [],
@@ -159,11 +157,10 @@ export class UnplacedNotice {
         list: full,
         one: 'ficou',
         many: 'ficaram',
-        end: ':',
         why: 'não há quadrado livre.',
         button: 'Tentar de novo',
       },
-      { list: off, one: 'está', many: 'estão', end: '.', why: '', button: `Colocar ${button}` },
+      { list: off, one: 'está', many: 'estão', why: '', button: `Colocar ${button}` },
     ].filter((g) => g.list.length > 0);
   });
   /** A player's character has a square, so an ally goes beside it. */

@@ -228,6 +228,19 @@ describe("OrderList with a player's creatures (E9-12)", () => {
   }
   const text = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim();
 
+  it('marks in the folded strip each member of the group whose part is open (#1907)', () => {
+    const { el, fixture } = setup();
+    fixture.componentRef.setInput('folded', true);
+    const onTurn = (...wolves: ReturnType<typeof wolf>[]) => {
+      const e = { ...fixture.componentInstance.encounter(), combatants: [salvia, ...wolves] };
+      fixture.componentRef.setInput('encounter', e);
+      fixture.detectChanges();
+      return el.querySelectorAll('.strip__token[aria-label*="é a vez"]').length;
+    };
+    expect(onTurn(wolf(1), wolf(2))).toBe(2);
+    expect(onTurn(wolf(1), { ...wolf(2), turnPartEnded: true })).toBe(1);
+  });
+
   it('draws a creature as a dashed round token, with whose it is, in a box named for the group, and a legend', () => {
     const { el } = setup();
     expect(el.querySelectorAll('.row__token.tk--creature').length).toBe(2);
