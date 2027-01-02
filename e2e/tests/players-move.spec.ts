@@ -387,6 +387,19 @@ const postures = [
   },
 ];
 
+/** The page is still settling while two reads in a row differ. */
+async function settled(p: Page): Promise<void> {
+  let last = "";
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await still(p));
+      const same = now === last;
+      last = now;
+      return same;
+    })
+    .toBe(true);
+}
+
 for (const viewport of phones) {
   for (const posture of postures) {
     test(
@@ -434,16 +447,7 @@ for (const viewport of phones) {
             await tapSquare(t.p, col, row);
           };
           await top();
-          // The page is still settling while two reads in a row differ.
-          let last = "";
-          await expect
-            .poll(async () => {
-              const now = JSON.stringify(await still(t.p));
-              const settled = now === last;
-              last = now;
-              return settled;
-            })
-            .toBe(true);
+          await settled(t.p);
           const before = await still(t.p);
           const go = t.p.getByRole("button", { name: "Mover para cá" });
           const unmoved = async (said: string) => {
@@ -512,11 +516,15 @@ for (const viewport of phones) {
       try {
         await openSessionPage(t.p, t.campaignId);
         await t.p.getByRole("button", { name: "Mover", exact: true }).click();
-        for (const [way, button] of [
-          ["Andar", "Mover para cá"],
-          ["Saltar", "Saltar para cá"],
+        for (const [way, title, button] of [
+          ["Andar", "Mover Pensantus", "Mover para cá"],
+          ["Saltar", "Saltar Pensantus", "Saltar para cá"],
         ]) {
           await pickRadio(t.p, way);
+          await expect(
+            t.p.getByRole("heading", { name: title }),
+          ).toBeVisible();
+          await settled(t.p);
           await tapSquare(t.p, 4, 7);
           const go = t.p.getByRole("button", { name: button });
           await expect(go).toBeEnabled();
@@ -538,6 +546,10 @@ for (const viewport of phones) {
         const under = (await boxOf(left)).y >= title.y + title.height - 0.5;
         expect(under).toBe(viewport.width === 320);
         await pickRadio(t.p, "Andar");
+        await expect(
+          t.p.getByRole("heading", { name: "Mover Pensantus" }),
+        ).toBeVisible();
+        await settled(t.p);
         await tapSquare(t.p, 4, 7);
         await expect(
           t.p.getByRole("button", { name: "Mover para cá" }),
