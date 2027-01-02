@@ -520,16 +520,14 @@ for (const viewport of phones) {
           await noScroll(t.p);
           await expect(go).toBeInViewport({ ratio: 1 });
         }
-        if (viewport.width === 320) {
-          const title = await boxOf(
-            t.p.getByRole("heading", { name: "Saltar Pensantus" }),
-          );
-          const left = t.p.locator(".bar__left");
-          await expect(left).toHaveText(/^Restam\s\d+,\d\sm$/);
-          expect((await boxOf(left)).y).toBeGreaterThanOrEqual(
-            title.y + title.height - 0.5,
-          );
-        }
+        // At 320 px "Restam" has its own line, under the title.
+        const title = await boxOf(
+          t.p.getByRole("heading", { name: "Saltar Pensantus" }),
+        );
+        const left = t.p.locator(".bar__left");
+        await expect(left).toHaveText(/^Restam\s\d+,\d\sm$/);
+        const under = (await boxOf(left)).y >= title.y + title.height - 0.5;
+        expect(under).toBe(viewport.width === 320);
       } finally {
         await t.done();
       }
