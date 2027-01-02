@@ -73,8 +73,8 @@ function startOfTurn(c: Combatant, acts: boolean): Combatant {
 }
 
 /**
- * Who starts a fresh economy when the turn passes to `currentId`: it, and whoever has its initiative total, of any kind (a
- * joint turn: the server's groups go by the total alone). A commanded creature has no total here.
+ * Whether `c` takes the turn that begins with `currentId`: it is that combatant, or it has its initiative total, of any
+ * kind (a joint turn: the server's groups go by the total alone). A commanded creature has no total here.
  */
 function takesTurn(e: Encounter, currentId: string, c: Combatant): boolean {
   if (c.id === currentId) {
@@ -82,6 +82,22 @@ function takesTurn(e: Encounter, currentId: string, c: Combatant): boolean {
   }
   const total = e.combatants.find((x) => x.id === currentId)?.initiative;
   return !c.actsOnOwnerBonus && total !== undefined && c.initiative === total;
+}
+
+/**
+ * Whether the turn that begins is shared, as far as this page can tell: the server says who is in it (`turn_group_ids`), so
+ * it is read. A defeated combatant is not in it. A player is given no current combatant for a group of NPCs alone.
+ */
+function beginsShared(e: Encounter, turn: TurnChange): boolean {
+  const currentId = turn.currentCombatantId;
+  if (!currentId) {
+    return !turn.masterTurn;
+  }
+  // A player has no total of an NPC: the groups the server told this page say it too (RN-20).
+  return (
+    e.sharedTurnGroups.some((g) => g.combatantIds.includes(currentId)) ||
+    e.combatants.some((c) => c.id !== currentId && !c.defeated && takesTurn(e, currentId, c))
+  );
 }
 
 /**
@@ -433,7 +449,7 @@ export class CombatState {
    * combatant who is down, whose start of turn (the death save due) the server sets and the event does not carry, or the
    * turn that ends or begins may be that of a commanded creature's owner (`passesCommandedTurn`), or it begins a new round
    * while a corrected initiative waits (the server puts the waiting totals in force with the round, and the event does not
-   * carry them).
+   * carry them), or the turn that begins is shared (`beginsShared`: the event does not say who is in it).
    * It patches in place only the very next revision, or an event with no number (a player on a fog map), and only a turn that
    * moves on: a part that ended inside a joint turn is read again.
    */
@@ -465,6 +481,9 @@ export class CombatState {
     if (turn.round === e.round && e.turnGroupIds.includes(turn.currentCombatantId)) {
       return turn.currentCombatantId === e.currentCombatantId;
     }
+    if (beginsShared(e, turn)) {
+      return false;
+    }
     this.patched++;
     this.encounter.set({
       ...e,
@@ -475,7 +494,7 @@ export class CombatState {
       masterTurn: turn.masterTurn,
       // The group belongs to the turn that ended; until the combat is read again the turn is the current combatant's.
       turnGroupIds: [],
-      combatants: e.combatants.map((c) => startOfTurn(c, takesTurn(e, turn.currentCombatantId, c))),
+      combatants: e.combatants.map((c) => startOfTurn(c, c.id === turn.currentCombatantId)),
     });
     this.turnLeft.follow(this.encounter());
     return true;

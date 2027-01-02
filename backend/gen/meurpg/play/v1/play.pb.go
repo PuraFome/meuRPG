@@ -1924,8 +1924,13 @@ type CharacterVitals struct {
 	// rule that hides death saves (DeathSaveVisibility) holds for every other player, who gets no
 	// vitals of the character.
 	DeathFailures int32 `protobuf:"varint,109,opt,name=death_failures,json=deathFailures,proto3" json:"death_failures,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The passive Perception on the character's sheet (DerivedSheet.passive_perception):
+	// the sheet's own number, with nothing of the light where the character stands.
+	// Read as the rest of the vitals: by the master, whose "Grupo" panel lists
+	// everyone's, and by the character's own player.
+	PassivePerception int32 `protobuf:"varint,110,opt,name=passive_perception,json=passivePerception,proto3" json:"passive_perception,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CharacterVitals) Reset() {
@@ -2150,6 +2155,13 @@ func (x *CharacterVitals) GetDeathSuccesses() int32 {
 func (x *CharacterVitals) GetDeathFailures() int32 {
 	if x != nil {
 		return x.DeathFailures
+	}
+	return 0
+}
+
+func (x *CharacterVitals) GetPassivePerception() int32 {
+	if x != nil {
+		return x.PassivePerception
 	}
 	return 0
 }
@@ -6689,7 +6701,7 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\baudience\x18\a \x01(\v2\x1d.meurpg.play.v1.ImageAudienceR\baudience\"a\n" +
 	"\rImageAudience\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.meurpg.play.v1.ImageAudienceKindR\x04kind\x12\x19\n" +
-	"\buser_ids\x18\x02 \x03(\tR\auserIds\"\xc2\v\n" +
+	"\buser_ids\x18\x02 \x03(\tR\auserIds\"\xf1\v\n" +
 	"\x0fCharacterVitals\x12!\n" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12$\n" +
@@ -6723,7 +6735,8 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\x0farmor_class_min\x18j \x01(\x05R\rarmorClassMin\x12!\n" +
 	"\fprepare_open\x18k \x01(\bR\vprepareOpen\x12'\n" +
 	"\x0fdeath_successes\x18l \x01(\x05R\x0edeathSuccesses\x12%\n" +
-	"\x0edeath_failures\x18m \x01(\x05R\rdeathFailures\x1aC\n" +
+	"\x0edeath_failures\x18m \x01(\x05R\rdeathFailures\x12-\n" +
+	"\x12passive_perception\x18n \x01(\x05R\x11passivePerception\x1aC\n" +
 	"\x15HitDiceUsedByDieEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xb4\x01\n" +

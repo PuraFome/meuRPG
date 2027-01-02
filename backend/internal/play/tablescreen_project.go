@@ -157,18 +157,7 @@ func (s *Service) projectCombat(ctx context.Context, tv authz.Membership, sessio
 	if err != nil {
 		return err
 	}
-	out := &playv1.TvCombat{Round: enc.GetRound(), MastersTurn: enc.GetMasterTurn()}
-	onTurn := map[string]bool{enc.GetCurrentCombatantId(): enc.GetCurrentCombatantId() != ""}
-	for _, id := range enc.GetTurnGroupIds() {
-		onTurn[id] = true
-	}
-	for _, c := range enc.GetCombatants() {
-		out.Order = append(out.Order, &playv1.TvCombatant{
-			Name: c.GetLabel(), Initial: initialOf(c.GetLabel()), State: apiwords.TVState(c.GetState()),
-			OnTurn: onTurn[c.GetId()], IsPlayer: c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER,
-			AwaitsInitiative: tvstage.AwaitsInitiative(c),
-		})
-	}
+	out := &playv1.TvCombat{Round: enc.GetRound(), MastersTurn: enc.GetMasterTurn(), Order: tvOrder(enc)}
 	if out.Log, err = s.tvLog(ctx, tv, d.enc.ID); err != nil {
 		return err
 	}
@@ -179,6 +168,24 @@ func (s *Service) projectCombat(ctx context.Context, tv authz.Membership, sessio
 	}
 	stage.Body = &playv1.TableScreenStage_Combat{Combat: out}
 	return nil
+}
+
+// tvOrder is the order of the table screen, out of the players' copy of the encounter. It marks who is on turn and
+// reads nothing of who will act together (shared_turn_groups): the screen says a shared turn only while it runs.
+func tvOrder(enc *playv1.Encounter) []*playv1.TvCombatant {
+	onTurn := map[string]bool{enc.GetCurrentCombatantId(): enc.GetCurrentCombatantId() != ""}
+	for _, id := range enc.GetTurnGroupIds() {
+		onTurn[id] = true
+	}
+	var out []*playv1.TvCombatant
+	for _, c := range enc.GetCombatants() {
+		out = append(out, &playv1.TvCombatant{
+			Name: c.GetLabel(), Initial: initialOf(c.GetLabel()), State: apiwords.TVState(c.GetState()),
+			OnTurn: onTurn[c.GetId()], IsPlayer: c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER,
+			AwaitsInitiative: tvstage.AwaitsInitiative(c),
+		})
+	}
+	return out
 }
 
 // initialOf is the first letter of a name, upper case.

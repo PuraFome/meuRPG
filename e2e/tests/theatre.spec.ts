@@ -42,8 +42,8 @@ test(
       await expect(m.getByText('Os NPCs rolaram sozinhos.')).toBeVisible();
       const started = await getEncounterRPC(m, campaignId);
       expect((started as { mode?: string }).mode).toBe('ENCOUNTER_MODE_THEATRE');
-      // Nobody has a square: no "Sem quadrado no mapa" warning, no map card.
-      await expect(m.getByText('Sem quadrado no mapa.')).toHaveCount(0);
+      // nobody has a square: no "sem quadrado no mapa" notice, no map card.
+      await expect(m.getByText(/sem quadrado no mapa/i)).toHaveCount(0);
       await expect(m.getByRole('button', { name: 'Ver mapa' })).toHaveCount(0);
 
       // The dialog starts the NPCs hidden (question 31): the master reveals them, as he would on screen.

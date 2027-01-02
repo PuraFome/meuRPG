@@ -186,7 +186,7 @@ describe('combat errors', () => {
       'Esse quadrado é uma parede: ninguém fica dentro dele.',
     );
     expect(blockedMessage({ reason: EncounterBlockedReason.NO_FREE_SQUARE } as never)).toBe(
-      'Não há quadrado livre longe dos jogadores neste mapa.',
+      'Não há quadrado livre neste mapa.',
     );
     expect(blockedMessage({ reason: EncounterBlockedReason.TARGET_DEAD } as never)).toBe(
       'Não dá para curar quem já morreu.',

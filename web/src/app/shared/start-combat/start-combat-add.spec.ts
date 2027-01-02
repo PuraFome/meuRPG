@@ -4,13 +4,14 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
 
 import { DiceMode, DicePreference } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import { CombatantSide } from '../../../gen/meurpg/play/v1/combat_pb';
 import { CharacterKind } from '../../../gen/meurpg/characters/v1/characters_pb';
 import { CampaignsService } from '../../core/campaigns/campaigns.service';
 import { TableRulesClient } from '../../core/campaigns/table-rules';
 import { CombatClient } from '../../core/combat/combat-client';
 import { encounter } from '../../core/combat/combat-testing';
 import { CreaturesClient } from '../../core/creatures/creatures-client';
-import { FakeCreaturesClient } from '../../core/creatures/creatures-testing';
+import { FakeCreaturesClient, flat } from '../../core/creatures/creatures-testing';
 import { BANDIT, GOBLIN } from '../../core/encounters/encounters-testing';
 import { RosterClient } from '../../core/maps/roster-client';
 import { CreaturePick } from '../creature-pick/creature-pick';
@@ -132,6 +133,18 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     return { el, settle, pick, cmp, go };
   }
 
+  it('"Adicionar combatentes" counts the campaign NPCs and the picked creatures together', async () => {
+    const { el, settle, pick, cmp } = await setup();
+    const count = () => flat(el.querySelector('#npcs-title + .sec__count'));
+    expect(count()).toContain('0 NPCs no combate');
+    pick().picked.emit(GOBLIN);
+    await settle();
+    expect(count()).toContain('1 NPC no combate');
+    cmp.setCount('npc-1', 2);
+    await settle();
+    expect(count()).toContain('3 NPCs no combate');
+  });
+
   it('two Goblins enable "Adicionar" and call addMonsters once with count 2, never add', async () => {
     const { el, settle, pick, go } = await setup();
     expect(el.querySelector('.dlg__go--off')).not.toBeNull();
@@ -160,6 +173,44 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     expect(adds).toHaveLength(1);
     expect(adds[0].specs).toMatchObject([{ characterId: 'npc-1', count: 1 }]);
     expect(monsterCalls).toHaveLength(1);
+  });
+
+  it('ticks "Aliado" when the word is tapped (#1683)', async () => {
+    const { el, settle, cmp } = await setup();
+    cmp.setCount('npc-1', 1);
+    await settle();
+    const word = Array.from(el.querySelectorAll<HTMLElement>('app-npc-row .ally span')).find(
+      (s) => flat(s) === 'Aliado',
+    )!;
+    word.click();
+    await settle();
+    expect(el.querySelector<HTMLInputElement>('app-npc-row .ally input')!.checked).toBe(true);
+  });
+
+  it('sends an ally on the party’s side, shown, unless the master hid it again (#1683)', async () => {
+    const { el, settle, pick, cmp, go } = await setup();
+    cmp.setCount('npc-1', 1);
+    pick().picked.emit(GOBLIN);
+    await settle();
+    const npcRow = () => el.querySelector('app-npc-row')!;
+    const tick = async (name: string) => {
+      Array.from(el.querySelectorAll<HTMLInputElement>('app-npc-row input'))
+        .find((i) => i.parentElement!.textContent!.includes(`Aliado: ${name}`))!
+        .click();
+      await settle();
+    };
+    await tick('Guarda');
+    expect(flat(npcRow().querySelector('.word'))).toBe('À vista no início');
+    expect(flat(npcRow())).toContain('Luta do lado do grupo.');
+    await tick('Guarda');
+    expect(flat(npcRow().querySelector('.word'))).toBe('Escondido no início');
+    await tick('Guarda');
+    await tick('Goblin');
+    el.querySelector<HTMLButtonElement>('[aria-label="Escondido no início: Goblin"]')!.click();
+    await settle();
+    await go();
+    expect(adds[0].specs).toMatchObject([{ side: CombatantSide.PARTY, hidden: false }]);
+    expect(monsterCalls[0]).toMatchObject({ side: CombatantSide.PARTY, hidden: true });
   });
 
   it('a retry after a failure reuses the key of what did not enter', async () => {

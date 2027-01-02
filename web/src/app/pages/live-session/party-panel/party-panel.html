@@ -15,6 +15,7 @@
       aqui.
     </p>
   } @else {
+    <app-party-passive [party]="party()" />
     <ul class="party__list">
       @for (v of party(); track v.characterId) {
         <li class="member">

@@ -132,7 +132,10 @@ describe('NpcCard: the two tabs', () => {
   it('says the concentration under the chips, on both tabs, and nothing without one', () => {
     const f = render(cast(), caster({ concentrationSpellNamePt: 'Escudo da Fé' }));
     expect(text(el(f).querySelector('.conc'))).toContain('Concentração: Escudo da Fé');
-    expect(el(f).querySelector('.conc')!.closest('[role="tabpanel"]')).toBeNull();
+    for (const name of ['Magias', 'Ataques']) {
+      click(f, tab(f, name));
+      expect(el(f).querySelector('.conc')!.closest('[hidden]'), name).toBeNull();
+    }
     expect(render(cast()).nativeElement.querySelector('.conc')).toBeNull();
   });
 

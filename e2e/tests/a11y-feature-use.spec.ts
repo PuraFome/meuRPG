@@ -28,6 +28,17 @@ async function scanEffectsScreens(browser: Browser, colorScheme: 'light' | 'dark
   const { m } = t;
   const dialog = (name: string | RegExp) => m.getByRole('dialog', { name });
   try {
+    // A closed row of the order reads its conditions on a line of its own under the head (on a phone the order is a tab).
+    await openSessionPage(m, t.campaignId);
+    const conditions = m.getByRole('list', { name: 'Condições de Goblin 2' });
+    const orderTab = m.getByRole('tab', { name: /^Ordem/ });
+    await conditions.or(orderTab).first().waitFor();
+    if (await orderTab.isVisible()) {
+      await orderTab.click();
+    }
+    await expect(conditions).toBeVisible();
+    await expectScreenPasses(m, `A ordem, as condições sob a linha fechada ${where}`);
+
     const panel = await openPanel(t);
     await expectScreenPasses(m, `Efeitos em jogo, o painel e o relógio ${where}`);
 
@@ -86,6 +97,8 @@ async function scanEffectsOutsideScreens(browser: Browser, colorScheme: 'light' 
     await startSessionRPC(m, campaignId);
     await setExhaustionRPC(m, campaignId, table.characterId, 2, 0);
     await openSessionPage(m, campaignId, 'grupo');
+    // The party's passive Perception, over the rows of "Grupo", is in every scan of this tab.
+    await expect(m.getByRole('list', { name: 'Percepção passiva de cada personagem' })).toBeVisible();
     const panel = m.getByRole('region', { name: 'Efeitos em jogo' });
     await expect(panel.getByText('Nenhum efeito nos personagens agora.')).toBeVisible();
     await expectScreenPasses(m, `Efeitos fora do combate, o painel e "Passar o tempo" ${where}`);

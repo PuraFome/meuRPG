@@ -2,8 +2,10 @@ import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { combatRPC, getEncounterRPC, toren, torenSheet } from './combat-support';
+import { thirdPlayer, type TrapTable } from './trap-support';
 import { endPartRPC, beginJointCombat, jointTable } from './joint-turn-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
 import { newSignedInContext, viaTargetList } from './support';
 
 // The joint turn on screen (MR-013, RN-19, RN-20): combatants adjacent in the
@@ -143,6 +145,102 @@ test(
       if (campaignId) {
         await endOpenSessionRPC(m, campaignId).catch(() => undefined);
       }
+      await master.close();
+      await player.close();
+    }
+  },
+);
+
+test(
+  'o jogador encerra o turno e o turno conjunto seguinte, com o personagem de outro jogador, é nomeado nas telas já abertas',
+  { tag: ['@MR-013', '@RN-19'] },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    let closeOther: (() => Promise<void>) | undefined;
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      const joint = await jointTable(m, p, `Turno de outro ${Date.now()}`);
+      campaignId = joint.table.campaignId;
+      const other = await thirdPlayer(browser, { m, campaignId } as TrapTable, toren, torenSheet);
+      closeOther = other.close;
+      await beginJointCombat(m, joint, 'Toren', 'Pensantus');
+
+      // Every page is open before the act, and none is reloaded.
+      await m.goto(`/campaigns/${campaignId}/session`);
+      await openSessionPage(p, campaignId);
+      await openSessionPage(other.page, campaignId);
+      await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
+      await expect(m.getByRole('button', { name: 'Próximo turno' })).toBeVisible();
+      await expect(m.getByRole('region', { name: /^Turno conjunto: / })).toHaveCount(0);
+      await expect(other.page.getByRole('heading', { name: 'Vez do Pensantus' })).toBeVisible();
+
+      // The action is still there, so ending asks first.
+      await p.getByRole('button', { name: 'Encerrar turno' }).click();
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Encerrar turno' }).click();
+
+      const both = '(Brisa e Toren|Toren e Brisa)';
+      await expect(m.getByRole('heading', { name: new RegExp(`^Turno conjunto: ${both}$`) })).toBeVisible();
+      await expect(m.getByRole('button', { name: 'Próximo turno' })).toHaveAttribute('aria-disabled', 'true');
+      await expect(p.getByRole('heading', { name: new RegExp(`^Vez de ${both}$`) })).toBeVisible();
+      await expect(other.page.getByRole('heading', { name: 'Sua vez, Toren' })).toBeVisible();
+      await expect(other.page.getByText('Turno conjunto com Brisa')).toBeVisible();
+    } finally {
+      // With no campaign yet the list is refused, and the call returns by itself.
+      await endOpenSessionRPC(m, campaignId).catch(() => undefined);
+      await closeOther?.();
+      await master.close();
+      await player.close();
+    }
+  },
+);
+
+test(
+  'um membro que cai no turno conjunto sai do cartão do mestre, e o jogador encerra o turno sozinho',
+  { tag: ['@MR-013', '@RN-19'] },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      const joint = await jointTable(m, p, `Queda no turno conjunto ${Date.now()}`);
+      campaignId = joint.table.campaignId;
+      const enc = await beginJointCombat(m, joint);
+
+      await m.goto(`/campaigns/${campaignId}/session`);
+      await openSessionPage(p, campaignId);
+      await expect(m.getByRole('region', { name: /^Turno conjunto: / })).toBeVisible();
+      await expect(p.getByText('Turno conjunto com Brisa')).toBeVisible();
+
+      const fallen = await combatRPC(m, 'AdjustCombatantHitPoints', {
+        campaignId, encounterId: enc.id, combatantId: enc.combatants.find((c) => c.label === 'Brisa')!.id,
+        idempotencyKey: crypto.randomUUID(), damage: 999,
+      });
+      await waitForEncounterRevision([m, p], fallen);
+
+      await expect(m.getByRole('region', { name: /^Turno conjunto: / })).toHaveCount(0);
+      await expect(p.getByText('Turno conjunto com Brisa')).toHaveCount(0);
+      // The player reads no other member, and the button is the plain one.
+      await expect(p.getByText(/Turno conjunto com/)).toHaveCount(0);
+      await expect(p.getByRole('button', { name: 'Encerrar turno', exact: true })).toBeVisible();
+      await expect(p.getByRole('button', { name: 'Encerrar a minha parte' })).toHaveCount(0);
+
+      await p.getByRole('button', { name: 'Encerrar turno' }).click();
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Encerrar turno' }).click();
+      await expect(m.getByRole('heading', { name: /^Turno conjunto: Goblin \d e Goblin \d$/ })).toBeVisible();
+      await expect(p.getByRole('heading', { name: 'Vez dos Goblins' })).toBeVisible();
+    } finally {
+      await endOpenSessionRPC(m, campaignId).catch(() => undefined);
       await master.close();
       await player.close();
     }

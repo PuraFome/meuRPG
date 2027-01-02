@@ -169,6 +169,8 @@ export class StartCombatDialog {
   protected readonly included = signal<ReadonlySet<string>>(new Set());
   protected readonly counts = signal<ReadonlyMap<string, number>>(new Map());
   protected readonly hiddenAt = signal<ReadonlyMap<string, boolean>>(new Map());
+  /** The NPCs ticked "Aliado". */
+  protected readonly allies = signal<ReadonlySet<string>>(new Set());
 
   /** Add mode: the characters already in the fight, and how many combatants it has; read again after a refusal. */
   private readonly inFight = signal<ReadonlySet<string>>(new Set(this.data.inFight));
@@ -190,6 +192,10 @@ export class StartCombatDialog {
   );
   protected readonly npcKinds = computed(
     () => this.npcs().filter((n) => (this.counts().get(n.id) ?? 0) > 0).length,
+  );
+  /** The count of "NPCs da campanha": the creatures picked there too; a saved encounter's have their own section. */
+  protected readonly npcSectionTotal = computed(
+    () => this.npcTotal() + (this.saved ? 0 : this.monsterTotal()),
   );
   protected readonly total = computed(
     () => this.included().size + this.npcTotal() + this.monsterTotal() + this.existing(),
@@ -327,6 +333,10 @@ export class StartCombatDialog {
     this.counts.update((m) => new Map(m).set(id, count));
   }
 
+  protected setAlly(id: string, ally: boolean): void {
+    this.allies.update((set) => new Set(ally ? [...set, id] : [...set].filter((x) => x !== id)));
+  }
+
   protected setHidden(id: string, hidden: boolean): void {
     this.hiddenAt.update((m) => new Map(m).set(id, hidden));
   }
@@ -383,6 +393,7 @@ export class StartCombatDialog {
       npcs: this.npcs(),
       counts: this.counts(),
       hiddenAt: this.hiddenAt(),
+      allies: this.allies(),
     });
   }
 

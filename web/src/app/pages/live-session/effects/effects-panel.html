@@ -30,7 +30,7 @@
 
   @if (data() === null && !loadError()) {
     <p class="mr-muted" role="status">Lendo os efeitos...</p>
-  } @else if (rows().length === 0) {
+  } @else if (rows().length + states().length === 0) {
     <p class="fx__empty">Nenhum efeito em jogo agora.</p>
   } @else {
     <div class="fx__cols" aria-hidden="true">
@@ -164,6 +164,20 @@
               </div>
             </div>
           }
+        </li>
+      }
+      @for (s of states(); track s.key) {
+        <li class="fx__row" [attr.aria-labelledby]="'fx-s-' + s.key" data-testid="state-row">
+          <div class="fx__name">
+            <h3 class="fx__nametext" [id]="'fx-s-' + s.key">{{ s.name }}</h3>
+          </div>
+          <p class="fx__on">{{ s.on }}</p>
+          <div class="fx__end">
+            <p class="fx__line">
+              <mat-icon aria-hidden="true">schedule</mat-icon>
+              <span>{{ s.end }}</span>
+            </p>
+          </div>
         </li>
       }
     </ul>

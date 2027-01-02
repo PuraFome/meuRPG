@@ -28,7 +28,7 @@ import "meurpg/rules/v1/rules.proto";
 //
 // Who sees what (RN-10, RN-20) is decided on the server, and a player never
 // receives what the master keeps from them, not even its ID:
-//   - A hidden combatant (a new NPC starts hidden) is not in the player's
+//   - A hidden combatant (a new enemy starts hidden) is not in the player's
 //     order, not on their map, and its turn shows as "Vez do mestre":
 //     `current_combatant_id` is empty and `master_turn` is true.
 //   - A player never gets an NPC's hit points as numbers, its armor class,
@@ -133,8 +133,8 @@ service CombatService {
   // the NPCs listed, each NPC with a count: "Goblin" x 3 makes "Goblin 1",
   // "Goblin 2" and "Goblin 3" (a count of 1 keeps the plain name). Without
   // any player character in participants, the whole party joins: every
-  // living player character of the campaign's active members. A new NPC
-  // starts hidden unless the request says otherwise (question 31).
+  // living player character of the campaign's active members. A new enemy
+  // starts hidden and a new ally starts shown, unless the request says otherwise.
   //
   // Each combatant starts on the square of its character's token on the
   // map, if it has one (snapped to a square) and nobody is on it, and unplaced
@@ -754,16 +754,24 @@ service CombatService {
   //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
   rpc SetCombatantCover(SetCombatantCoverRequest) returns (SetCombatantCoverResponse);
 
-  // SetCombatantHidden hides an NPC combatant from the players, or shows it
+  // SetCombatantHidden hides NPC combatants from the players, or shows them
   // (RN-10): a hidden combatant is not in their order, not on their map, and
   // its turn shows as the master's. Only the master may call it. Player
   // combatants are never hidden. Hiding a member of a joint turn changes
   // nothing for the turn: the players simply stop being sent that member.
   //
+  // With `combatant_ids` the band changes in one change: one revision and one
+  // encounter_changed. Each creature that changed has the line of the log a
+  // single call writes, and one already in the state asked for is skipped. The
+  // players read what they would of single calls: on a map with fog, a creature
+  // shown in the dark tells them nothing. One id that cannot be changed refuses
+  // the whole band, and nothing is written.
+  //
   // Errors:
-  //   - `not_found`: the combatant is not in this combat.
+  //   - `not_found`: a combatant is not in this combat.
   //   - `permission_denied`: the caller is a player.
-  //   - `invalid_argument`: the combatant is a player's.
+  //   - `invalid_argument`: a combatant is a player's; both `combatant_id` and
+  //     `combatant_ids` are sent, or neither; more than 40 ids, or one twice.
   //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
   rpc SetCombatantHidden(SetCombatantHiddenRequest) returns (SetCombatantHiddenResponse);
 
@@ -2857,7 +2865,8 @@ message Encounter {
   // it is, the ones who still act and the ones whose part ended
   // (Combatant.turn_part_ended). Empty in SETUP, when ENDED and when nobody is
   // on turn. A group of one has one id. A creature that acts with its owner's
-  // bonus action (Combatant.acts_on_owner_bonus) is never a member.
+  // bonus action (Combatant.acts_on_owner_bonus) is never a member, and a
+  // defeated one has left the turn, but for the last with a part open.
   //   - The master gets every member.
   //   - A player gets it only for a group that holds a player's character,
   //     without any member hidden from them, and for a group of NPCs alone
@@ -2953,6 +2962,18 @@ message Encounter {
   // copy carries in force; empty when it carries none. So a player reads the next round with their own waiting total alone, and
   // the table screen none (RN-10, RN-20).
   repeated string next_round_ids = 37;
+  // The shared turns of this round that hold the party (a player's character or
+  // one of its creatures), as lists of ids in the order, so that a player's screen
+  // shows them before they are on turn (RN-20). The groups come from the whole
+  // order, so a hidden or defeated combatant in between never makes two of one;
+  // then each is filtered for the caller: only the members they see, never a
+  // defeated one nor a creature that acts with its owner's bonus action, and
+  // only a group that keeps a party member and two or more members. Only a
+  // player gets it; the master works the groups out from the totals. It tells
+  // this round's order: the totals that wait for the next one (next_round_ids)
+  // are not in these groups, so where the next round's order differs they do not
+  // carry over to it.
+  repeated NpcGroup shared_turn_groups = 38;
 }
 
 // LeftCharacter is a player's character that left the running fight (Encounter.left_characters).
@@ -3511,8 +3532,9 @@ message OpportunityAttack {
   repeated AdvantageSource sources = 4;
 }
 
-// NpcGroup is a group of NPCs that act together, for a player to name (see
-// Encounter.npc_only_groups).
+// NpcGroup is a group of combatants that act together, for a player: NPCs alone to
+// name by a plural (see Encounter.npc_only_groups), and groups that hold the party
+// (see Encounter.shared_turn_groups).
 message NpcGroup {
   // The combatants (UUIDs), in the order.
   repeated string combatant_ids = 1;
@@ -3670,7 +3692,8 @@ message Combatant {
   // does not get the key.
   string concentration_spell_name_pt = 34;
   // The XP the NPC gives when defeated (the sheet's xp_value, copied when it
-  // joined the fight): the end-of-combat summary adds up the defeated ones.
+  // joined the fight): the end-of-combat summary adds up the defeated NPCs that
+  // are not on the party's side.
   // Only the master gets it, and only for an NPC; for a player (RN-20) and for
   // a player's character it is 0.
   int32 xp_value = 35;
@@ -4154,8 +4177,15 @@ message Participant {
   // character it must be 1 (or unset).
   int32 count = 2;
   // Whether the copies start hidden from the players. Unset: an NPC starts
-  // hidden (question 31), a player's character never is.
+  // hidden (question 31), a player's character never is, and neither is an
+  // NPC of the party's side (see `side`).
   optional bool hidden = 3;
+  // Who the participant fights for, from the start of the combat (set before
+  // the initiative is rolled). UNSPECIFIED is the enemy for an NPC and the
+  // party for a player's character, which is never ENEMY (`invalid_argument`).
+  // PARTY marks an NPC "Aliado": with `hidden` unset it starts shown, and on a
+  // map a copy with no square of its own stands near the players' characters.
+  CombatantSide side = 4;
 }
 
 // StartEncounterRequest creates the combat.
@@ -4184,8 +4214,8 @@ message StartEncounterRequest {
   repeated MonsterGroup monsters = 7;
   // How the monsters' hit points are chosen; unset is the average. Applies to every group.
   MonsterHitPoints monster_hit_points = 8;
-  // Whether the monsters of a group with no `hidden` of its own start hidden from the players;
-  // unset: hidden. It is what a page that does not say it for each kind sends.
+  // Whether the monsters of an enemy group with no `hidden` of its own start hidden from the players;
+  // unset: hidden. A group on the party's side with no `hidden` starts shown. It is what a page that does not say it for each kind sends.
   optional bool monsters_hidden = 9;
 }
 
@@ -4203,6 +4233,11 @@ message MonsterGroup {
   // StartEncounterRequest.monsters_hidden. A saved encounter, an evaluation and a generation ignore it:
   // a saved encounter keeps one `hidden` for all its kinds.
   optional bool hidden = 4;
+  // PARTY marks the kind "Aliado"; UNSPECIFIED is the enemy. An ally with
+  // `hidden` unset starts shown, also when `monsters_hidden` is set. Only
+  // StartEncounter reads it: a saved encounter, an evaluation and a generation
+  // ignore it, as they do `hidden`.
+  CombatantSide side = 5;
 }
 
 // GetStartRosterRequest names the campaign and, optionally, the battle point to start from.
@@ -4420,7 +4455,11 @@ message MoveCombatantRequest {
   bool forced = 9;
   // Only the master: the server picks the square of a combatant that has none
   // ("Colocar no mapa"), by the same rule that places the NPCs when the combat
-  // begins. col and row are ignored. A player sending it gets `permission_denied`,
+  // begins: by its side. An enemy takes a square apart from the players'
+  // characters, near the battle point; one of the party (an ally, a creature of
+  // a player's character, or the character) takes the free square nearest any
+  // player's character, or, with none on the map, one apart from the enemies.
+  // col and row are ignored. A player sending it gets `permission_denied`,
   // and a combatant already on the map is refused with `invalid_argument`.
   bool place = 10;
   // Only the master: the key of a legendary option of kind "move" (LegendaryOption.key) of the
@@ -4874,14 +4913,17 @@ message SetCombatantCoverResponse {
   Encounter encounter = 1;
 }
 
-// SetCombatantHiddenRequest hides an NPC from the players, or shows it.
+// SetCombatantHiddenRequest hides NPCs from the players, or shows them: one
+// (`combatant_id`) or a band (`combatant_ids`), never both.
 message SetCombatantHiddenRequest {
   string campaign_id = 1;
   string encounter_id = 2;
   string combatant_id = 3;
   string idempotency_key = 4;
-  // True hides the combatant; false shows it.
+  // True hides the combatants; false shows them.
   bool hidden = 5;
+  // A band: 1 to 40 NPCs of the combat, each once.
+  repeated string combatant_ids = 6;
 }
 
 // SetCombatantHiddenResponse returns the combat after the change.
@@ -4980,8 +5022,12 @@ message AddMonstersRequest {
   string name = 6;
   // How the hit points are chosen; unset is the average.
   MonsterHitPoints hit_points = 7;
-  // Whether the monsters start hidden from the players; unset: hidden.
+  // Whether the monsters start hidden from the players; unset: hidden, or
+  // shown for an ally (`side` PARTY).
   optional bool hidden = 8;
+  // PARTY marks the monsters "Aliado"; UNSPECIFIED is the enemy. Set before
+  // their initiative is rolled. A retry with another side is another request.
+  CombatantSide side = 9;
 }
 
 // AddMonstersResponse returns the combat with the new combatants.
@@ -6997,8 +7043,9 @@ message AreaTarget {
   // inside.
   CoverDegree cover = 4;
   CoverSource cover_source = 5;
-  // True for a creature on the caster's side: a player's character or creature
-  // for a player caster, an NPC for the master's. The caster itself has `self`.
+  // True for a creature on the caster's side (Combatant.side): the party's are
+  // the players' characters and creatures and the NPCs marked "Aliado". The
+  // caster itself has `self`.
   bool ally = 6;
   bool self = 7;
   // The distance in feet from the point of origin, the squares between the

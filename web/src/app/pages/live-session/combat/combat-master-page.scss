@@ -106,6 +106,7 @@
 }
 
 .tri__turn {
+  --order-max: none; // the order in the rail is as tall as its rows: the rail scrolls
   padding: var(--mr-space-4);
 }
 
@@ -123,17 +124,6 @@
 // The notice brings the gap to what is under it, so "Turno" does not add its own.
 .tri__area:not(.silent) ~ .tri__turn {
   padding-top: 0;
-}
-
-.unplaced {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mr-space-2);
-
-  p {
-    flex: 1 1 100%;
-    margin: 0;
-  }
 }
 
 // "Combate atualizado agora." after a reload while the turn waits.

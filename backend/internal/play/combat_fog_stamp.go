@@ -86,6 +86,15 @@ func (c *combatTx) stamp(ctx context.Context, kind string, ev actionEvent) (acti
 	return ev, nil
 }
 
+// stampList stamps an event kept as a plain map by the creatures it names, by the rule of an effect's line (RN-10).
+func (c *combatTx) stampList(ctx context.Context, payload map[string]any, ids ...string) (map[string]any, error) {
+	ev, err := c.stamp(ctx, eventLastingAdded, actionEvent{Lasting: &lastingEvent{Targets: ids}})
+	if ev.Fogged {
+		payload["fogged"], payload["seen_by"] = true, ev.SeenBy
+	}
+	return payload, err
+}
+
 // stampSecond is the second creature of a damage with who saw it, a copy; nil for none.
 func (c *combatTx) stampSecond(ground grid.Terrain, kind string, second *seconddmg.Roll, cs []playdb.Combatant) *seconddmg.Roll {
 	if second == nil {

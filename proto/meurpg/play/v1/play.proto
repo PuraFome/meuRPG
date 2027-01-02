@@ -1531,6 +1531,11 @@ message CharacterVitals {
   // rule that hides death saves (DeathSaveVisibility) holds for every other player, who gets no
   // vitals of the character.
   int32 death_failures = 109;
+  // The passive Perception on the character's sheet (DerivedSheet.passive_perception):
+  // the sheet's own number, with nothing of the light where the character stands.
+  // Read as the rest of the vitals: by the master, whose "Grupo" panel lists
+  // everyone's, and by the character's own player.
+  int32 passive_perception = 110;
 }
 
 // ActiveState is a temporary state that is on for a character. The numbers about the

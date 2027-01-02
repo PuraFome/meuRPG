@@ -6,15 +6,15 @@
     </button>
     <ol class="strip__list">
       @for (c of flat(); track c.id) {
-        <li>
-          <button type="button" class="strip__token" [attr.aria-label]="headName(c) + ', ' + initial(c)" (click)="openFromStrip(c.id)">
+        <li [class.mo-turn]="current(c) || inTurn(c)">
+          <button type="button" class="strip__token" [attr.aria-label]="headName(c, takes(c)) + ', ' + initial(c)" (click)="openFromStrip(c.id)">
             <app-combatant-token
               [initial]="initial(c)"
               [npc]="npc(c)"
               [creature]="creature(c)"
               [hidden]="c.hidden"
               [defeated]="c.defeated"
-              [current]="current(c)"
+              [current]="takes(c)"
               [size]="36"
             />
             <app-row-surprise [id]="c.id" />
@@ -32,10 +32,11 @@
     @if (titled()) {
       <mat-icon class="order__icon" aria-hidden="true">swords</mat-icon>
     }
-    <h2 class="order__title" [class.mr-visually-hidden]="!titled()">Ordem</h2>
+    <h2 class="order__title" tabindex="-1" [class.mr-visually-hidden]="!titled()">Ordem</h2>
     @if (titled() && rows().length > crowded) {
       <span class="order__count" [attr.aria-label]="rows().length + ' combatentes'">{{ rows().length }}</span>
     }
+    <app-hidden-band [encounter]="encounter()" [ownLine]="titled()" [busy]="busy()" (ask)="band.emit($event)" />
     <span class="order__tools">
       @if (live()) {
         <button type="button" class="order__tool" aria-label="Adicionar combatente" (click)="add.emit()">
@@ -56,11 +57,11 @@
     }
   </div>
 
-  <div #scroller class="order__scroll" (scroll)="measure()">
+  <div #scroller class="order__scroll">
     <ol class="order__list">
       @for (item of items(); track key(item)) {
         @if (item.kind === 'group') {
-          <li>
+          <li [class.mo-turn]="item.onTurn">
             <app-order-group
               class="bleed"
               [total]="item.total"
@@ -94,10 +95,10 @@
     <ng-container *ngTemplateOutlet="withCommanded(encounter(), c).length > 1 ? pairTpl : rowTpl; context: { $implicit: c, inGroup }" />
   </ng-template>
   <ng-template #pairTpl let-c let-inGroup="inGroup">
-    <li><app-order-pair [members]="withCommanded(encounter(), c)" [row]="rowTpl" [turn]="current(c)" [grouped]="inGroup" /></li>
+    <li [class.mo-turn]="!inGroup && current(c)"><app-order-pair [members]="withCommanded(encounter(), c)" [row]="rowTpl" [turn]="current(c)" [grouped]="inGroup" /></li>
   </ng-template>
-  <ng-template #rowTpl let-c let-inGroup="inGroup" let-under="under">
-    <li [class.row--under]="under" class="row" [class.row--open]="isOpen(c)" [class.row--effects]="shield(c) !== 0 || aid(c) > 0" [class.row--turn]="current(c)" [class.row--dying]="dying(c)" [class.row--fallen]="down(c)" [class.on-danger]="dying(c)" [attr.data-combatant]="c.id">
+  <ng-template #rowTpl let-c let-inGroup="inGroup" let-under="under" let-paired="grouped">
+    <li [class.mo-turn]="!inGroup && paired === undefined && current(c)" [class.row--under]="under" class="row" [class.row--open]="isOpen(c)" [class.row--effects]="shield(c) !== 0 || aid(c) > 0" [class.row--turn]="current(c)" [class.row--dying]="dying(c)" [class.row--fallen]="down(c)" [class.on-danger]="dying(c)" [attr.data-combatant]="c.id">
       <button
         type="button"
         class="row__head"
@@ -153,7 +154,10 @@
         <mat-icon class="row__chev" aria-hidden="true">{{ isOpen(c) ? 'expand_less' : 'expand_more' }}</mat-icon>
       </button>
       <!-- The head's name is what it shows (WCAG 2.5.3); the state and the hit points in words are its description. -->
-      <span class="mr-visually-hidden" [id]="'rowsay-' + c.id">{{ headName(c) }}</span>
+      <span hidden [id]="'rowsay-' + c.id">{{ headSaid(c) }}</span>
+
+      <!-- Outside the head's button, and read without opening the row. A tap opens it; the head does the same for a keyboard. Nothing is drawn with no condition. -->
+      <app-combatant-tags class="mo-tags" [names]="tags(c)" [effectLabels]="c.effectLabels" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="rows()" [causes]="isOpen(c)" (click)="openRow(c.id)" />
 
       <app-row-held [c]="c" [encounter]="encounter()" [questions]="heldQuestions()" [canType]="heldCanType()" />
 
@@ -191,7 +195,6 @@
               }
             </div>
           }
-          <app-combatant-tags [names]="tags(c)" [effectLabels]="c.effectLabels" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="rows()" />
           @if (c.wildShapeBeastKey) {
             <app-form-tag [beast]="c.wildShapeBeastNamePt" [time]="formTimes().get(c.characterId) ?? ''" named />
           }

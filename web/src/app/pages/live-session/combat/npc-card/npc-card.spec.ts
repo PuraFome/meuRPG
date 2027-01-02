@@ -198,9 +198,10 @@ describe('NpcCard: the idempotency key follows the target', () => {
     const card = fixture.componentInstance as unknown as { rollApp(): Promise<void> };
     await card.rollApp();
     expect(rollAttack).not.toHaveBeenCalled();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('#roll-why')?.textContent,
-    ).toContain('dano do ataque anterior');
+    // The damage takes the form's place, so there is no roll to explain.
+    const waiting = fixture.nativeElement as HTMLElement;
+    expect(waiting.querySelector('app-npc-result .dmg')).not.toBeNull();
+    expect(waiting.querySelector('.aim')).toBeNull();
     // Once the damage is applied the options carry none, and the attack rolls again.
     rollAttack.mockRejectedValue(new Error('stop'));
     fixture.componentRef.setInput('options', opts(['t1']));
@@ -270,6 +271,11 @@ describe('NpcCard: the idempotency key follows the target', () => {
       fixture.componentRef.setInput('options', { ...(opts(['t1']) as object), pendingDamages });
       fixture.detectChanges();
       await fixture.whenStable();
+      fixture.detectChanges();
+      // A creature action's damage is drawn with the action: the form stays and says why it is off.
+      (
+        fixture.componentInstance as unknown as { creatureDamageIds: { set(ids: string[]): void } }
+      ).creatureDamageIds.set(['h1', 'p2']);
       fixture.detectChanges();
       return (fixture.nativeElement as HTMLElement).querySelector('#roll-why')?.textContent?.trim();
     };
@@ -543,19 +549,23 @@ describe('NpcCard: the typed d20 follows the roll mode of the target', () => {
   });
 
   it('says why the roll has advantage, so the master knows which die counts', async () => {
-    const { el } = await render(RollMode.ADVANTAGE, [
+    const { fixture, el } = await render(RollMode.ADVANTAGE, [
       {
         kind: AdvantageSourceKind.UNSEEN_ATTACKER,
         effect: RollMode.ADVANTAGE,
         textPt: 'atacante não visto',
       },
     ]);
+    el.querySelector<HTMLButtonElement>('.aim__how button')!.click();
+    await settle(fixture);
     expect(el.textContent).toContain('Como rolar o d20');
     expect(el.textContent).toContain('atacante não visto');
   });
 
   it('offers the three modes with the suggested one marked', async () => {
-    const { el } = await render(RollMode.ADVANTAGE);
+    const { fixture, el } = await render(RollMode.ADVANTAGE);
+    el.querySelector<HTMLButtonElement>('.aim__how button')!.click();
+    await settle(fixture);
     const radios = Array.from(el.querySelectorAll('.radio'));
     expect(radios.map((r) => r.querySelector('.radio__word')?.textContent?.trim())).toEqual([
       'Normal',

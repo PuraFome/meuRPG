@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import { expectScreenPasses } from './a11y-support';
 import { combatRPC, getEncounterRPC, type Encounter } from './combat-support';
+import { openRollMode } from './hidden-attack-support';
 import { editorRoute } from './editor-support';
 import { beginFogCombat, sessionRoute, type FogOptions } from './fog-support';
 import { HEARD, SEEN, atLightTable, openListeningSceneRPC, setBaseLightRPC, type LightScene } from './light-support';
@@ -129,6 +130,8 @@ async function walkFoglessPicker({ table, mp }: LightScene, look: Look): Promise
   await mp.locator('label', { hasText: 'Cimitarra' }).click();
   await mp.getByRole('combobox', { name: 'Alvo' }).click();
   await mp.getByRole('option', { name: /Toren/ }).click();
+  // The map's note is the d20 choice's, folded on the master's card.
+  await openRollMode(mp.locator('app-npc-card'));
   const note = mp.getByTestId('no-fog-note');
   await expect(note).toBeVisible();
   await note.scrollIntoViewIfNeeded();

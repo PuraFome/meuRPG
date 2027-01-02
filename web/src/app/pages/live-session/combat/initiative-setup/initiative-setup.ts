@@ -2,7 +2,12 @@ import { Component, computed, effect, input, output, signal, untracked } from '@
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type Combatant,
+  CombatantKind,
+  CombatantSide,
+  type Encounter,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { commandedLine } from '../../../../core/combat/commanded';
 import {
   combatantInitial,
@@ -167,12 +172,16 @@ export class InitiativeSetup {
       if (c.hidden) {
         parts.push('escondido');
       }
-      parts.push('o app rolou');
       return parts.join(' · ');
     }
     return [info?.classSummary, info?.playerName ? `de ${info.playerName}` : null]
       .filter(Boolean)
       .join(' · ');
+  }
+
+  /** An NPC the master put on the party's side. */
+  protected ally(c: Combatant): boolean {
+    return c.kind === CombatantKind.NPC && c.side === CombatantSide.PARTY;
   }
 
   protected waitingFor(c: Combatant): string {

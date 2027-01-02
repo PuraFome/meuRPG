@@ -652,7 +652,7 @@ enum ContestLogLine {
   CONTEST_LOG_LINE_SURPRISE_CLEARED = 16;
   // The actor stood up from Prone ("Brisa se levantou"). Everyone who sees the actor.
   CONTEST_LOG_LINE_STOOD_UP = 17;
-  // The master ended the actor's hiding ("Brisa não está mais escondida"). The master and
+  // The master ended the actor's hiding ("Brisa não está mais em Furtividade"). The master and
   // the actor's player only; never who noticed (RN-10).
   CONTEST_LOG_LINE_HIDE_REVEALED = 18;
 }

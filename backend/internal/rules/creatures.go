@@ -312,7 +312,7 @@ type CreatureFilter struct {
 }
 
 // ListCreatures returns the creatures that match the filter, sorted by
-// Portuguese name. It refuses a MinCR or a MaxCR that is not one of the SRD's
+// Portuguese name; a query's matches go as rankCreatures says. It refuses a MinCR or a MaxCR that is not one of the SRD's
 // ratings (ErrChallengeRating), a MinCR above the MaxCR (ErrChallengeRange) and
 // a Size that is not one of the SRD's (ErrCreatureSize).
 func (c *Content) ListCreatures(f CreatureFilter) ([]CreatureEntry, error) {
@@ -330,7 +330,7 @@ func (c *Content) ListCreatures(f CreatureFilter) ([]CreatureEntry, error) {
 			out = append(out, e)
 		}
 	}
-	return out, nil
+	return rankCreatures(out, query), nil
 }
 
 // creatureCRRange reads the filter's MaxCR and MinCR in eighths, -1 for no

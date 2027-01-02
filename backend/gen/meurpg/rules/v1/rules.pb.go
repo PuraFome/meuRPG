@@ -13592,7 +13592,9 @@ func (x *ListCreaturesRequest) GetMinCr() string {
 	return ""
 }
 
-// ListCreaturesResponse is one page of creatures, sorted by Portuguese name.
+// ListCreaturesResponse is one page of creatures, sorted by Portuguese name;
+// with a query, exact names and then names that begin with it come first (see
+// ListCreatures).
 type ListCreaturesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The creatures of this page.

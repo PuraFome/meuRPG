@@ -31,8 +31,15 @@
             (order)="r.initiative.setOrder($event)"
           />
           <div class="setup__side">
-            <app-surprise-card [encounter]="e" [campaignId]="r.campaignId()" [state]="r.state()" />
             <app-initiative-side [encounter]="e" [info]="r.info()" />
+            <app-unplaced-notice
+              [encounter]="e"
+              [unplaced]="r.unplaced()"
+              [onPoint]="r.onBattlePoint()"
+              [refused]="r.noRoom()"
+              [busy]="r.busy()"
+              (place)="r.place($event)"
+            />
             @if (r.image(); as img) {
               <app-combat-map-card
                 [encounter]="e"
@@ -51,19 +58,7 @@
                 (mapTouched)="r.moves.space.clear()"
               />
             }
-            @if (r.unplaced().length > 0) {
-              <div class="mr-notice mr-notice--warning">
-                <mat-icon aria-hidden="true">warning</mat-icon>
-                <div class="unplaced">
-                  <p><strong>Sem quadrado no mapa.</strong> Coloque cada um onde ele começa.</p>
-                  @for (c of r.unplaced(); track c.id) {
-                    <button matButton="outlined" type="button" (click)="r.place(c.id)">
-                      Colocar {{ c.label }}
-                    </button>
-                  }
-                </div>
-              </div>
-            }
+            <app-surprise-card [encounter]="e" [campaignId]="r.campaignId()" [state]="r.state()" />
           </div>
         </div>
       </div>

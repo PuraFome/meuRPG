@@ -7,6 +7,7 @@ import type { MineTab } from '../../../core/combat/mine';
 import { moveLine } from '../../../core/combat/move-line';
 import { economyShapes } from '../../../shared/economy-shapes/economy-shapes';
 import { CombatViewDerivedDirective } from './combat-view-derived';
+import { Placing } from './unplaced/placing';
 import { MasterHides } from './contest-master/master-hides';
 
 /**
@@ -16,6 +17,11 @@ import { MasterHides } from './contest-master/master-hides';
  */
 @Directive()
 export abstract class CombatViewActingDirective extends CombatViewDerivedDirective {
+  protected readonly placing = new Placing(
+    (id, words) => this.calls.run((e) => this.api.moves.place(this.campaignId(), e.id, id), words),
+    () => this.unplaced(),
+  );
+
   /** The attacks left in the routine of the one creature of a tab, for the end of its turn. */
   protected creatureAttacksLeft(tab: MineTab): number {
     const options = this.creatureOptions.data().get(tab.members[0].id);

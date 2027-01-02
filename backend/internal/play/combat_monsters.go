@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 )
 
 // "Pôr no combate" (MR-042, RN-29): monsters of an SRD creature join a combat.
@@ -42,6 +43,7 @@ type monstersEvent struct {
 	NameHash    string `json:"name_hash"`
 	Rolled      bool   `json:"rolled"`
 	Hidden      bool   `json:"hidden"`
+	Ally        bool   `json:"ally,omitempty"`
 	// Items are the new monsters, in the order of their labels.
 	Items []monsterItem `json:"items"`
 }
@@ -58,7 +60,7 @@ type monsterItem struct {
 
 // sameAdd says whether a retry asks for what the event kept.
 func (e *monstersEvent) sameAdd(o monstersEvent) bool {
-	return e.CreatureKey == o.CreatureKey && e.Count == o.Count && e.NameHash == o.NameHash && e.Rolled == o.Rolled && e.Hidden == o.Hidden
+	return e.CreatureKey == o.CreatureKey && e.Count == o.Count && e.NameHash == o.NameHash && e.Rolled == o.Rolled && e.Hidden == o.Hidden && e.Ally == o.Ally
 }
 
 // addMonstersCall is what AddMonsters reads from its request and the database before its
@@ -70,6 +72,7 @@ type addMonstersCall struct {
 	count       int
 	rolled      bool
 	hidden      bool
+	side        string
 	creatureKey string
 	hp          link.MonsterHitPoints
 	name        string
@@ -127,7 +130,8 @@ func (s *Service) readAddMonstersRequest(ctx context.Context, req *playv1.AddMon
 	if call.rolled, err = shaping.RolledHitPoints(req.GetHitPoints(), "hit_points"); err != nil {
 		return addMonstersCall{}, err
 	}
-	call.hidden = req.Hidden == nil || req.GetHidden() // a new monster starts hidden, as any NPC
+	call.side, _ = words.SideKeyOf(req.GetSide())
+	call.hidden = req.Hidden == nil && call.side != words.SidePartyKey || req.GetHidden() // a new monster starts hidden, as any NPC, an ally shown
 
 	// What the creature is, read before the write (never through the pool inside it).
 	hp, ok, err := s.roster.MonsterHitPoints(ctx, nil, m.CampaignID, call.creatureKey)
@@ -142,7 +146,7 @@ func (s *Service) readAddMonstersRequest(ctx context.Context, req *playv1.AddMon
 		return addMonstersCall{}, err
 	}
 	sum := sha256.Sum256([]byte(call.name))
-	call.asked = monstersEvent{CreatureKey: call.creatureKey, Count: call.count, NameHash: hex.EncodeToString(sum[:8]), Rolled: call.rolled, Hidden: call.hidden}
+	call.asked = monstersEvent{CreatureKey: call.creatureKey, Count: call.count, NameHash: hex.EncodeToString(sum[:8]), Rolled: call.rolled, Hidden: call.hidden, Ally: call.side == words.SidePartyKey}
 	return call, nil
 }
 
@@ -160,7 +164,7 @@ func (s *Service) monstersWrite(ctx context.Context, c *combatTx, call addMonste
 		// Typed, so the app says it in words instead of guessing from an invalid argument.
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TOO_MANY_COMBATANTS, fmt.Sprintf("a combat has at most %d combatants", maxCombatants))
 	}
-	batch := monsterBatch{creatureKey: call.creatureKey, name: call.name, count: call.count, hp: call.hp, hidden: call.hidden}
+	batch := monsterBatch{creatureKey: call.creatureKey, name: call.name, count: call.count, hp: call.hp, hidden: call.hidden, side: call.side}
 	parts, batchItems, err := s.planMonsters(ctx, c, call.m, []monsterBatch{batch}, call.rolled)
 	if err != nil {
 		return nil, err
@@ -178,7 +182,7 @@ func (s *Service) monstersWrite(ctx context.Context, c *combatTx, call addMonste
 	for i, n := range news {
 		done.Items[i].ID = n.ID
 	}
-	return actionEvent{Round: c.enc.Round, Monsters: done}, nil
+	return c.stampList(ctx, map[string]any{"round": c.enc.Round, "monsters": done}, idsOf(news)...)
 }
 
 // retriedMonsters reads the answer of an add that was made already: the same parameters get
@@ -220,6 +224,7 @@ type monsterBatch struct {
 	count             int
 	hp                link.MonsterHitPoints
 	hidden            bool
+	side              string
 }
 
 // planMonsters makes, inside the change's transaction, the NPC of each creature (made the
@@ -249,7 +254,7 @@ func (s *Service) planMonsters(ctx context.Context, c *combatTx, m authz.Members
 			}
 			points[i] = int(items[i].HitPoints)
 		}
-		parts = append(parts, planned{char: npc, count: b.count, hidden: b.hidden, name: b.name, hitPoints: points})
+		parts = append(parts, planned{char: npc, count: b.count, hidden: b.hidden, side: b.side, name: b.name, hitPoints: points})
 		all = append(all, items)
 	}
 	return parts, all, nil
@@ -314,6 +319,7 @@ func (s *Service) startMonsters(ctx context.Context, campaignID string, req *pla
 			return startMonsters{}, err
 		}
 		b.hidden = battleplan.StartsHidden(g, req.MonstersHidden)
+		b.side, _ = words.SideKeyOf(g.GetSide())
 		out.batches = append(out.batches, b)
 	}
 	// Two kinds may share a name, and so its numbers: the shown one is numbered first.
@@ -416,7 +422,7 @@ func (s *Service) joinStart(ctx context.Context, c *combatTx, m authz.Membership
 			return err == nil && len(body) <= eventPayloadBudget
 		})
 		ev := monstersEvent{Rolled: mon.rolled, Hidden: hidden, Count: n, Items: all[at : at+n]}
-		if err := insertEvent(ctx, c, eventCombatantsAdded, &m.UserID, nil, actionEvent{Round: c.enc.Round, Monsters: &ev}); err != nil {
+		if err := insertEvent(ctx, c, eventCombatantsAdded, &m.UserID, nil, actionEvent{Round: c.enc.Round, Monsters: &ev, Fogged: true}); err != nil {
 			return nil, err
 		}
 		at += n

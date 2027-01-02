@@ -54,7 +54,7 @@ erDiagram
 The campaign's XP history: one row per "Dar XP" or "Registrar marco".
 **Never deleted or rewritten** (ADR-0007).
 
-- `mode` is `enemies` (the XP of the defeated NPCs of an ended combat), `gold` (1 XP per gp), `manual` (the number the master typed) or `milestone` (no XP; marks the characters "can level up").
+- `mode` is `enemies` (the XP of the defeated NPCs of an ended combat that are not on the party's side), `gold` (1 XP per gp), `manual` (the number the master typed) or `milestone` (no XP; marks the characters "can level up").
   `CHECK`s tie the fields to the mode: `total_xp` is 0 on a milestone and 1 to 1,000,000 otherwise; `gold` is set only for `gold`.
 - `reason` (1 to 120 characters) is what the master wrote.
   The whole campaign reads it, and it never goes into a `session_events` payload.

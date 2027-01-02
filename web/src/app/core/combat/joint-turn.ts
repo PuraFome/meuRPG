@@ -143,12 +143,22 @@ export type OrderItem =
       readonly onTurn: boolean;
     };
 
+/** Whether the server tells this reader that the two take one turn of this round (`shared_turn_groups`, RN-20). */
+function sharesTurn(e: Encounter, a: Combatant, b: Combatant): boolean {
+  return e.sharedTurnGroups.some(
+    (g) => g.combatantIds.includes(a.id) && g.combatantIds.includes(b.id),
+  );
+}
+
 /**
  * The order list with its boxes. The master has every total, so every run of
  * two or more adjacent combatants with the same total is a box. A player has
  * only the totals of the players, so a box is a run of players with the same
- * total (an NPC-only group never shows a box: RN-20), plus the NPCs the
- * server names in the group on turn when it holds a player's character.
+ * total (an NPC-only group never shows a box: RN-20), plus the ones the server
+ * names in the group on turn when it holds a player's character, or in a shared
+ * turn of this round, whether it is still to come, running or over. A
+ * defeated one that has left the turn that is running is in no box and breaks
+ * none: it comes right after the box its neighbours form around it.
  */
 export function orderItems(e: Encounter, master: boolean): OrderItem[] {
   const list = orderWithoutCommanded(e);
@@ -158,6 +168,8 @@ export function orderItems(e: Encounter, master: boolean): OrderItem[] {
   const inTurnGroup = new Set(onTurnHoldsPlayer ? onTurn.map((c) => c.id) : []);
   const out: OrderItem[] = [];
   let run: Combatant[] = [];
+  let down: Combatant[] = [];
+  const single = (combatant: Combatant) => ({ kind: 'single' as const, combatant });
   const flush = () => {
     if (run.length > 1) {
       const total = run.find((c) => c.initiative !== undefined)?.initiative ?? 0;
@@ -168,12 +180,22 @@ export function orderItems(e: Encounter, master: boolean): OrderItem[] {
         onTurn: onTurn.length > 1 && run.some((c) => onTurn.some((t) => t.id === c.id)),
       });
     } else {
-      out.push(...run.map((combatant) => ({ kind: 'single' as const, combatant })));
+      out.push(...run.map(single));
     }
+    out.push(...down.map(single));
     run = [];
+    down = [];
   };
   for (const c of list) {
-    const joins = run.length > 0 && sameGroup(run[0], c, master, inTurnGroup);
+    if (c.defeated && !onTurn.some((t) => t.id === c.id)) {
+      if (run.length > 0) {
+        down.push(c);
+      } else {
+        out.push(single(c));
+      }
+      continue;
+    }
+    const joins = run.length > 0 && sameGroup(e, run[0], c, master, inTurnGroup);
     if (!joins) {
       flush();
     }
@@ -184,6 +206,7 @@ export function orderItems(e: Encounter, master: boolean): OrderItem[] {
 }
 
 function sameGroup(
+  e: Encounter,
   a: Combatant,
   b: Combatant,
   master: boolean,
@@ -194,6 +217,9 @@ function sameGroup(
   }
   if (inTurnGroup.has(a.id) || inTurnGroup.has(b.id)) {
     return false;
+  }
+  if (sharesTurn(e, a, b)) {
+    return true;
   }
   if (a.initiative === undefined || b.initiative === undefined || a.initiative !== b.initiative) {
     return false;
@@ -248,7 +274,8 @@ export function turnsFrom(e: Encounter, leaving: ReadonlySet<string> = NOBODY): 
 }
 
 /** Neighbours with the same total of that round take one turn. A player reads no NPC's total: the groups of NPCs come
- * from `npc_only_groups`. */
+ * from `npc_only_groups`, and the ones that hold the party from `shared_turn_groups`, which tell this round: where a
+ * corrected total waits, they are not carried to the next. */
 function runs(e: Encounter, list: readonly Combatant[], nextRound: boolean): Combatant[][] {
   const total = (c: Combatant) => {
     // A controlled mount goes where its rider's waiting total takes both.
@@ -256,10 +283,12 @@ function runs(e: Encounter, list: readonly Combatant[], nextRound: boolean): Com
       c.mountKind === 'controlled' ? e.combatants.find((x) => x.id === c.riderId) : undefined;
     return (nextRound ? (lead ?? c).initiativeNext : undefined) ?? c.initiative;
   };
+  const told = !nextRound || e.nextRoundIds.length === 0;
   const together = (a: Combatant, b: Combatant) =>
-    total(a) === undefined
+    (told && sharesTurn(e, a, b)) ||
+    (total(a) === undefined
       ? !!npcGroupOf(e, a.id)?.some((x) => x.id === b.id)
-      : total(a) === total(b);
+      : total(a) === total(b));
   const out: Combatant[][] = [];
   for (const c of list) {
     const last = out.at(-1);

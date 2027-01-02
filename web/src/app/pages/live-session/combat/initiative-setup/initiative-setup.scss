@@ -54,8 +54,9 @@
 }
 
 // Narrow (a phone, or the board beside the conversation column): number, token, the words, then the formula and the buttons
-// under them. From 600px of list the formula and the buttons share the line under the words. From 760px: one line, as the
-// artboard draws it.
+// under them. From 600px of list the formula and the buttons share the line under the words, except where the two buttons of
+// who has not rolled would take the formula's place: they keep a line of their own. From 760px: one line, as the artboard
+// draws it.
 .row {
   display: grid;
   grid-template-columns: 24px 28px minmax(0, 1fr);
@@ -80,6 +81,16 @@
       '. . formula actions'
       '. . held held';
     column-gap: 14px;
+  }
+
+  @container (min-width: 600px) and (max-width: 759.98px) {
+    &:has(app-initiative-buttons) {
+      grid-template-areas:
+        'place token text text'
+        '. . formula formula'
+        '. . actions actions'
+        '. . held held';
+    }
   }
 
   @container (min-width: 760px) {

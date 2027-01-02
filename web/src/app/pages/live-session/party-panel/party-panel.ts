@@ -13,6 +13,7 @@ import { SessionXp } from '../session-xp/session-xp';
 import { joinDots } from '../../../core/format/text';
 import { initialOf } from '../../../core/play/scene-view';
 import { SlotDots } from '../../../shared/slot-dots/slot-dots';
+import { PartyPassive } from './party-passive';
 import { hitPointsPercent, hitPointsState, slotRowLabel } from '../../../core/play/vitals';
 
 /**
@@ -30,6 +31,7 @@ import { hitPointsPercent, hitPointsState, slotRowLabel } from '../../../core/pl
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
+    PartyPassive,
     SessionXp,
     SlotDots,
   ],

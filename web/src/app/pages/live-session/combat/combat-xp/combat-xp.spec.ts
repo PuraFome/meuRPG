@@ -9,6 +9,7 @@ import { of } from 'rxjs';
 import { XpMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   CombatantKind,
+  CombatantSide,
   CombatantState,
   EncounterStatus,
   LeftCharacterSchema,
@@ -64,7 +65,7 @@ const goblins = [
 ];
 
 function experienceOf(xp: Record<string, number>, mode = XpMode.ENEMIES) {
-  const names: Record<string, string> = { cp: 'Pensantus', ct: 'Toren', cb: 'Brisa' };
+  const names: Record<string, string> = { cp: 'Pensantus', ct: 'Toren', cb: 'Brisa', cs: 'Sálvia' };
   return create(GetCampaignExperienceResponseSchema, {
     xpMode: mode,
     characters: Object.entries(xp).map(([id, points]) =>
@@ -301,6 +302,94 @@ describe('CombatXp (E7-06)', () => {
       b.textContent?.trim(),
     );
     expect(names).toEqual([`Dar 116${nbsp}XP a cada um`, 'Agora não']);
+  });
+
+  it('lists every living player character, one that did not fight unticked, and ticking it changes the split', async () => {
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950, cs: 2000 }));
+    const { fixture, el } = setup();
+    await ready(fixture);
+    const rows = () => Array.from(el.querySelectorAll<HTMLElement>('app-xp-recipients li'));
+    expect(boxes(el).map((b) => b.checked)).toEqual([true, true, true, false]);
+    expect(boxes(el)[3].disabled).toBe(false);
+    expect(text(rows()[3])).toContain('Sálvia');
+    expect(text(rows()[3])).toContain('Não lutou neste combate.');
+    expect(text(rows()[3])).toContain('Não recebe');
+    expect(text(rows()[0])).not.toContain('Não lutou');
+    expect(el.querySelector('app-xp-split .split__big')?.textContent).toBe(
+      `116${nbsp}XP para cada`,
+    );
+
+    boxes(el)[3].click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-xp-split .split__big')?.textContent).toBe(`87${nbsp}XP para cada`);
+    expect(el.querySelector('app-xp-split .split__sum')?.textContent).toContain('÷ 4');
+    expect(text(rows()[3])).toContain(`+87${nbsp}XP`);
+    award.mockReturnValue(new Promise(() => undefined));
+    give(el).click();
+    await ready(fixture);
+    expect(award.mock.calls[0][3]).toEqual(['cp', 'ct', 'cb', 'cs']);
+  });
+
+  it('drops from the split a ticked character that left the living list (#1692)', async () => {
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950, cs: 2000 }));
+    const { fixture, el } = setup();
+    await ready(fixture);
+    boxes(el)[3].click(); // Sálvia, who did not fight
+    fixture.detectChanges();
+    expect(el.querySelector('app-xp-split .split__sum')?.textContent).toContain('÷ 4');
+
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950 }));
+    TestBed.inject(XpChanges).bump();
+    await ready(fixture);
+    expect(el.querySelector('app-xp-split .split__sum')?.textContent).toContain('÷ 3');
+    expect(give(el).textContent?.trim()).toBe(`Dar 116${nbsp}XP a cada um`);
+    award.mockReturnValue(new Promise(() => undefined));
+    give(el).click();
+    await ready(fixture);
+    expect(award.mock.calls[0][3]).toEqual(['cp', 'ct', 'cb']);
+  });
+
+  it('tells "Dar XP", opened later, who fought (#1692)', async () => {
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950, cs: 2000 }));
+    const { fixture, el } = setup();
+    await ready(fixture);
+    notNow(el).click();
+    await ready(fixture);
+    el.querySelector<HTMLButtonElement>('.later')!.click();
+    expect(dialogOpen.mock.calls[0][1].data.fought).toEqual(['cp', 'ct', 'cb']);
+  });
+
+  it('tells "Dar XP" that a character dead at the end fought too', async () => {
+    const dead = combatant({
+      id: 's',
+      label: 'Sálvia',
+      kind: CombatantKind.PLAYER,
+      characterId: 'cs',
+      state: CombatantState.DEAD,
+    });
+    experience.mockResolvedValue(experienceOf({ cp: 2600, ct: 2250, cb: 1950, cs: 2000 }));
+    const { fixture, el } = setup([...goblins, ...party, dead]);
+    await ready(fixture);
+    notNow(el).click();
+    await ready(fixture);
+    el.querySelector<HTMLButtonElement>('.later')!.click();
+    expect(dialogOpen.mock.calls[0][1].data.fought).toEqual(['cp', 'ct', 'cb', 'cs']);
+  });
+
+  it('gives no XP for a fallen NPC that was on the side of the party at the end', async () => {
+    const ally = combatant({
+      id: 'al',
+      label: 'Batedor',
+      defeated: true,
+      state: CombatantState.DEFEATED,
+      xpValue: 100,
+      side: CombatantSide.PARTY,
+    });
+    const { fixture, el } = setup([...goblins, ally, ...party]);
+    await ready(fixture);
+    expect(el.querySelector('.total__n')?.textContent).toBe(`350${nbsp}XP`);
+    expect(text(el)).toContain('Total dos 4 derrotados');
+    expect(text(el)).not.toContain('Batedor');
   });
 
   describe('giving it', () => {

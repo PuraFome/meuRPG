@@ -1,6 +1,10 @@
 <section class="mode" [attr.aria-labelledby]="id + '-t'">
-  <div class="mode__head">
-    <h3 class="mode__title" [id]="id + '-t'">Como rolar o d20</h3>
+  <div class="mode__head" [class.mr-visually-hidden]="bare()">
+    @if (bare()) {
+      <span [id]="id + '-t'">Como rolar o d20</span>
+    } @else {
+      <h3 class="mode__title" [id]="id + '-t'">Como rolar o d20</h3>
+    }
     @if (lock(); as l) {
       <!-- The Inspiração is ticked: the segment only reads the mode it gives (581-03, 581-07 item 8). -->
       <span class="mode__lock"><mat-icon aria-hidden="true">lock</mat-icon>{{ l.word }}</span>

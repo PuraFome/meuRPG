@@ -164,7 +164,7 @@ func (s *Service) initiativeWrite(ctx context.Context, c *combatTx, call initiat
 		return nil, err
 	}
 	c.characterID = &target.CharacterID
-	return lateInitiative(ctx, c, late, initiativeEvent(target, f, total, gate.Roll.Physical, extra), turnStarted)
+	return lateInitiative(ctx, c, target.ID, late, initiativeEvent(target, f, total, gate.Roll.Physical, extra), turnStarted)
 }
 
 // initiativeEvent is the payload of the initiative event; a table die added to it is named with its face.
@@ -297,7 +297,7 @@ func readOrderCall(ctx context.Context, req *playv1.SetInitiativeOrderRequest) (
 	return orderCall{m: m, key: key, encounterID: encID, ids: ids}, nil
 }
 
-// orderIDs reads the combatants of SetInitiativeOrder: at most maxCombatants, each once.
+// orderIDs reads the combatants of SetInitiativeOrder, or a band of SetCombatantHidden: at most maxCombatants, each once.
 func orderIDs(raw []string) ([]string, error) {
 	if len(raw) > maxCombatants {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("combatant_ids must have at most %d entries", maxCombatants))
@@ -341,7 +341,7 @@ func (s *Service) orderWrite(ctx context.Context, c *combatTx, call orderCall) (
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
-	return map[string]any{"combatant_ids": call.ids}, nil
+	return c.stampList(ctx, map[string]any{"combatant_ids": call.ids}, call.ids...)
 }
 
 // mustBeTied checks that every combatant named is in the combat and tied with the first.
@@ -452,20 +452,20 @@ func (s *Service) SetCombatantHidden(
 	if err != nil {
 		return nil, err
 	}
-	combID, err := parseCombatID(req.Msg.GetCombatantId(), "combatant")
+	ids, err := hiddenIDs(req.Msg)
 	if err != nil {
 		return nil, err
 	}
-	hidden := req.Msg.GetHidden()
+	var changed []string
 
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventCombatantHiddenSet, encounterID: encID}, func(c *combatTx) (any, error) {
-		return s.hiddenWrite(ctx, c, m, combID, hidden)
+		return s.hiddenWrite(ctx, c, m, req.Msg, ids, &changed)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "hide or show a combatant", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishHiddenSet(ctx, m.CampaignID, d, combID)
+		s.publishHiddenSet(ctx, m.CampaignID, d, changed)
 	})
 	if err != nil {
 		return nil, err
@@ -473,8 +473,9 @@ func (s *Service) SetCombatantHidden(
 	return connect.NewResponse(&playv1.SetCombatantHiddenResponse{Encounter: out}), nil
 }
 
-// hiddenWrite is the transaction of SetCombatantHidden: only an NPC hides.
-func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membership, combID string, hidden bool) (any, error) {
+// hiddenWrite is the transaction of SetCombatantHidden: only an NPC hides. One that cannot refuses the whole band, and
+// each that changes has the event of a single call.
+func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membership, req *playv1.SetCombatantHiddenRequest, ids []string, changed *[]string) (any, error) {
 	if err := notEnded(c.enc); err != nil {
 		return nil, err
 	}
@@ -482,15 +483,23 @@ func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return nil, err
 	}
-	target, err := findCombatant(cs, combID, viewerOf(m))
-	if err != nil {
-		return nil, err
+	var payload any
+	*changed = nil
+	for _, id := range ids {
+		target, err := npcToHide(cs, id, m)
+		if err != nil {
+			return nil, err
+		}
+		if target.Hidden == req.GetHidden() {
+			continue // who is there already changes nothing
+		}
+		if payload, err = hideOne(ctx, c, m, target, req.GetHidden(), payload); err != nil {
+			return nil, err
+		}
+		*changed = append(*changed, target.ID)
 	}
-	if target.Kind != kindNPC {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a player's combatant is never hidden"))
-	}
-	if err := c.q.SetCombatantHidden(ctx, playdb.SetCombatantHiddenParams{ID: target.ID, Hidden: hidden}); err != nil {
-		return nil, fmt.Errorf("hide the combatant: %w", err)
+	if payload == nil {
+		return nil, nil // all are there already: nothing changes, and no event
 	}
 	if err := relabel(ctx, c); err != nil {
 		return nil, err
@@ -498,16 +507,18 @@ func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
-	c.characterID = &target.CharacterID
-	return map[string]any{"combatant_id": target.ID, "hidden": hidden, "round": c.enc.Round}, nil
+	return payload, nil
 }
 
 // publishHiddenSet tells the streams a combatant was hidden or shown.
-func (s *Service) publishHiddenSet(ctx context.Context, campaignID string, d *encounterData, combID string) {
+func (s *Service) publishHiddenSet(ctx context.Context, campaignID string, d *encounterData, ids []string) {
+	if len(ids) == 0 {
+		return
+	}
 	s.publishEncounterChanged(ctx, campaignID, d.enc)
 	s.publishLogChanged(ctx, campaignID, d.enc.ID, false) // the master's line only
 	// If it is in the turn, the players' copy of the turn changes.
-	if i := slices.IndexFunc(d.cs, func(o playdb.Combatant) bool { return o.ID == combID }); i >= 0 && inTurn(d.enc, d.cs[i]) {
+	if anyInTurn(d, ids) {
 		s.publishTurnChanged(ctx, campaignID, d)
 	}
 }
@@ -587,7 +598,7 @@ func (s *Service) addWrite(ctx context.Context, c *combatTx, parts []planned, jo
 		}
 		payload["round"], payload["late_join"] = c.enc.Round, late
 	}
-	return payload, nil
+	return c.stampList(ctx, payload, idsOf(added)...)
 }
 
 // mayJoin checks that the participants fit in the combat: a player's character joins once, at

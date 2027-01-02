@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, viewChild } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { type Encounter, EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { SessionRail, RailPanel } from '../../../shared/session-rail/session-rail';
@@ -15,6 +14,7 @@ import { CombatMasterTurn, type CombatMasterTurnReads } from './combat-master-tu
 import { CombatMore, type CombatMapTabs, type CombatMoreReads } from './combat-more';
 import { CombatOrderBlock, type CombatOrderBlockReads } from './combat-order-block';
 import { CombatSummary } from './combat-summary/combat-summary';
+import { UnplacedNotice } from './unplaced/unplaced-notice';
 import type { CombatViewReads } from './combat-view-reads';
 import { InitiativeSetup } from './initiative-setup/initiative-setup';
 import { InitiativeSide } from './initiative-side/initiative-side';
@@ -47,6 +47,8 @@ export type CombatMasterPageReads = Pick<
   | 'legendaryLeft'
   | 'mapName'
   | 'moves'
+  | 'noRoom'
+  | 'onBattlePoint'
   | 'nextTurn'
   | 'actingSettling'
   | 'actingStillToMake'
@@ -95,7 +97,6 @@ export type CombatMasterPageReads = Pick<
     CoverPanel,
     InitiativeSetup,
     InitiativeSide,
-    MatButtonModule,
     MatIconModule,
     MovePage,
     NgTemplateOutlet,
@@ -103,6 +104,7 @@ export type CombatMasterPageReads = Pick<
     SessionRail,
     SurpriseCard,
     TrapDamages,
+    UnplacedNotice,
   ],
   templateUrl: './combat-master-page.html',
   styleUrl: './combat-master-page.scss',

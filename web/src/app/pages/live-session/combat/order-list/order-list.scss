@@ -11,11 +11,13 @@
   box-sizing: border-box;
   max-height: inherit;
   padding: 0;
-  overflow: hidden;
+  // Clipped, not scrolled: the held row of the turn sticks to the list, or to the page where the page scrolls.
+  overflow: clip;
 }
 
 .order__head {
   display: flex;
+  flex-wrap: wrap;
   flex: none;
   align-items: center;
   gap: 10px;
@@ -98,7 +100,13 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   padding: 4px 4px 12px;
+
+  // Below 1280px the list is as tall as its rows: the page scrolls, or, from 1024px, the rail that holds the order.
+  @media (max-width: 1279.98px) {
+    overflow-y: visible;
+  }
 }
 
 .order__list,
@@ -142,6 +150,51 @@
 
 .row--open.row--turn {
   background: var(--mr-accent-soft);
+}
+
+// The conditions under the head, the whole width of the row, wrapped: they are read without opening it.
+.mo-tags:empty {
+  display: none;
+}
+
+.mo-tags {
+  display: block;
+  padding: 0 8px 8px;
+  cursor: pointer;
+}
+
+// The turn's row held at an edge (`turn-row.ts`): no shadow, a line on its side, closed to its head or the box's first line.
+li.mo-turn:not(.row) {
+  display: flow-root;
+
+  // The box's line stands in the list's own edge, clear of the box's icon.
+  &.mo-held::before {
+    inset-inline-start: -4px;
+  }
+}
+
+.mo-held {
+  position: sticky;
+  z-index: 2;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background: var(--mr-accent);
+  }
+
+  &:not(.row--turn) {
+    background: var(--mr-surface);
+  }
+
+  .row__open,
+  .row--under,
+  .rows {
+    display: none;
+  }
 }
 
 // Three failed death saves: the master is asked to confirm (E6-30).

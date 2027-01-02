@@ -1,19 +1,12 @@
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 
-import { attackCombatSquares, beginAttackCombatRPC, combatRPC, tableForCombat } from './combat-support';
+import { attackCombatSquares, beginAttackCombatRPC, tableForCombat } from './combat-support';
 import { test } from './diagnostics';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
-import { callRPC, newSignedInContext } from './support';
+import { newSignedInContext } from './support';
 
 // With "reduce motion" on (the config's setting), a button that turns on has its new colour at once: never the grey of a button that
 // is off while it already works, which a person sees and a contrast scan judges (#1538).
-
-/** A call of the combat by the page's person, with its answer. */
-async function playRPC<T>(page: Page, method: string, body: Record<string, unknown>): Promise<T> {
-  const res = await callRPC(page, `meurpg.play.v1.CombatService/${method}`, body);
-  expect(res.ok(), await res.text()).toBeTruthy();
-  return (await res.json()) as T;
-}
 
 test('com menos movimento, o botão de rolar que volta a valer muda de cor no mesmo instante', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
   test.setTimeout(120_000);
@@ -26,23 +19,13 @@ test('com menos movimento, o botão de rolar que volta a valer muda de cor no me
   const table = await tableForCombat(m, p, `Menos movimento ${Date.now()}`, true, true);
   const { campaignId } = table;
   try {
-    const enc = await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, Pensantus: 15, 'Goblin 1': 5, 'Goblin 2': 4 }, { ...attackCombatSquares, Pensantus: [5, 7], 'Capitão Goblin': [6, 7] });
-    const scope = { campaignId, encounterId: enc.id };
-    const idOf = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
-    const captain = idOf('Capitão Goblin');
-    const { options } = await playRPC<{ options: { attacks: { attack: { key: string } }[] } }>(m, 'GetTurnOptions', { ...scope, combatantId: captain });
-    // A critical hit waits for no reaction: its damage alone holds the next roll.
-    const { pendingDamage } = await playRPC<{ pendingDamage: { id: string } }>(m, 'RollAttack', {
-      ...scope,
-      attackerId: captain,
-      attackKey: options.attacks[0].attack.key,
-      targetId: idOf('Pensantus'),
-      idempotencyKey: crypto.randomUUID(),
-      d20Face: 20,
-    });
+    await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, Pensantus: 15, 'Goblin 1': 5, 'Goblin 2': 4 }, { ...attackCombatSquares, Pensantus: [5, 7], 'Capitão Goblin': [6, 7] });
     await openSessionPage(m, campaignId);
-    const roll = m.getByRole('button', { name: 'Rolar ataque' });
-    await expect(m.getByText('Role ou aplique o dano do ataque anterior antes de rolar outro.')).toBeVisible();
+    // A mode the app did not suggest waits for its reason, and the roll with it.
+    const card = m.getByRole('region', { name: /^(Ações do|Vez do) Capitão Goblin$/ });
+    await card.getByRole('button', { name: /^Como rolar o d20/ }).click();
+    await card.getByRole('radiogroup', { name: 'Como rolar o d20' }).getByText('Vantagem', { exact: true }).click();
+    const roll = card.getByRole('button', { name: 'Rolar 2d20 no app' });
     await expect(roll).toHaveAttribute('aria-disabled', 'true');
     expect(await m.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
 
@@ -54,7 +37,7 @@ test('com menos movimento, o botão de rolar que volta a valer muda de cor no me
       new MutationObserver(() => states.push(state())).observe(button, { attributes: true });
       return states;
     });
-    await combatRPC(m, 'DiscardPendingDamage', { ...scope, pendingDamageId: pendingDamage.id, idempotencyKey: crypto.randomUUID() });
+    await card.getByLabel('Motivo').fill('Terreno alto');
     await expect(roll).not.toHaveAttribute('aria-disabled', 'true');
     // The label at rest has the colour of the button that is on.
     const rest = await roll.evaluate((button) => getComputedStyle(button).color);
