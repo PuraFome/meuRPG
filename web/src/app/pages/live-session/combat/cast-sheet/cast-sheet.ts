@@ -353,8 +353,7 @@ export class CastSheet {
   );
 
   constructor() {
-    const { s, damage, questions, waiting, notice, release } = this;
-    castStands({ s, damage, questions, waiting, notice, release }, () => void this.close());
+    castStands(this.s, this.damage, this.waiting, this.notice, () => void this.close());
     void this.mark?.enter();
     // Esc, the backdrop or a swipe close the sheet without "Voltar": the mark still comes off, unless the window is gone or the cast was made.
     this.destroyRef.onDestroy(() => {
