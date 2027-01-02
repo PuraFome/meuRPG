@@ -274,6 +274,26 @@ describe('CombatView, a refused end of a part stands by the button pressed (#191
     expect(top(view.el)).toContain(SENTENCE);
   });
 
+  it('says it at the top while the question stands where the button was', async () => {
+    const view = await mount({
+      over: { turnGroupIds: ['p', 't'] },
+      api: { endTurn: refused() },
+    });
+    await press(view, button(view.el, 'Encerrar a minha parte'));
+    await press(view, view.el.querySelector<HTMLButtonElement>('app-turn-bar .btn--go')!);
+    await press(view, button(view.el, 'Encerrar a minha parte'));
+    expect(view.el.querySelector('app-end-hold')).toBeNull();
+    expect(top(view.el)).toContain(SENTENCE);
+  });
+
+  it('says it by the button of a stable character, not at the top', async () => {
+    const stable = { ...pen, state: CombatantState.STABLE };
+    const view = await mount({ combatants: [stable, toren, goblin], api: { endTurn: refused() } });
+    await press(view, end(view.el, 'app-death-saves'));
+    expect(why(view.el, 'app-death-saves')).toBe(SENTENCE);
+    expect(top(view.el)).not.toContain(SENTENCE);
+  });
+
   it('says the refusal of the character’s end at the top while the page of a creature is open', async () => {
     const view = await mount({
       combatants: [pen, toren, goblin, wolf],
