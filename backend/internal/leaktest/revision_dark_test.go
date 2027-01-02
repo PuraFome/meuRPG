@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
@@ -188,6 +189,62 @@ func TestRN10_TheRevisionStaysForAHiddenCreature(t *testing.T) {
 	d.setHiddenCall(t, true, d.hidden)
 	if after := d.revisions(t); after != before {
 		t.Errorf("the revision of Ana and Caio went from %v to %v", before, after)
+	}
+}
+
+// TestRN10_TheRevisionCountsAHideInSight hides, by the row's button and in a band, a creature that Ana sees and Caio does not:
+// it counts for her, once, and for nobody else. Shown again, the same.
+func TestRN10_TheRevisionCountsAHideInSight(t *testing.T) {
+	d := newDarkTable(t)
+	d.w.placeForced(d.w.master, d.encounter, placement{d.shown, 10, 5})
+	rest := append(d.addMonsters(t, false, 2), d.hidden)
+	d.setHiddenCall(t, false, d.hidden)
+	sees := func(p *person) bool {
+		return slices.ContainsFunc(p.currentEncounter(d.w).GetCombatants(), func(c *playv1.Combatant) bool { return c.GetId() == d.shown })
+	}
+	for _, step := range []struct {
+		name   string
+		hidden bool
+		band   []string
+	}{{"its button hides it", true, nil}, {"its button shows it", false, nil}, {"a band hides it", true, rest}, {"a band shows it", false, rest}} {
+		if ana, caio := sees(d.w.ana), sees(d.w.caio); ana != step.hidden || caio {
+			t.Fatalf("%s: Ana sees it = %t and Caio = %t before", step.name, ana, caio)
+		}
+		before := d.revisions(t)
+		if step.band == nil {
+			d.setHiddenCall(t, step.hidden, d.shown)
+		} else {
+			d.setHiddenCall(t, step.hidden, "", append([]string{d.shown}, step.band...)...)
+		}
+		if after := d.revisions(t); after != [2]int32{before[0] + 1, before[1]} {
+			t.Errorf("%s: the revision of Ana and Caio went from %v to %v, want Ana's up by one", step.name, before, after)
+		}
+	}
+}
+
+// TestRN10_TheRevisionOfARemovalBeforeTheFight takes out, before the combat begins, a creature no player sees and then one that
+// Ana sees.
+func TestRN10_TheRevisionOfARemovalBeforeTheFight(t *testing.T) {
+	d := newDarkTable(t)
+	npc, _ := d.w.npc("dark-setup", &charactersv1.BasicSheet{HitPointsMax: 10, ArmorClass: 12, SpeedFt: 30})
+	must(d.w.master.combat.EndEncounter(t.Context(), rq(&playv1.EndEncounterRequest{CampaignId: d.w.campaign, EncounterId: d.encounter, IdempotencyKey: newKey()})))
+	d.encounter = must(d.w.master.combat.StartEncounter(t.Context(), rq(&playv1.StartEncounterRequest{
+		CampaignId: d.w.campaign, IdempotencyKey: newKey(), Name: "Emboscada", MonsterHitPoints: playv1.MonsterHitPoints_MONSTER_HIT_POINTS_ROLLED,
+		Participants: []*playv1.Participant{{CharacterId: npc.GetId()}}, Monsters: []*playv1.MonsterGroup{{CreatureKey: "monster:giant-bat", Count: 2, Name: "Vulto", Hidden: new(false)}},
+	}))).GetEncounter().GetId()
+	var ids []string
+	for _, c := range d.w.master.currentEncounter(d.w).GetCombatants() {
+		if strings.HasPrefix(c.GetLabel(), "Vulto") {
+			ids = append(ids, c.GetId())
+		}
+	}
+	d.w.placeForced(d.w.master, d.encounter, placement{ids[0], 22, 2}, placement{ids[1], 10, 5})
+	for i, want := range []int32{0, 1} {
+		before := d.revisions(t)
+		must(d.w.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{CampaignId: d.w.campaign, EncounterId: d.encounter, CombatantId: ids[i], IdempotencyKey: newKey()})))
+		if after := d.revisions(t); after != [2]int32{before[0] + want, before[1]} {
+			t.Errorf("removal %d: the revision of Ana and Caio went from %v to %v, want Ana's up by %d", i, before, after, want)
+		}
 	}
 }
 

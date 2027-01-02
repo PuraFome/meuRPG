@@ -86,9 +86,9 @@ func (c *combatTx) stamp(ctx context.Context, kind string, ev actionEvent) (acti
 	return ev, nil
 }
 
-// stampList stamps an event kept as a plain map by the creatures it names, by the rule of an effect's line (RN-10).
-func (c *combatTx) stampList(ctx context.Context, payload map[string]any, ids ...string) (map[string]any, error) {
-	ev, err := c.stamp(ctx, eventLastingAdded, actionEvent{Lasting: &lastingEvent{Targets: ids}})
+// stampList stamps an event kept as a plain map (RN-10): by the square of the one it is about, hidden or not, or else by the ids it names, by the rule of an effect's line.
+func (c *combatTx) stampList(ctx context.Context, payload map[string]any, about string, ids ...string) (map[string]any, error) {
+	ev, err := c.stamp(ctx, eventLastingAdded, actionEvent{Actor: about, Lasting: &lastingEvent{Targets: ids}})
 	if ev.Fogged {
 		payload["fogged"], payload["seen_by"] = true, ev.SeenBy
 	}
