@@ -1521,6 +1521,16 @@ message CharacterVitals {
   // (SRD 5.1). A short rest neither opens nor closes it. The master needs no window. Only the
   // master and the character's player read it.
   bool prepare_open = 107;
+  // The death save successes kept while the character is at 0 hit points, 0 to 3; 0 with hit
+  // points. The master and the character's own player get it, as the whole message. The table
+  // rule that hides death saves (DeathSaveVisibility) holds for every other player, who gets no
+  // vitals of the character.
+  int32 death_successes = 108;
+  // The death save failures kept while the character is at 0 hit points, 0 to 3; 0 with hit
+  // points. The master and the character's own player get it, as the whole message. The table
+  // rule that hides death saves (DeathSaveVisibility) holds for every other player, who gets no
+  // vitals of the character.
+  int32 death_failures = 109;
 }
 
 // ActiveState is a temporary state that is on for a character. The numbers about the
@@ -1813,18 +1823,24 @@ message WatchGameSessionResponse {
   // never compared with each other.
   int64 session_seq = 48;
 
-  // AttackHit is the attack damage that landed on a player's character, as that player reads it: who hit (empty when the
-  // attacker is hidden: the app says "Alguém"), how much and of what type. `id` is the pending damage, so a hit is said once.
-  // It says nothing of the hit points: those come with VitalsChanged.
+  // AttackHit is a damage that landed on a player's character, as that player reads it: who hit, when somebody rolled an
+  // attack for it, how much, of what type, and how much of it the temporary hit points took. `id` is the pending damage, so
+  // a hit is said once. It says nothing of the hit points that are left: those come with VitalsChanged.
   message AttackHit {
     // The pending damage that was applied (a UUID).
     string id = 1;
-    // The attacker's name; empty when it is hidden from this player.
+    // The attacker's name, when this player sees the attacker as the fight stands when the damage lands: not hidden by
+    // the master, and in sight where the map has fog. Empty when the player does not see it (the app says "Alguém"), or
+    // when nobody rolled an attack for the damage (`no_attack_roll`).
     string actor_label = 2;
     // What landed after the target's resistances and the master's last word, as the master settled it.
     int32 amount = 3;
     // The damage type in Portuguese, lower case ("cortante", "fogo"); empty when the hit has none.
     string damage_type_pt = 4;
+    // Nobody rolled an attack for it (a trap, an effect, a spell with a save): the app names nobody.
+    bool no_attack_roll = 5;
+    // How much of `amount` the temporary hit points took.
+    int32 temporary_taken = 6;
   }
 
   // FreeRollRolled carries a table roll of the free dice roller, whole.
@@ -1990,6 +2006,9 @@ message WatchGameSessionResponse {
   // than the one on screen.
   message VitalsChanged {
     CharacterVitals vitals = 1;
+    // True when the master has just changed the hit points by hand and the current, temporary or maximum ones (a beast
+    // form's current ones count) are not what they were, a fact of this message alone that no read of the vitals has.
+    bool corrected = 2;
   }
 
   // SessionEnded says the watched session ended. The app then reads the

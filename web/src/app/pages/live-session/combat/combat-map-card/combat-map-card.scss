@@ -23,6 +23,24 @@
   gap: 14px;
 }
 
+// "Ver mapa" on a small screen: no panel frame, and what is left of the head sits in the card's column.
+.card--split {
+  padding: 0;
+  border: 0;
+  background: none;
+
+  .card__head {
+    display: contents;
+  }
+
+  // The page's head over the map says it: no title, size or button of its own.
+  .mr-panel__title,
+  .card__size,
+  .card__full {
+    display: none;
+  }
+}
+
 .card__head {
   display: flex;
   flex-wrap: wrap;
@@ -159,24 +177,6 @@
 
 .card--pick .card__crop--pick {
   padding: 12px;
-}
-
-// The legend's samples of "Área da última magia" and "Ponto de origem" (the same as the picker's).
-.sw-area {
-  border-color: var(--mr-map-accent);
-  background: color-mix(in srgb, var(--mr-map-accent) 38%, var(--mr-map-token-surface));
-}
-
-.sw-diamond {
-  flex: none;
-  box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  margin: 0 5px;
-  border: 2px solid var(--mr-map-token-surface);
-  background: var(--mr-map-accent);
-  box-shadow: 0 0 0 1.5px var(--mr-map-accent);
-  transform: rotate(45deg);
 }
 
 // The player's compact card (C4-03, C6-07): the map reaches the card's edges and the movement row closes it. On a phone the map's
@@ -364,4 +364,9 @@
     color: var(--mr-map-token-surface);
     font-size: 11px;
   }
+}
+
+// The ring of the monster's aim is solid, as the map draws it; the dashed one is the offer's.
+.mr-swatch--aim {
+  border-style: solid;
 }

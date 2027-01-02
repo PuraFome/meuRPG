@@ -17,8 +17,8 @@ export interface WallDragHost {
 
 /**
  * A straight wall's gesture on the map: press on the first square, drag toward where it runs, release. The press is the start
- * and the nearest of the eight directions toward the release is the way; a release on the same square is a plain tap. A finger
- * is not lifted above the square, because the first square is where it lands. The direction buttons do the same for a keyboard.
+ * and the nearest of the eight directions toward the release is the way; a release on the same square is a plain tap. The map
+ * gives it the mouse alone (a finger that drags pans). The direction buttons do the same for a keyboard.
  */
 export class WallDrag {
   private held: { id: number; square: Square } | null = null;

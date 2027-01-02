@@ -1913,7 +1913,17 @@ type CharacterVitals struct {
 	// character whose class prepares, and the player's save (with the same list too) spends it
 	// (SRD 5.1). A short rest neither opens nor closes it. The master needs no window. Only the
 	// master and the character's player read it.
-	PrepareOpen   bool `protobuf:"varint,107,opt,name=prepare_open,json=prepareOpen,proto3" json:"prepare_open,omitempty"`
+	PrepareOpen bool `protobuf:"varint,107,opt,name=prepare_open,json=prepareOpen,proto3" json:"prepare_open,omitempty"`
+	// The death save successes kept while the character is at 0 hit points, 0 to 3; 0 with hit
+	// points. The master and the character's own player get it, as the whole message. The table
+	// rule that hides death saves (DeathSaveVisibility) holds for every other player, who gets no
+	// vitals of the character.
+	DeathSuccesses int32 `protobuf:"varint,108,opt,name=death_successes,json=deathSuccesses,proto3" json:"death_successes,omitempty"`
+	// The death save failures kept while the character is at 0 hit points, 0 to 3; 0 with hit
+	// points. The master and the character's own player get it, as the whole message. The table
+	// rule that hides death saves (DeathSaveVisibility) holds for every other player, who gets no
+	// vitals of the character.
+	DeathFailures int32 `protobuf:"varint,109,opt,name=death_failures,json=deathFailures,proto3" json:"death_failures,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2128,6 +2138,20 @@ func (x *CharacterVitals) GetPrepareOpen() bool {
 		return x.PrepareOpen
 	}
 	return false
+}
+
+func (x *CharacterVitals) GetDeathSuccesses() int32 {
+	if x != nil {
+		return x.DeathSuccesses
+	}
+	return 0
+}
+
+func (x *CharacterVitals) GetDeathFailures() int32 {
+	if x != nil {
+		return x.DeathFailures
+	}
+	return 0
 }
 
 // ActiveState is a temporary state that is on for a character. The numbers about the
@@ -4574,21 +4598,27 @@ func (x *WatchGameSessionResponse_TableScreenChanged) GetPresenceKnown() bool {
 	return false
 }
 
-// AttackHit is the attack damage that landed on a player's character, as that player reads it: who hit (empty when the
-// attacker is hidden: the app says "Alguém"), how much and of what type. `id` is the pending damage, so a hit is said once.
-// It says nothing of the hit points: those come with VitalsChanged.
+// AttackHit is a damage that landed on a player's character, as that player reads it: who hit, when somebody rolled an
+// attack for it, how much, of what type, and how much of it the temporary hit points took. `id` is the pending damage, so
+// a hit is said once. It says nothing of the hit points that are left: those come with VitalsChanged.
 type WatchGameSessionResponse_AttackHit struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The pending damage that was applied (a UUID).
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The attacker's name; empty when it is hidden from this player.
+	// The attacker's name, when this player sees the attacker as the fight stands when the damage lands: not hidden by
+	// the master, and in sight where the map has fog. Empty when the player does not see it (the app says "Alguém"), or
+	// when nobody rolled an attack for the damage (`no_attack_roll`).
 	ActorLabel string `protobuf:"bytes,2,opt,name=actor_label,json=actorLabel,proto3" json:"actor_label,omitempty"`
 	// What landed after the target's resistances and the master's last word, as the master settled it.
 	Amount int32 `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	// The damage type in Portuguese, lower case ("cortante", "fogo"); empty when the hit has none.
-	DamageTypePt  string `protobuf:"bytes,4,opt,name=damage_type_pt,json=damageTypePt,proto3" json:"damage_type_pt,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DamageTypePt string `protobuf:"bytes,4,opt,name=damage_type_pt,json=damageTypePt,proto3" json:"damage_type_pt,omitempty"`
+	// Nobody rolled an attack for it (a trap, an effect, a spell with a save): the app names nobody.
+	NoAttackRoll bool `protobuf:"varint,5,opt,name=no_attack_roll,json=noAttackRoll,proto3" json:"no_attack_roll,omitempty"`
+	// How much of `amount` the temporary hit points took.
+	TemporaryTaken int32 `protobuf:"varint,6,opt,name=temporary_taken,json=temporaryTaken,proto3" json:"temporary_taken,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WatchGameSessionResponse_AttackHit) Reset() {
@@ -4647,6 +4677,20 @@ func (x *WatchGameSessionResponse_AttackHit) GetDamageTypePt() string {
 		return x.DamageTypePt
 	}
 	return ""
+}
+
+func (x *WatchGameSessionResponse_AttackHit) GetNoAttackRoll() bool {
+	if x != nil {
+		return x.NoAttackRoll
+	}
+	return false
+}
+
+func (x *WatchGameSessionResponse_AttackHit) GetTemporaryTaken() int32 {
+	if x != nil {
+		return x.TemporaryTaken
+	}
+	return 0
 }
 
 // FreeRollRolled carries a table roll of the free dice roller, whole.
@@ -5809,8 +5853,11 @@ func (x *WatchGameSessionResponse_Heartbeat) GetSessionSeq() int64 {
 // character's player get it. Apply it only if its revision is larger
 // than the one on screen.
 type WatchGameSessionResponse_VitalsChanged struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Vitals        *CharacterVitals       `protobuf:"bytes,1,opt,name=vitals,proto3" json:"vitals,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Vitals *CharacterVitals       `protobuf:"bytes,1,opt,name=vitals,proto3" json:"vitals,omitempty"`
+	// True when the master has just changed the hit points by hand and the current, temporary or maximum ones (a beast
+	// form's current ones count) are not what they were, a fact of this message alone that no read of the vitals has.
+	Corrected     bool `protobuf:"varint,2,opt,name=corrected,proto3" json:"corrected,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5850,6 +5897,13 @@ func (x *WatchGameSessionResponse_VitalsChanged) GetVitals() *CharacterVitals {
 		return x.Vitals
 	}
 	return nil
+}
+
+func (x *WatchGameSessionResponse_VitalsChanged) GetCorrected() bool {
+	if x != nil {
+		return x.Corrected
+	}
+	return false
 }
 
 // SessionEnded says the watched session ended. The app then reads the
@@ -6635,8 +6689,7 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\baudience\x18\a \x01(\v2\x1d.meurpg.play.v1.ImageAudienceR\baudience\"a\n" +
 	"\rImageAudience\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.meurpg.play.v1.ImageAudienceKindR\x04kind\x12\x19\n" +
-	"\buser_ids\x18\x02 \x03(\tR\auserIds\"\xf2\n" +
-	"\n" +
+	"\buser_ids\x18\x02 \x03(\tR\auserIds\"\xc2\v\n" +
 	"\x0fCharacterVitals\x12!\n" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12$\n" +
@@ -6668,7 +6721,9 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\x1anatural_recovery_allowance\x18h \x01(\x05R\x18naturalRecoveryAllowance\x12'\n" +
 	"\x0fattunement_open\x18i \x01(\bR\x0eattunementOpen\x12&\n" +
 	"\x0farmor_class_min\x18j \x01(\x05R\rarmorClassMin\x12!\n" +
-	"\fprepare_open\x18k \x01(\bR\vprepareOpen\x1aC\n" +
+	"\fprepare_open\x18k \x01(\bR\vprepareOpen\x12'\n" +
+	"\x0fdeath_successes\x18l \x01(\x05R\x0edeathSuccesses\x12%\n" +
+	"\x0edeath_failures\x18m \x01(\x05R\rdeathFailures\x1aC\n" +
 	"\x15HitDiceUsedByDieEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x05R\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"\xb4\x01\n" +
@@ -6718,7 +6773,7 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\x04used\x18\x03 \x01(\x05R\x04used\":\n" +
 	"\x17WatchGameSessionRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
-	"campaignId\"\x805\n" +
+	"campaignId\"\xee5\n" +
 	"\x18WatchGameSessionResponse\x12F\n" +
 	"\x05ready\x18\x01 \x01(\v2..meurpg.play.v1.WatchGameSessionResponse.ReadyH\x00R\x05ready\x12R\n" +
 	"\theartbeat\x18\x02 \x01(\v22.meurpg.play.v1.WatchGameSessionResponse.HeartbeatH\x00R\theartbeat\x12_\n" +
@@ -6774,13 +6829,15 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"\x04open\x18\x01 \x01(\bR\x04open\x123\n" +
 	"\alost_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06lostAt\x12'\n" +
 	"\x0fchoice_revision\x18\x03 \x01(\x05R\x0echoiceRevision\x12%\n" +
-	"\x0epresence_known\x18\x04 \x01(\bR\rpresenceKnown\x1az\n" +
+	"\x0epresence_known\x18\x04 \x01(\bR\rpresenceKnown\x1a\xc9\x01\n" +
 	"\tAttackHit\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vactor_label\x18\x02 \x01(\tR\n" +
 	"actorLabel\x12\x16\n" +
 	"\x06amount\x18\x03 \x01(\x05R\x06amount\x12$\n" +
-	"\x0edamage_type_pt\x18\x04 \x01(\tR\fdamageTypePt\x1a>\n" +
+	"\x0edamage_type_pt\x18\x04 \x01(\tR\fdamageTypePt\x12$\n" +
+	"\x0eno_attack_roll\x18\x05 \x01(\bR\fnoAttackRoll\x12'\n" +
+	"\x0ftemporary_taken\x18\x06 \x01(\x05R\x0etemporaryTaken\x1a>\n" +
 	"\x0eFreeRollRolled\x12,\n" +
 	"\x04roll\x18\x01 \x01(\v2\x18.meurpg.play.v1.FreeRollR\x04roll\x1aO\n" +
 	"\x13SessionMessageAdded\x128\n" +
@@ -6831,9 +6888,10 @@ const file_meurpg_play_v1_play_proto_rawDesc = "" +
 	"sessionSeq\x1a,\n" +
 	"\tHeartbeat\x12\x1f\n" +
 	"\vsession_seq\x18\x01 \x01(\x03R\n" +
-	"sessionSeq\x1aH\n" +
+	"sessionSeq\x1af\n" +
 	"\rVitalsChanged\x127\n" +
-	"\x06vitals\x18\x01 \x01(\v2\x1f.meurpg.play.v1.CharacterVitalsR\x06vitals\x1aN\n" +
+	"\x06vitals\x18\x01 \x01(\v2\x1f.meurpg.play.v1.CharacterVitalsR\x06vitals\x12\x1c\n" +
+	"\tcorrected\x18\x02 \x01(\bR\tcorrected\x1aN\n" +
 	"\fSessionEnded\x12>\n" +
 	"\fgame_session\x18\x01 \x01(\v2\x1b.meurpg.play.v1.GameSessionR\vgameSession\x1a*\n" +
 	"\x11CurrentMapChanged\x12\x15\n" +

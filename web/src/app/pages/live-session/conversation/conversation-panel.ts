@@ -165,6 +165,19 @@ export class ConversationPanel {
     });
     this.announceNews();
     this.followNewest();
+    this.followRoom();
+  }
+
+  /** The strip takes room from the feed, or gives it back: a reader at the end stays at the end. */
+  private followRoom(): void {
+    const destroyed = inject(DestroyRef);
+    afterNextRender(() => {
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => this.onImageLoaded());
+        observer.observe(this.feed().nativeElement);
+        destroyed.onDestroy(() => observer.disconnect());
+      }
+    });
   }
 
   /** A lazy picture grows the feed after it was placed: a reader at the end stays at the end; one who scrolled up is left alone. */

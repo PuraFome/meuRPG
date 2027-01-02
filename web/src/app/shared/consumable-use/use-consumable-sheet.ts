@@ -46,6 +46,7 @@ import { LeaveDialog } from '../leave-question/leave-dialog';
 import { asksInSheet } from '../leave-question/sheet-leave';
 import { SheetFrame } from '../sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../sheet/sheet-host';
+import { sheetSends } from '../sheet/turn-standing';
 
 const NBSP = '\u00a0';
 
@@ -322,6 +323,10 @@ export class UseConsumableSheet {
   );
 
   constructor() {
+    sheetSends(
+      () => this.busy(),
+      () => this.close(),
+    );
     if (this.blocked() || !this.gives) {
       // The turn does not allow the use, or the item is not given: nobody is listed and the server is not asked.
       this.targets.set([]);

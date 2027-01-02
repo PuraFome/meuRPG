@@ -322,7 +322,7 @@ func TestAConeLeavesTheCasterOutAndSpellsNeedTheirOwnPlacement(t *testing.T) {
 		{"a sphere with no point", fireball, nil, nil},
 		{"a direction that is not one of the eight", burningHands, nil, toward(2, 0)},
 		{"no direction at all", burningHands, nil, toward(0, 0)},
-		{"a point off the map", fireball, at(99, 7), nil},
+		{"a point farther than any map reaches", fireball, at(1001, 7), nil},
 	}
 	for _, b := range bad {
 		slot := slotOfLevel(3)

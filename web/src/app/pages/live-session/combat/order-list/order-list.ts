@@ -58,7 +58,7 @@ import { canRemove, leaveQuestion } from './remove-words';
 import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
-import { type Pool, combatPool } from '../../../../core/combat/form-pool';
+import { combatPool } from '../../../../core/combat/form-pool';
 import { labelTags } from '../../../../core/effects/effects';
 import { coverMark, coverText } from '../../../../core/combat/cover';
 import { article } from '../../../../core/combat/combat-log';
@@ -79,6 +79,7 @@ import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
 import { isDown, isDying, closedLine, rowFacts, rowState, sumShield } from './row-words';
+import { rowPool, saidHitPoints } from './row-hit-points';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
@@ -311,8 +312,7 @@ export class OrderList {
 
   /** The name of a row's head, and of the folded strip's token ("Goblin 1, 7 de 7 PV, é a vez"), for a screen reader: who, whether it is their turn, their state and hit points. */
   protected headName(c: Combatant): string {
-    const pool = combatPool(c);
-    const hp = pool ? `${pool.current} de ${pool.max} PV` : '';
+    const hp = saidHitPoints(c);
     const waits = this.waits(c) ? 'Falta a iniciativa' : '';
     const surprised = this.hides.isSurprised(c.id) ? SURPRISED_MARK : '';
     const later = laterSaid(c);
@@ -416,9 +416,7 @@ export class OrderList {
   protected readonly article = article;
 
   /** The hit points the row shows: the beast's in a form, the character's otherwise; empty when the viewer has none (RN-20). */
-  protected pool(c: Combatant): Pool | null {
-    return combatPool(c);
-  }
+  protected readonly pool = rowPool;
 
   protected percent(c: Combatant): number {
     const pool = combatPool(c);

@@ -1,3 +1,4 @@
+import { toldSide } from '../../../../core/combat/target-side';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,12 +29,12 @@ import {
   SpellSaveSuccess,
   type TurnOptions,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { isHostile } from '../../../../core/combat/attack-flow';
+import { isFallen, isHostile, targetOrder } from '../../../../core/combat/attack-flow';
 import { CombatUndone } from '../../../../core/combat/combat-undone';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { isDown } from '../../../../core/combat/combat-view';
+import { downWord } from '../../../../core/combat/combat-view';
 import {
   actionLines,
   actionName,
@@ -48,6 +49,7 @@ import {
   usageText,
 } from '../../../../core/combat/creature-action';
 import { textSource } from '../../../../core/creatures/creature-format';
+import { joinDots } from '../../../../core/format/text';
 import { ActionTargetRows } from './action-target-rows';
 import { squeezedLabel } from '../../../../core/combat/squeezed-label';
 import type { CreatureActionOutcome } from '../area-cast/master-creature-area';
@@ -130,9 +132,15 @@ export class CreatureActions {
   /** What the master ticked or unticked in the shared rows before the list of an action came, by action key and combatant. */
   private readonly early = signal<ReadonlyMap<string, boolean>>(new Map());
 
-  /** Everyone who can be named: not the creature itself, not who is down. */
+  /** Everyone who can be named but the creature itself. The shared rows are of actions that ask a save: they harm. */
   protected readonly candidates = computed(() =>
-    this.encounter().combatants.filter((c) => c.id !== this.subject().id && !isDown(c)),
+    targetOrder(this.encounter().combatants, this.subject().id, true),
+  );
+  /** Who the boxes start ticked on: the hostile ones that stand. */
+  private readonly foes = computed(() =>
+    this.candidates()
+      .filter((c) => isHostile(this.subject().side, c.side) && !isFallen(c))
+      .map((c) => c.id),
   );
   protected readonly labels = computed(
     () => new Map(this.encounter().combatants.map((c) => [c.id, c.label])),
@@ -143,15 +151,22 @@ export class CreatureActions {
   );
   /** The rows the actions with no list of their own share. */
   protected readonly sharedRows = computed(() =>
-    this.candidates().map((c) => ({
-      id: c.id,
-      label: c.label,
-      note: '',
-      far: false,
-      checked: this.chosen().has(c.id),
-      squeezed: squeezedLabel(c.effectLabels),
-    })),
+    this.told(
+      this.candidates().map((c) => ({
+        id: c.id,
+        label: c.label,
+        note: downWord(c),
+        far: false,
+        checked: this.chosen().has(c.id),
+        squeezed: squeezedLabel(c.effectLabels),
+      })),
+    ),
   );
+
+  /** The rows with the acting creature's own side last, under its heading. */
+  private told<T extends { readonly id: string }>(rows: readonly T[]) {
+    return toldSide(rows, this.encounter().combatants, this.subject().id, true, true).rows;
+  }
   protected readonly targetsTitle = computed(() =>
     this.theatre() ? 'Quem a ação atinge (você decide quem está ao alcance)' : 'Quem a ação atinge',
   );
@@ -195,16 +210,18 @@ export class CreatureActions {
   constructor() {
     // Read as they come, so that none is missed before its action is spent.
     effect(() => this.lists());
-    // The targets start on the hostile creatures (the party against the enemies) until the master picks his own.
+    // The targets start on the standing hostile creatures until the master picks his own.
+    let fallen: readonly Combatant[] = [];
     effect(() => {
-      const side = this.subject().side;
-      const ids = this.candidates()
-        .filter((c) => isHostile(side, c.side))
-        .map((c) => c.id);
+      const ids = this.foes();
       untracked(() => {
+        const down = this.candidates().filter(isFallen);
+        const fell = down.filter((c) => !fallen.some((b) => b.id === c.id));
+        fallen = down;
         if (this.pickedByHand) {
-          // Keep his picks, drop who left the list.
+          // Keep his picks, drop who left the list and who has fallen since.
           const alive = new Set(this.candidates().map((c) => c.id));
+          fell.forEach((c) => alive.delete(c.id));
           this.chosen.update((s) => new Set([...s].filter((id) => alive.has(id))));
           return;
         }
@@ -279,11 +296,7 @@ export class CreatureActions {
       return this.chosen();
     }
     const picked = this.picks().get(a.key);
-    const foes = new Set(
-      this.candidates()
-        .filter((c) => isHostile(this.subject().side, c.side))
-        .map((c) => c.id),
-    );
+    const foes = new Set(this.foes());
     return new Set(
       list
         .filter((t) =>
@@ -299,18 +312,21 @@ export class CreatureActions {
   /** The action's own target rows: the distance, what is too far, and the cover (told, it stops no such action). */
   private rowsOf(a: CreatureAction) {
     const chosen = this.chosenFor(a);
-    return (
+    const rows =
       this.listOf(a)?.map((t) => ({
         id: t.combatantId,
         label: t.label,
-        note: `${distanceText(t.distanceFt, t.tooFar)}${coverNoteOf(t)}`.replace(/^ · /, ''),
+        note: `${joinDots([downWord(t), distanceText(t.distanceFt, t.tooFar)].filter(Boolean))}${coverNoteOf(t)}`.replace(
+          /^ · /,
+          '',
+        ),
         far: t.tooFar,
         checked: chosen.has(t.combatantId),
         squeezed: squeezedLabel(
           this.encounter().combatants.find((c) => c.id === t.combatantId)?.effectLabels,
         ),
-      })) ?? null
-    );
+      })) ?? null;
+    return rows && this.told(rows);
   }
 
   /** "Tentar de novo": the button goes with the error, so the focus moves to the section's heading first and stays there. */

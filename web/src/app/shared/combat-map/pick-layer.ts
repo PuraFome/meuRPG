@@ -1,8 +1,12 @@
 import { computed } from '@angular/core';
 
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
+import type { MapAim } from '../../core/combat/target-side';
+import type { SquareWindow } from '../../core/maps/vision';
 import { type HitBox, tappedCreature } from './pick-hit';
 import { type Place, type PickPlan, planPick } from './pick-places';
+
+export type { MapAim };
 
 /** A creature of the map while the player chooses a target (C7-04), or a candidate of the master's opportunity offer (`mode: 'offer'`): ringed and tappable, or dimmed with the reason a tap tells. */
 export interface PickMark {
@@ -14,6 +18,8 @@ export interface PickMark {
   readonly warn?: string;
   /** A valid target with a catch, written over it ("Longe: desvantagem"). */
   readonly note: string;
+  /** "do seu lado", for one of the attacker's own side: no ring, and its name says it. */
+  readonly ofSide?: string;
   /** The marks it has: the chosen target is 1, a missile's darts are as many as it took. */
   readonly count: number;
   /** What the marks are: the one target ("Alvo"), darts ("×2"), or the master's candidates for an opportunity offer (a dashed ring, the chosen one solid). */
@@ -60,8 +66,8 @@ export class PickLayer {
   });
   private readonly plan = computed<PickPlan>(() => {
     const unit = this.unit();
-    const { columns, rows } = this.grid();
-    const whole = this.noted() === 1 && unit * columns >= WIDE_MAP;
+    const { view } = this.grid();
+    const whole = this.noted() === 1 && unit * view.cols >= WIDE_MAP;
     const tags = this.shown()
       .map((c) => this.byId().get(c.id))
       .filter((m): m is PickMark => !!m && (m.count > 0 || !!m.note))
@@ -78,9 +84,12 @@ export class PickLayer {
     const note = this.note();
     return planPick({
       unit,
-      columns,
-      rows,
-      tokens: this.shown().map((c) => ({ id: c.id, ...this.box(c) })),
+      columns: view.cols,
+      rows: view.rows,
+      tokens: this.shown().map((c) => {
+        const box = this.box(c);
+        return { id: c.id, ...box, col: box.col - view.col, row: box.row - view.row };
+      }),
       tags,
       why: note
         ? { id: note.c.id, w: note.text.length * CHAR_WIDTH + WHY_PADDING, h: WHY_HEIGHT }
@@ -92,7 +101,12 @@ export class PickLayer {
     private readonly marks: () => readonly PickMark[] | null,
     private readonly chip: () => PickNote | null,
     private readonly shown: () => readonly Combatant[],
-    private readonly grid: () => { readonly columns: number; readonly rows: number },
+    /** The grid, and the squares of it the map's frame shows. */
+    private readonly grid: () => {
+      readonly columns: number;
+      readonly rows: number;
+      readonly view: SquareWindow;
+    },
     private readonly unit: () => number,
     /** Where the map draws a creature's token: its top left and its side in squares. */
     private readonly box: (c: Combatant) => { col: number; row: number; span: number },
@@ -109,6 +123,11 @@ export class PickLayer {
     if (hit && this.byId().has(hit)) {
       emit(hit);
     }
+  }
+
+  /** Targets are ringed now: the one who acts gives up the ring of the turn, which looks the same. */
+  ringing(): boolean {
+    return !!this.marks()?.some((m) => m.mode !== 'offer');
   }
 
   of(id: string): PickMark | undefined {
@@ -132,7 +151,7 @@ export class PickLayer {
       m.mode === 'darts' && m.count > 0
         ? `Pôr outro dardo em ${m.label} (${m.count} agora)`
         : `Escolher ${m.label} como alvo`;
-    const said = [base, m.note, m.warn].filter(Boolean);
+    const said = [m.ofSide ? `${base}, ${m.ofSide}` : base, m.note, m.warn].filter(Boolean);
     return said.join('. ');
   }
 
@@ -162,23 +181,23 @@ export class PickLayer {
 
   /** A place's left and top as the map's own percentages (the token's centre until the map is measured). */
   left(c: Combatant, place: Place): number {
-    const { columns } = this.grid();
+    const { columns, view } = this.grid();
     return this.unit() > 0
-      ? (place.x / (columns * this.unit())) * PERCENT
+      ? ((place.x / this.unit() + view.col) / columns) * PERCENT
       : ((this.box(c).col + this.box(c).span / HALF) / columns) * PERCENT;
   }
 
   top(c: Combatant, place: Place): number {
-    const { rows } = this.grid();
+    const { rows, view } = this.grid();
     return this.unit() > 0
-      ? (place.y / (rows * this.unit())) * PERCENT
+      ? ((place.y / this.unit() + view.row) / rows) * PERCENT
       : ((this.box(c).row + this.box(c).span / HALF) / rows) * PERCENT;
   }
 
   /** A "Vez" word above or below a token at a side edge leans inward, so the map does not cut it. */
   turnLean(c: Combatant): string {
-    const { columns } = this.grid();
-    const x = (c.col + 1 / HALF) / columns;
+    const { view } = this.grid();
+    const x = (c.col - view.col + 1 / HALF) / view.cols;
     return x < TURN_LEAN
       ? ' cm__turn--lean-left'
       : x > 1 - TURN_LEAN

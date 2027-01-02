@@ -254,7 +254,7 @@ func (f *creatureFlow) placeArea(ctx context.Context) error {
 		}
 		return nil
 	}
-	choice, err := areaChoiceOf(f.req.GetOrigin(), f.req.GetDirection(), grid.Grid{Columns: int(f.c.enc.GridColumns), Rows: int(f.c.enc.GridRows)})
+	choice, err := areaChoiceOf(f.req.GetOrigin(), f.req.GetDirection(), grid.Grid{Columns: int(f.c.enc.GridColumns), Rows: int(f.c.enc.GridRows)}.Contains)
 	if err != nil {
 		return err
 	}
@@ -523,4 +523,18 @@ func creatureResult(ev actionEvent, cast *playv1.SpellCast, v combatViewer, byID
 		out.Targets = append(out.Targets, target)
 	}
 	return out
+}
+
+// creatureActionEvent is what a creature's action says beyond the cast it is written as: its name, the
+// condition a failed save gives (the targets that got it are the hits with CondSet), the stat block's words
+// for how long it lasts and its text. The DC and the bonus are the hits' saves, the master's alone.
+type creatureActionEvent struct {
+	Name string `json:"name"`
+	// Reminder: the action rolls nothing; it spent the action and wrote the line.
+	Reminder      bool   `json:"reminder,omitempty"`
+	ConditionKey  string `json:"condition_key,omitempty"`
+	ConditionName string `json:"condition_name,omitempty"`
+	Duration      string `json:"duration,omitempty"`
+	RepeatSave    bool   `json:"repeat_save,omitempty"`
+	Text          string `json:"text,omitempty"`
 }

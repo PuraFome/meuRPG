@@ -205,10 +205,10 @@ describe('AttackSheet: the words around the roll', () => {
     expect(open({ asReaction: true }).text()).toContain('alcance de 1,5 m');
   });
 
-  it('turns a target past the weapon range off, and tags an ally', () => {
+  it('turns a target past the weapon range off, and says the side of an ally', () => {
     const list = rows(open().el);
     expect(list.find((r) => r.includes('Goblin 2'))).toContain('Longe demais');
-    expect(list.find((r) => r.includes('Brisa'))).toContain('Aliada');
+    expect(list.find((r) => r.includes('Brisa'))).toContain('do seu lado');
     expect(list.find((r) => r.includes('Goblin 1'))).not.toContain('Longe demais');
   });
 

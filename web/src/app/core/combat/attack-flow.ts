@@ -147,7 +147,7 @@ export function targetRows(
       {
         id: t.combatantId,
         label: t.label,
-        sub: tight(joinDots(targetSubParts(t, casterId))),
+        sub: tight(joinDots(targetSubParts(t, casterId, true))),
         blocked: cover.kind === 'blocked' ? cover.text : master ? '' : far,
         ...(warn ? { warn } : {}),
         cover: cover.kind === 'listed' ? cover.text : '',
@@ -167,8 +167,20 @@ export function isHostile(of: CombatantSide, to: CombatantSide): boolean {
   );
 }
 
-/** A creature that is out of the fight or at 0 hit points: it does not stand. Read from the combat, never from the
- * target list, which carries no state for a player's character. */
+/** A list the web builds, as the server orders its own: `harms` puts the other side first, else the own. No one defeated; no actor, unless `keep`. */
+export function targetOrder<T extends Pick<Combatant, 'id' | 'side' | 'defeated'>>(
+  list: readonly T[],
+  actorId: string,
+  harms: boolean,
+  keep = false,
+): readonly T[] {
+  const who = list.find((c) => c.id === actorId);
+  const later = (c: T) => Number(isHostile(who!.side, c.side) !== harms);
+  const listed = (c: T) => !c.defeated && (keep || c !== who);
+  return list.filter(listed).sort((a, b) => (who ? later(a) - later(b) : 0));
+}
+
+/** A creature that is out of the fight or at 0 hit points: it does not stand. */
 export function isFallen(c: Pick<Combatant, 'state' | 'defeated'>): boolean {
   return isDown(c) || isDead(c) || c.state === CombatantState.DEFEATED;
 }

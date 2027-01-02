@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   decodeVision,
+  fightWindow,
   knownWindow,
   seenCount,
   shadeRects,
@@ -169,10 +170,18 @@ describe('knownWindow', () => {
   const rows = ['..........', '..........', '...#BB#...', '...#Br#...', '..........', '..........'];
   const vision = decodeVision(visionResponse(rows));
 
-  it('is the box of what the viewer knows (seen now, remembered, a wall) with the margin, on the grid', () => {
+  it('is the box of what the viewer knows (seen now, remembered, a wall) with the margin', () => {
     expect(knownWindow(vision, [], 1)).toEqual({ col: 2, row: 1, cols: 6, rows: 4 });
-    // The margin never leaves the grid.
-    expect(knownWindow(vision, [], 5)).toEqual({ col: 0, row: 0, cols: 10, rows: 6 });
+  });
+
+  it('keeps the margin on every side, past the edge of the grid too', () => {
+    expect(knownWindow(vision, [], 5)).toEqual({ col: -2, row: -3, cols: 14, rows: 12 });
+    expect(knownWindow(decodeVision(visionResponse(['B.', '..'])), [], 2)).toEqual({
+      col: -2,
+      row: -2,
+      cols: 5,
+      rows: 5,
+    });
   });
 
   it('grows to hold a token outside what the viewer sees', () => {
@@ -186,5 +195,27 @@ describe('knownWindow', () => {
 
   it('is nothing when nothing is known and there is no token', () => {
     expect(knownWindow(decodeVision(visionResponse(['..', '..'])), [], 2)).toBeNull();
+  });
+});
+
+describe('fightWindow', () => {
+  const vision = decodeVision(visionResponse(['......', '.BBBB.', '......']));
+  const me = { col: 1, row: 1, placed: true };
+
+  it('is the known window of a player on a map with fog, no narrower than tall', () => {
+    expect(fightWindow(vision, [me], false)).toEqual({ col: -1, row: -1, cols: 8, rows: 5 });
+    const tall = decodeVision(visionResponse(['B', 'B', 'B']));
+    expect(fightWindow(tall, [], false)).toEqual({ col: -3, row: -2, cols: 7, rows: 7 });
+  });
+
+  it('is black squares, never the grid, when nothing is known', () => {
+    const none = decodeVision(visionResponse(['....', '....']));
+    expect(fightWindow(none, [], false)).toEqual({ col: -2, row: -2, cols: 5, rows: 5 });
+  });
+
+  it('is nothing for the master, and on a map without fog', () => {
+    expect(fightWindow(vision, [me], true)).toBeNull();
+    expect(fightWindow({ ...vision, fogEnabled: false }, [me], false)).toBeNull();
+    expect(fightWindow(null, [me], false)).toBeNull();
   });
 });

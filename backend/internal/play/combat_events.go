@@ -260,25 +260,6 @@ type castHit struct {
 	DeathRound   *int32 `json:"death_round,omitempty"`
 }
 
-// fogSeen is the record of who saw an NPC a line names (a hit of a spell, a target of an effect, a save or a heal of
-// Channel Divinity) when the line was written on a map with the fog of war: Fogged says the NPC was in the fog, and
-// SeenMask, bits of the event's CoverUsers, says to which players it was in sight. combatTx.markSeen sets the bits;
-// combatTx.markNPC (the entries of a Channel Divinity action and the targets of an effect) and the stamp of a placed cast
-// (its hits) set Fogged. unseenBy reads it.
-type fogSeen struct {
-	Fogged   bool   `json:"fogged,omitempty"`
-	SeenMask uint64 `json:"seen_mask,omitempty"`
-}
-
-// unseenBy says the target was an NPC in the fog that this player did not see when the line was written.
-func (s fogSeen) unseenBy(users []string, userID string) bool {
-	if !s.Fogged {
-		return false
-	}
-	j := slices.Index(users, userID)
-	return j < 0 || s.SeenMask&(1<<j) == 0
-}
-
 // What a spell that reads hit points did to a target, as a cast event stores it.
 const (
 	fxAffected   = "affected"
@@ -346,6 +327,8 @@ type actionEvent struct {
 	LeftUser      *string  `json:"left_user,omitempty"`
 	LeftCharacter string   `json:"left_character,omitempty"`
 	Gone          []leaver `json:"gone,omitempty"` // all whose rows that removal took: the first and the creatures with it
+	// Removed is the id of the copy of those rows (removed_rows), of a removal the undo can take back.
+	Removed string `json:"removed_rows,omitempty"`
 	latejoin.Kept
 	// NowHidden is the new state of the combatant a combatant_hidden_set event is about,
 	// and says that the one a combatant_removed event names was hidden.
@@ -583,10 +566,11 @@ type actionEvent struct {
 
 	// A death save, or damage at 0 hit points: the counts before and after,
 	// the outcome and the failures the damage caused.
-	Death         *deathState `json:"death,omitempty"`
-	DeathBefore   *deathState `json:"death_before,omitempty"`
-	DeathOutcome  string      `json:"death_outcome,omitempty"`
-	FailuresAdded int32       `json:"failures_added,omitempty"`
+	Death          *deathState `json:"death,omitempty"`
+	DeathBefore    *deathState `json:"death_before,omitempty"`
+	DeathOutcome   string      `json:"death_outcome,omitempty"`
+	FailuresAdded  int32       `json:"failures_added,omitempty"`
+	TemporaryTaken int32       `json:"temporary_taken,omitempty"` // what the temporary hit points took of an applied damage
 	// DeathHidden says the table hid the death saves when this event was written
 	// (RN-24): the owner and the master read its rolls and failures, nobody else, and
 	// a later change of the rule never rewrites it, as the fog's SeenBy does not.
@@ -617,11 +601,11 @@ type actionEvent struct {
 	// log still says the effects ended and the lines do not stop the undo chain.
 	Restore    []playdb.CombatantState `json:"restore,omitempty"`
 	EndedLines []string                `json:"ended_lines,omitempty"`
-	// EndedConcentrations are those the action ended, on a line of their own (endOnItsLine) or by
-	// leaving their casting with nobody (releaseEmptyConcentration): its undo puts them back.
+	// EndedConcentrations are those the action ended, on a line of their own (endOnItsLine), by leaving their casting with
+	// nobody (releaseEmptyConcentration) or by the master's end of the whole (stopCasterOf): its undo puts them back.
 	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
-	// EndedZones are the areas that ended with a concentration the action ended (endZonesOf): its undo gives them back.
-	// Sent to nobody.
+	// EndedZones are the areas that ended in the action: with a concentration (endZonesOf), out of time, or by the
+	// master's hand (endZoneIn). Its undo gives them back. Sent to nobody.
 	EndedZones []string `json:"ended_zones,omitempty"`
 	// Fell are the combatants the action's falls put Prone on: its undo takes it off, and its log line names those the
 	// reader may read (fellRead).
@@ -995,7 +979,7 @@ type actionEvent struct {
 	RulesCoverRestricted bool      `json:"rules_cover_restricted,omitempty"`
 	RulesCoverSeenBy     []string  `json:"rules_cover_seen_by,omitempty"`
 	RuleBreaker          string    `json:"rule_breaker_id,omitempty"`
-	Turn                 *turnBack `json:"turn,omitempty"` // an end of turn that can be taken back (combat_undo_turnback.go)
+	Turn                 *turnBack `json:"turn,omitempty"` // the mark of an end of turn, a removal or a master's end that can be taken back, and of a change that passed the turn (combat_undo_turnback.go)
 	conditionsBefore               // as the action found them, for its undo
 	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
 	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
@@ -1145,20 +1129,6 @@ func jsonUnmarshal(raw []byte, v any) error {
 		return errors.New("empty")
 	}
 	return json.Unmarshal(raw, v)
-}
-
-// creatureActionEvent is what a creature's action says beyond the cast it is written as: its name, the
-// condition a failed save gives (the targets that got it are the hits with CondSet), the stat block's words
-// for how long it lasts and its text. The DC and the bonus are the hits' saves, the master's alone.
-type creatureActionEvent struct {
-	Name string `json:"name"`
-	// Reminder: the action rolls nothing; it spent the action and wrote the line.
-	Reminder      bool   `json:"reminder,omitempty"`
-	ConditionKey  string `json:"condition_key,omitempty"`
-	ConditionName string `json:"condition_name,omitempty"`
-	Duration      string `json:"duration,omitempty"`
-	RepeatSave    bool   `json:"repeat_save,omitempty"`
-	Text          string `json:"text,omitempty"`
 }
 
 // floor is the floor the check was rolled with.

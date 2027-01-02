@@ -16,6 +16,8 @@ import { encounter, reactionWindow } from '../../../../core/combat/combat-testin
 import { EffectsClient } from '../../../../core/effects/effects-client';
 import { heldAnswer, heldDie } from '../../../../core/held-rolls/held-roll-testing';
 import { ResourceClient } from '../../../../core/resources/resources-client';
+import { FightSheets, playerTurn } from '../../../../shared/sheet/fight-sheets';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 import { EffectSaveSheet, type EffectSaveSheetData } from './effect-save-sheet';
 
 const plain = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -152,6 +154,25 @@ describe('EffectSaveSheet', () => {
       expect(
         el.querySelector('ol[aria-label="Passos do teste"] [aria-current="step"]'),
       ).not.toBeNull();
+    });
+
+    it('keeps its result for the turn that follows: the answer is what let its own turn pass', async () => {
+      const standing = watchStanding();
+      const { fixture, el, state } = setup();
+      api.rollEffectSave.mockResolvedValue({
+        encounter: encounter({ revision: 2 }),
+        result: passed,
+      });
+      button(el, 'Rolar no app').click();
+      await flush(fixture);
+      expect(plain(el.textContent)).toContain('Passou');
+      // The combat has the next turn before the page tells it to the sheets: taken for the old one, it would close at once.
+      const next = encounter({ revision: 99, currentCombatantId: 'next' } as never);
+      state.apply(next);
+      await flush(fixture);
+      expect(standing()).toBe('apart');
+      TestBed.inject(FightSheets).show('enc', playerTurn(next));
+      expect(standing()).toBe('result');
     });
 
     it.each([

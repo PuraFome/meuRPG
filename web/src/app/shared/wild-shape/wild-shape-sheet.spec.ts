@@ -6,6 +6,7 @@ import { CreaturesClient } from '../../core/creatures/creatures-client';
 import { FakeCreaturesClient, flat, raven, summary } from '../../core/creatures/creatures-testing';
 import { WildShapeSheet, type WildShapeSheetData } from './wild-shape-sheet';
 import { nextTurn } from '../../../test-settle';
+import { watchStanding } from '../sheet/turn-standing-testing';
 
 describe('WildShapeSheet (E9-11 state 2)', () => {
   async function setup(data: Partial<WildShapeSheetData> = {}, fail: unknown = null) {
@@ -131,5 +132,15 @@ describe('WildShapeSheet (E9-11 state 2)', () => {
     await settle();
     expect(el.querySelector('[role=alert]')).not.toBeNull();
     expect(close).not.toHaveBeenCalled();
+  });
+  it('tells the turn where it stands: unsent, then waiting for its answer', async () => {
+    const standing = watchStanding();
+    const { el, settle } = await setup();
+    el.querySelectorAll<HTMLInputElement>('input[type=radio]')[1].click();
+    await settle();
+    expect(standing()).toBe('unsent');
+    el.querySelector<HTMLButtonElement>('.go')!.click();
+    expect(standing()).toBe('waits');
+    await settle();
   });
 });

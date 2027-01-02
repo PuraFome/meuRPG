@@ -77,7 +77,7 @@ export class AttackAim {
           .map((c) => c.id),
       );
     });
-    /** Those that do not stand. The list says nothing of a player's character, so the combat says it for every one. */
+    /** Those that do not stand, as the combat says: the list's state does not tell who was defeated. */
     const fallenIds = computed(
       () =>
         new Set(

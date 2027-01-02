@@ -53,9 +53,9 @@ func (g Grid) Squares() int {
 	return g.Columns * g.Rows
 }
 
-// Contains says whether the square is inside the grid.
+// Contains says whether the square is inside the grid; a grid with negative sides has no edge.
 func (g Grid) Contains(s Square) bool {
-	return s.Col >= 0 && s.Col < g.Columns && s.Row >= 0 && s.Row < g.Rows
+	return g.Columns < 0 || (s.Col >= 0 && s.Col < g.Columns && s.Row >= 0 && s.Row < g.Rows)
 }
 
 // index is the position of an inside square in the row-major order of the

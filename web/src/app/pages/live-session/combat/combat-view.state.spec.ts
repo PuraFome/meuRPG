@@ -748,6 +748,9 @@ describe('CombatView state: the master reach and the moves', () => {
       id,
       reactorId,
       forYou,
+      moverLabel: 'Toren',
+      reactorLabel: reactorId,
+      attacks: [],
       leftCol: 2,
       leftRow: 3,
     });

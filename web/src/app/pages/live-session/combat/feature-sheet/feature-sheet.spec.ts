@@ -11,6 +11,7 @@ import { answerWarnings, warningError } from '../../../../shared/rule-warning/ru
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { create } from '@bufbuild/protobuf';
 import { EncounterSchema } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 
 describe('FeatureSheet', () => {
   function open(takeAction: ReturnType<typeof vi.fn>) {
@@ -65,6 +66,17 @@ describe('FeatureSheet', () => {
     const keys = takeAction.mock.calls.map((c) => c[5] as string);
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+  it('tells the turn where it stands: unsent, waiting for its answer, then with its result', async () => {
+    const standing = watchStanding();
+    let answer!: (r: unknown) => void;
+    const { cmp } = open(vi.fn(() => new Promise((resolve) => (answer = resolve))));
+    expect(standing()).toBe('unsent');
+    const using = cmp.use({ inApp: true });
+    expect(standing()).toBe('waits');
+    answer({ encounter: encounter({ id: 'e1' }), roll: undefined, healed: 4 });
+    await using;
+    expect(standing()).toBe('result');
   });
 });
 

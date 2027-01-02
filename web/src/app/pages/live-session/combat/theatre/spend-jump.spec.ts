@@ -21,6 +21,7 @@ import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { MasterSpend } from './master-spend';
 import { SpendSheet, type SpendSheetData } from './spend-sheet';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 
 // The states of the board "Saltar e rastejar sem mapa" (#1170, #1164), one test each. Força 16 and 9,0 m: a long jump of 4,8 m
 // with a running start and 2,4 m standing, a high one of 1,8 m and 0,9 m.
@@ -593,5 +594,15 @@ describe('the master\'s "Movimento" without a map', () => {
     expect(plain(el.querySelector('.move__why')?.textContent)).toBe(
       'Wight já gastou todo o movimento.',
     );
+  });
+});
+
+describe('"Gastar movimento": what it tells the turn', () => {
+  it('is unsent, then waiting for its answer', () => {
+    const standing = watchStanding();
+    const s = sheet(spentSome(60), limits());
+    expect(standing()).toBe('unsent');
+    s.fixture.nativeElement.querySelector('.btn--go').click();
+    expect(standing()).toBe('waits');
   });
 });

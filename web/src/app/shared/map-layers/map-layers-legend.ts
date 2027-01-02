@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import { zoneLegend } from '../../core/combat/zone-pattern';
+import type { ZoneView } from '../../core/combat/zones';
 import { type DoorKind, type MapLayers, doorCounts } from '../../core/maps/layers';
+import { ZoneLetter } from '../combat-map/zone-layer/zone-letter';
+import { ZoneSwatch } from '../combat-map/zone-layer/zone-swatch';
 import { DOOR_NAME, DoorMark } from './door-mark';
 import { StairMark } from './stair-mark';
 
@@ -20,7 +24,7 @@ const DOOR_ORDER: readonly DoorKind[] = [2, 1, 3, 4, 5];
  */
 @Component({
   selector: 'app-map-layers-legend',
-  imports: [DoorMark, MatIconModule, StairMark],
+  imports: [DoorMark, MatIconModule, StairMark, ZoneLetter, ZoneSwatch],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul class="mr-legend" [class.mr-legend--on-map]="onMap()" [attr.aria-label]="label()">
@@ -70,6 +74,13 @@ const DOOR_ORDER: readonly DoorKind[] = [2, 1, 3, 4, 5];
           <li><span class="lgl lgl--dark" aria-hidden="true"></span>Escuro</li>
         }
       }
+      @if (lastArea()) {
+        <li><span class="mr-swatch sw-area" aria-hidden="true"></span>Área da última magia</li>
+        <li><span class="sw-diamond" aria-hidden="true"></span>Ponto de origem</li>
+      }
+      @for (item of zoneRows(); track item.key) {
+        <li class="legend__zone">@for (l of item.letters; track $index) {<app-zone-letter [letter]="l" />@if (!$last) {<span class="mr-visually-hidden">, </span>}}<span class="mr-visually-hidden">: </span><app-zone-swatch [pattern]="item.pattern" [near]="!!item.near" [dashed]="item.masterOnly" /><span class="legend__name">{{ item.name }}{{ item.masterOnly ? ' só você vê' : '' }}</span></li>
+      }
       <ng-content />
     </ul>
   `,
@@ -110,6 +121,24 @@ const DOOR_ORDER: readonly DoorKind[] = [2, 1, 3, 4, 5];
       font-size: var(--mr-font-18);
     }
 
+    /* The samples of "Área da última magia" and "Ponto de origem" (the same as the picker's). */
+    .sw-area {
+      border-color: var(--mr-map-accent);
+      background: color-mix(in srgb, var(--mr-map-accent) 38%, var(--mr-map-token-surface));
+    }
+
+    .sw-diamond {
+      flex: none;
+      box-sizing: border-box;
+      width: 12px;
+      height: 12px;
+      margin: 0 5px;
+      border: 2px solid var(--mr-map-token-surface);
+      background: var(--mr-map-accent);
+      box-shadow: 0 0 0 1.5px var(--mr-map-accent);
+      transform: rotate(45deg);
+    }
+
     .lgl--bright::before {
       content: 'light_mode';
     }
@@ -131,6 +160,10 @@ export class MapLayersLegend {
     const counts = doorCounts(this.layers());
     return DOOR_ORDER.filter((k) => counts[k] > 0);
   });
+  /** The spells' zones drawn on the map, and whether the area of the last spell is: their rows go before the screen's own. */
+  readonly zones = input<readonly ZoneView[]>([]);
+  readonly lastArea = input(false);
+  protected readonly zoneRows = computed(() => zoneLegend(this.zones()));
   readonly label = input('Legenda do mapa');
   /** A drawing with no wall squares of its own (the dungeon preview draws its walls as one shape) still names "Parede". */
   readonly showWalls = input<boolean | null>(null);

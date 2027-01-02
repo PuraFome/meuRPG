@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import { TabItem, TabList, tabId, tabPanelId } from '../tab-list/tab-list';
+import { keepRailInWindow } from './rail-fit';
 
 const RAIL_ID_PREFIX = 'rail';
 
@@ -17,7 +18,8 @@ const RAIL_ID_PREFIX = 'rail';
  * its user, sticky under the bars, as tall as the screen, with its own scroll. Its tab list carries the counts in words,
  * and every panel (an `appRailPanel` element) stays mounted, `hidden` when inactive, so a draft in a composer and the place in a feed
  * survive a change of tab. Under 1024 px it is a plain block: the screens decide where it goes there (a phone has the pinned nav).
- * `--mr-rail-top` is the height of the bars above it (the app bar and the session bar, 124 px).
+ * `--mr-rail-top` is the height of the bars above it (the app bar and the session bar, 124 px); `--mr-rail-tail` is the room left
+ * under it (`keepRailInWindow`).
  */
 @Component({
   selector: 'app-session-rail',
@@ -53,6 +55,10 @@ export class SessionRail {
   readonly showSingle = input(false);
   /** The tab list is drawn: with more than one tab, or when `showSingle` asks. */
   readonly tabsShown = computed(() => this.tabs().length > 1 || this.showSingle());
+
+  constructor() {
+    keepRailInWindow();
+  }
 
   protected readonly prefix = RAIL_ID_PREFIX;
   /** The shown tab's id. */

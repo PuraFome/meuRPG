@@ -10,6 +10,9 @@ import {
   input,
   output,
   viewChild,
+  DestroyRef,
+  untracked,
+  type WritableSignal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,6 +26,9 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { ContestTurnState } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import type { EffectNote } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
+import type { Hurt } from '../../../../core/combat/hit-news';
+import type { SaidElsewhere } from '../../../../core/combat/hit-news';
+import { hitSentence } from '../../../../core/combat/own-hit';
 import { contestNotes } from '../../../../core/combat/contest-view';
 import { noteParts } from '../../../../core/effects/effects';
 import { attackerLeft, owedDamages } from '../../../../core/combat/owed-damage';
@@ -40,6 +46,7 @@ import {
 } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { leftCard } from '../../../../core/combat/left-words';
+import { turnTitle } from '../../../../core/combat/table-strip';
 import { conditionTags } from '../../../../core/combat/conditions';
 import {
   listNames,
@@ -148,6 +155,15 @@ export class TurnPanel {
   readonly moveNote = input('');
   /** What a trap did to this player's character this round (E9-08 E), or `null`. */
   readonly trapNote = input<FallNote | null>(null);
+  /** What hurt the player's character a moment ago: the sentence takes "Em seguida" on the bar, and a place in the card. */
+  readonly hurt = input<Hurt | null>(null);
+  protected readonly hit = computed(() => {
+    const hurt = this.hurt();
+    return hurt ? hitSentence(hurt, this.hitPoints()?.temporary ?? 0) : '';
+  });
+  /** Told who says the character's numbers while the card is on screen. */
+  readonly numbersSaid = input<WritableSignal<SaidElsewhere> | null>(null);
+  protected readonly after = computed(() => (this.hit() ? null : this.banner().after));
   /** The name of the spell the player is concentrating on, or `''`. */
   readonly concentration = input('');
   /** The combat is played without a map (RN-25): the movement tile has no squares to count. */
@@ -211,6 +227,14 @@ export class TurnPanel {
   protected readonly own = computed(() => ownCombatant(this.encounter()));
   /** The player's character left the fight (#1662): the card says so in place of the turn. */
   protected readonly gone = computed(() => leftCard(this.encounter(), this.own()));
+  /** The joint turn's pill in the card: a character that left has none. */
+  protected readonly cardPill = computed(() => (this.gone() ? '' : this.pill()));
+  /** The wait's title, for the buttons that end the turn. */
+  protected readonly waitingTitle = computed(() => this.waiting()?.title ?? '');
+  /** The own numbers have their block: off the turn, and on it while the character is down. */
+  protected readonly blockOwn = computed(() =>
+    this.gone() || (this.banner().mine && !this.down()) ? null : this.own(),
+  );
   /** The action the player's character holds for its trigger, read off its turn (#582): the master decides when it happens. */
   protected readonly readied = computed(() => {
     const me = this.own();
@@ -262,9 +286,7 @@ export class TurnPanel {
       ? `${own.label} está ${this.downWord()}, com três falhas: o mestre decide.`
       : `${own.label} está ${this.downWord()}. Na sua vez, role o teste contra a morte.`;
   });
-  protected readonly downTitle = computed(() =>
-    this.down() ? `${this.own()?.label} está ${this.downWord()}` : '',
-  );
+  protected readonly title = computed(() => turnTitle(this.encounter()));
   protected readonly downText = computed(() => {
     const own = this.own();
     const max = this.hitPointsMax();
@@ -339,6 +361,11 @@ export class TurnPanel {
   });
 
   constructor() {
+    effect(() => {
+      const said = this.gone() ? false : this.compact() ? 'bar' : 'card';
+      untracked(() => this.numbersSaid()?.set(said));
+    });
+    inject(DestroyRef).onDestroy(() => this.numbersSaid()?.set(false));
     // From 1024px the turn bar sticks under the page's bars: what is focused or scrolled into view stops below it.
     keepClear(() => this.bar()?.nativeElement, 'top');
     // Focus moves to the hero when the turn arrives, once, so the next Tab

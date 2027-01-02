@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -76,11 +77,10 @@ type applyDamageOut struct {
 	hit *attackHit
 }
 
-// attackHit is the attack damage that landed on a player's character, as its player reads it (AttackHit).
+// attackHit is the damage that landed on a player's character, and the player who reads it.
 type attackHit struct {
-	pendingID, actor, typePT string
-	amount                   int32
-	playerUserID             string
+	told         *playv1.WatchGameSessionResponse_AttackHit
+	playerUserID string
 }
 
 // ApplyPendingDamage implements playv1connect.CombatServiceHandler.
@@ -168,6 +168,7 @@ func (f *applyDamageFlow) run(ctx context.Context) (any, error) {
 	if err := f.land(ctx); err != nil {
 		return nil, err
 	}
+	f.made.TemporaryTaken = min(f.amount, f.now.GetHitPointsTemporary()) // what every road's ApplyDamage took first
 	if err := f.drain(ctx); err != nil {
 		return nil, err
 	}
@@ -188,8 +189,9 @@ func (f *applyDamageFlow) run(ctx context.Context) (any, error) {
 	}
 	f.c.characterID = &f.target.CharacterID
 	f.out.made = f.made
-	f.out.hit = f.hitFor()
-	return f.made, nil
+	cs, err := listCombatants(ctx, f.c)
+	f.out.hit = f.hitFor(append(cs, f.attacker)) // with an attacker that left the fight, judged where it stood
+	return f.made, err
 }
 
 // locate checks the combat and the hit the master settles, and finds its two combatants.
@@ -338,7 +340,7 @@ func (f *applyDamageFlow) countFailures(ctx context.Context, dmg combat.DamageRe
 	if !f.down { // a fall starts the counts over; what the combatant held is the undo's
 		target.DeathSuccesses, target.DeathFailures = 0, 0
 	}
-	_, after, added, err := f.s.addDeathFailures(ctx, f.c, target, f.p.Critical, kills, clamp32(dmg.Excess, 0, math.MaxInt32))
+	_, after, added, err := f.s.addDeathFailures(ctx, f.c, target, f.p.Critical, kills, clamp32(dmg.Excess, 0, math.MaxInt32), f.out.vitals)
 	if err != nil {
 		return err
 	}
@@ -631,29 +633,42 @@ func discardHit(ctx context.Context, c *combatTx, p playdb.PendingDamage) ([]str
 	return windows, nil
 }
 
-// hitFor is what the target's player hears of the blow: who hit (nobody by name when the attacker is hidden), how much
-// landed and of what type. The log line of a secret hit is the master's alone, so the sheet reads this instead.
-func (f *applyDamageFlow) hitFor() *attackHit {
+// attackTotalOf is the roll behind each damage a spell attack opens, a miss's half too; nil for any other spell.
+func attackTotalOf(sp link.Spell, hit *castHit) *int32 {
+	if sp.AttackType == "" {
+		return nil
+	}
+	return &hit.Total
+}
+
+// hitFor is what the target's player hears of the blow: who hit (no name unless that player sees the attacker and an
+// attack was rolled), how much landed, of what type and what the temporary hit points took of it. A secret hit's log line
+// is the master's, so the sheet reads this.
+func (f *applyDamageFlow) hitFor(cs []playdb.Combatant) *attackHit {
 	user := f.now.GetPlayerUserId()
 	if user == "" {
 		return nil // a character with no player hears nothing
 	}
-	hit := &attackHit{pendingID: f.p.ID, amount: f.amount, typePT: damageTypePT[f.p.DamageType], playerUserID: user}
-	if !f.attacker.Hidden {
-		hit.actor = f.attacker.Label
+	told := &playv1.WatchGameSessionResponse_AttackHit{
+		Id:             f.p.ID,
+		Amount:         f.amount,
+		DamageTypePt:   damageTypePT[f.p.DamageType],
+		NoAttackRoll:   f.p.AttackTotal == nil,
+		TemporaryTaken: f.made.TemporaryTaken,
 	}
-	return hit
+	if f.c.playerViewer(user, cs).sees(f.attacker) && !told.GetNoAttackRoll() {
+		told.ActorLabel = f.attacker.Label
+	}
+	return &attackHit{told: told, playerUserID: user}
 }
 
-// publishAttackHit tells the target's player the damage of an attack landed: to that player only.
+// publishAttackHit tells the target's player a damage landed on the character: to that player only.
 func (s *Service) publishAttackHit(campaignID string, hit *attackHit) {
 	if hit == nil {
 		return
 	}
 	s.send(campaignID, live.Event{
 		Audience: live.Audience{UserID: hit.playerUserID},
-		Message: &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_AttackHit_{
-			AttackHit: &playv1.WatchGameSessionResponse_AttackHit{Id: hit.pendingID, ActorLabel: hit.actor, Amount: hit.amount, DamageTypePt: hit.typePT},
-		}},
+		Message:  &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_AttackHit_{AttackHit: hit.told}},
 	})
 }

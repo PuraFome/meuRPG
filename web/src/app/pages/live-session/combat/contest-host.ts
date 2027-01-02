@@ -24,6 +24,7 @@ import type { ContestClient } from '../../../core/combat/contest-client';
 import { ContestState } from '../../../core/combat/contest-state';
 import { contestAsk, firstContestAsk } from '../../../core/combat/contest-ask';
 import { isSettled } from '../../../core/combat/contest-view';
+import { saidName } from '../../../core/combat/combat-view';
 import { helpAllies, helpTargets } from '../../../core/combat/help-view';
 import { openContestAnswerSheet } from './contest-answer-sheet/contest-answer-sheet';
 import { liveOptionsOf, readingOptionsOf } from './combat-sheets-context';
@@ -192,13 +193,20 @@ export class ContestHost {
       return;
     }
     const shove = kind === ContestAttackOptionKind.SHOVE;
-    const labelOf = (id: string) =>
-      this.deps.encounter()?.combatants.find((c) => c.id === id)?.label ?? 'Alguém';
+    const labelOf = (id: string) => {
+      const c = this.deps.encounter()?.combatants.find((x) => x.id === id);
+      return c ? saidName(c) : 'Alguém';
+    };
     // The target is tapped on the map first (C7-04); the sheet then opens with it chosen.
     const mapped = this.deps
       .target?.()
-      ?.contest(find, reading, shove ? 'Empurrar' : 'Agarrar', labelOf, (target) =>
-        this.startContest(own.id, e.id, option.kind, find, reading, target),
+      ?.contest(
+        find,
+        reading,
+        shove ? 'Empurrar' : 'Agarrar',
+        labelOf,
+        (target) => this.startContest(own.id, e.id, option.kind, find, reading, target),
+        { id: own.id, all: () => this.deps.encounter()?.combatants ?? [] },
       );
     if (!mapped) {
       this.startContest(own.id, e.id, option.kind, find, reading, null);

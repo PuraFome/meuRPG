@@ -6,6 +6,7 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import {
   CombatantKind,
   CombatantSide,
+  CombatantState,
   CoverDegree,
   CoverSource,
   CriticalDamageRule,
@@ -22,6 +23,7 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 import { nextTurn, settle } from '../../../../../test-settle';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -297,13 +299,14 @@ describe('AttackSheet: the target list without a map (RN-25)', () => {
     },
   ];
 
-  it('says the master judges the reach, shows no distance, tags the ally and reads total cover as a target that cannot be chosen', () => {
+  it('says the master judges the reach, shows no distance, heads the own side and reads total cover as a target that cannot be chosen', () => {
     const { el } = setup({ diceMode: DiceMode.APP, targets });
     const text = plain(el.textContent);
     expect(text).toContain('Escolha o alvo (quem você vê)');
     expect(text).toContain('O mestre decide quem está ao alcance.');
     expect(text).not.toContain('Longe demais:');
-    expect(text).toContain('Aliada');
+    expect(text).toContain('Do seu lado');
+    expect(text).not.toContain('Aliada');
     expect(text).toContain('Meia cobertura (marcada pelo mestre)');
     const rows = [...el.querySelectorAll('.target')];
     const total = rows.find(
@@ -505,7 +508,59 @@ describe('AttackSheet: a squeezed target (#973)', () => {
       ],
     });
     const rows = Array.from(state.el.querySelectorAll('label.target'));
-    expect(rows.map((r) => !!r.querySelector('.squeezed'))).toEqual([false, true]);
+    // The other side first: the captain, then Brisa under her side's heading.
+    expect(rows.map((r) => !!r.querySelector('.squeezed'))).toEqual([true, false]);
+  });
+});
+
+describe('AttackSheet: what it says, and what ends it (#1879)', () => {
+  const rolled = {
+    id: 'p1',
+    attackerId: 't',
+    targetId: 'cap',
+    status: PendingDamageStatus.APPLIED,
+    amount: 2,
+    damageTypePt: 'fogo',
+    roll: { diceCount: 1, diceSides: 8, faces: [2], modifier: 0, total: 2, physical: false },
+  };
+  const api = {
+    rollDamage: async () => ({
+      encounter: encounter({ combatants: [toren, brisa, cap] }),
+      pending: rolled,
+    }),
+  };
+  const rollIt = async () => {
+    const standing = watchStanding();
+    const m = setup({ diceMode: DiceMode.PLAYERS_CHOOSE, pending: {}, api });
+    expect(standing()).toBe('waits');
+    [...m.el.querySelectorAll('button')]
+      .find((b) => plain(b.textContent).includes('no app'))!
+      .click();
+    await m.fixture.whenStable();
+    m.fixture.detectChanges();
+    return { ...m, standing };
+  };
+
+  it('reports a damage to roll as something that waits, and the damage rolled as a result', async () => {
+    const { standing } = await rollIt();
+    expect(standing()).toBe('result');
+  });
+
+  it('keeps its words when the target falls later', async () => {
+    const { el, fixture } = await rollIt();
+    const said = plain(el.querySelector('.after')?.textContent);
+    expect(said).not.toBe('');
+
+    const data = TestBed.inject(MAT_DIALOG_DATA) as AttackSheetData;
+    data.state.apply(
+      encounter({
+        revision: 9,
+        combatants: [toren, brisa, { ...cap, state: CombatantState.DEFEATED }],
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(plain(el.querySelector('.after')?.textContent)).toBe(said);
   });
 });
 

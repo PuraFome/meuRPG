@@ -251,16 +251,16 @@ test('o teste em grupo é encerrado pelo mestre sem mostrar a CD, e a surpresa m
     await expect(sheet).toContainText('O mestre pede um teste de Furtividade.');
     await typeD20(sheet, 15);
     await expect(sheet.getByText(/Esperando o mestre/)).toBeVisible();
+    await expect(sheet.getByText('O resultado fica com o mestre.')).toBeVisible();
     await expect(sheet).not.toContainText(/CD/);
 
     const open = m.getByTestId('group-open');
     await expect(open).toContainText('1 de 1');
     await expect(open).not.toContainText('Veredito do grupo');
     await open.getByRole('button', { name: 'Encerrar o teste' }).click();
-    await expect(sheet.getByTestId('group-wait')).toHaveCount(0);
-    await expect(sheet.getByText('O resultado fica com o mestre.')).toBeVisible();
+    // The end closes the sheet of the page that rolled, and says no DC.
+    await expect(sheet).toHaveCount(0);
     await expect(p.locator('body')).not.toContainText(/CD 13|CD: 13/);
-    await closeSheet(sheet);
 
     // The combat opens: the master marks who is surprised in the start screen, the player reads only her own state.
     let enc = await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 2, hidden: false }]);
@@ -290,6 +290,59 @@ test('o teste em grupo é encerrado pelo mestre sem mostrar a CD, e a surpresa m
       await expect(p.getByText(line, { exact: true }).first()).toBeVisible();
     }
     await expect(p.getByText(/Surpresa/).first()).toBeVisible();
+  } finally {
+    await endOpenSessionRPC(m, campaignId).catch(() => undefined);
+    await master.close();
+    await player.close();
+  }
+});
+
+test('o teste pedido, respondido numa das duas páginas do jogador, fecha a folha da outra, e o fim dado pelo mestre fecha a folha sem resposta', { tag: ['@RN-34'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+  const m = await master.newPage();
+  const first = await player.newPage();
+  await m.goto('/');
+  await first.goto('/');
+  const table = await tableForCombat(m, first, `Duas páginas ${Date.now()}`);
+  const { campaignId } = table;
+  try {
+    const second = await player.newPage();
+    await openSessionPage(m, campaignId);
+    await openSessionPage(first, campaignId);
+    await openSessionPage(second, campaignId);
+    const open = m.getByTestId('group-open');
+    const askStealth = async () => {
+      await m.getByRole('button', { name: 'Pedir teste em grupo' }).click();
+      const ask = m.getByTestId('group-ask');
+      await ask.getByLabel('Teste', { exact: true }).selectOption({ label: 'Furtividade' });
+      await ask.getByRole('button', { name: 'Pedir o teste' }).click();
+    };
+    const sheet = first.getByRole('dialog');
+    const other = second.getByRole('dialog');
+
+    await askStealth();
+    await expect(other).toContainText('O mestre pede um teste de Furtividade.');
+    await typeD20(sheet, 15);
+    await expect(other).toHaveCount(0);
+    await expect(sheet.getByText(/Esperando o mestre/)).toBeVisible();
+    await open.getByRole('button', { name: 'Encerrar o teste' }).click();
+    // The end closes the sheet of the page that rolled too, and with no DC shown no page gets a card after it.
+    await expect(sheet).toHaveCount(0);
+    await expect(open).toBeHidden();
+    await expect(first.getByText('O mestre encerrou o teste.')).toHaveCount(0);
+    await expect(second.getByText('O mestre encerrou o teste.')).toHaveCount(0);
+
+    // Nobody answers: the master's end closes both sheets, and each card says why.
+    await askStealth();
+    await expect(sheet).toContainText('O mestre pede um teste de Furtividade.');
+    await expect(other).toContainText('O mestre pede um teste de Furtividade.');
+    await open.getByRole('button', { name: 'Encerrar o teste' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(other).toHaveCount(0);
+    await expect(first.getByText('O mestre encerrou o teste.')).toBeVisible();
+    await expect(second.getByText('O mestre encerrou o teste.')).toBeVisible();
   } finally {
     await endOpenSessionRPC(m, campaignId).catch(() => undefined);
     await master.close();

@@ -35,7 +35,7 @@ export async function addEffectRPC(
   encounterId: string,
   catalogKey: string,
   targetIds: string[],
-  extra: { casterId?: string; duration?: object; playerVisible?: boolean } = {},
+  extra: { casterId?: string; duration?: object; playerVisible?: boolean; audience?: 'EFFECT_AUDIENCE_ALL' | 'EFFECT_AUDIENCE_OWNER'; playerLabel?: string } = {},
 ): Promise<void> {
   await effectsRPC(page, 'AddLastingEffect', {
     campaignId,
@@ -45,6 +45,8 @@ export async function addEffectRPC(
     casterId: extra.casterId ?? '',
     duration: extra.duration ?? { kind: 'EFFECT_DURATION_KIND_UNTIL_DISMISSED' },
     ...(extra.playerVisible === undefined ? {} : { playerVisible: extra.playerVisible }),
+    ...(extra.audience === undefined ? {} : { audience: extra.audience }),
+    ...(extra.playerLabel === undefined ? {} : { playerLabel: extra.playerLabel }),
   });
 }
 

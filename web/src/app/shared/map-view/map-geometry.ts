@@ -15,6 +15,7 @@ export const ZOOM_STEP = 0.25;
 /** An arrow key moves the selected item 0,5 %; Shift 5 %. */
 export const NUDGE_BP = 50;
 export const NUDGE_SHIFT_BP = 500;
+const NUDGE_SQUARES = 0.25;
 
 /** What the view reads of a point (the generated `MapPoint` fits it). */
 export interface ViewPoint {
@@ -80,14 +81,19 @@ export function clampBp(bp: number): number {
   return clamp(Math.round(bp), 0, BP_MAX);
 }
 
-/** The zoom level the buttons and the wheel reach: 1 to 4. */
-export function clampScale(scale: number): number {
-  return clamp(scale, MIN_SCALE, MAX_SCALE);
+/** The zoom level the buttons and the wheel reach: 1 to `max`, which is 4 on the whole image. */
+export function clampScale(scale: number, max = MAX_SCALE): number {
+  return clamp(scale, MIN_SCALE, max);
 }
 
 /** Keeps the image covering the viewport: no empty edge shows when zoomed. */
-export function clampTransform(t: ViewTransform, width: number, height: number): ViewTransform {
-  const scale = clampScale(t.scale);
+export function clampTransform(
+  t: ViewTransform,
+  width: number,
+  height: number,
+  max?: number,
+): ViewTransform {
+  const scale = clampScale(t.scale, max);
   return {
     scale,
     x: clamp(t.x, width - width * scale, 0),
@@ -104,20 +110,22 @@ export function zoomAround(
   py: number,
   width: number,
   height: number,
+  max?: number,
 ): ViewTransform {
-  const next = clampScale(scale);
+  const next = clampScale(scale, max);
   const ratio = next / t.scale;
   return clampTransform(
     { scale: next, x: px - (px - t.x) * ratio, y: py - (py - t.y) * ratio },
     width,
     height,
+    max,
   );
 }
 
 /** The next zoom level of the − and + buttons, snapped to 25 % steps. */
-export function stepScale(scale: number, direction: 1 | -1): number {
+export function stepScale(scale: number, direction: 1 | -1, max?: number): number {
   const steps = Math.round(scale / ZOOM_STEP) + direction;
-  return clampScale(steps * ZOOM_STEP);
+  return clampScale(steps * ZOOM_STEP, max);
 }
 
 /** "125 %", as the zoom readout says it (a no-break space before the %). */
@@ -141,24 +149,28 @@ export function screenToBp(
   };
 }
 
-/** What an arrow key does to a position (0,5 %, Shift 5 %); `null` for a
- * key that is not an arrow. */
+/** What an arrow key does to a position (0,5 %, Shift 5 %; with `squares`, a quarter
+ * of a square of that grid, Shift a whole one); `null` for a key that is not an arrow. */
 export function nudge(
   key: string,
   shift: boolean,
   xBp: number,
   yBp: number,
+  squares?: { columns: number; rows: number },
 ): { xBp: number; yBp: number } | null {
   const step = shift ? NUDGE_SHIFT_BP : NUDGE_BP;
+  const part = (shift ? 1 : NUDGE_SQUARES) * BP_MAX;
+  const across = squares ? part / squares.columns : step;
+  const down = squares ? part / squares.rows : step;
   switch (key) {
     case 'ArrowLeft':
-      return { xBp: clampBp(xBp - step), yBp };
+      return { xBp: clampBp(xBp - across), yBp };
     case 'ArrowRight':
-      return { xBp: clampBp(xBp + step), yBp };
+      return { xBp: clampBp(xBp + across), yBp };
     case 'ArrowUp':
-      return { xBp, yBp: clampBp(yBp - step) };
+      return { xBp, yBp: clampBp(yBp - down) };
     case 'ArrowDown':
-      return { xBp, yBp: clampBp(yBp + step) };
+      return { xBp, yBp: clampBp(yBp + down) };
     default:
       return null;
   }
@@ -255,8 +267,9 @@ export function focusTransform(
   scale: number,
   width: number,
   height: number,
+  max?: number,
 ): ViewTransform {
-  const s = clampScale(scale);
+  const s = clampScale(scale, max);
   return clampTransform(
     {
       scale: s,
@@ -265,6 +278,7 @@ export function focusTransform(
     },
     width,
     height,
+    max,
   );
 }
 
@@ -313,6 +327,7 @@ export function slideToSquare(
   grid: { columns: number; rows: number },
   width: number,
   height: number,
+  max?: number,
 ): ViewTransform {
   const cellW = (width * t.scale) / grid.columns;
   const cellH = (height * t.scale) / grid.rows;
@@ -323,7 +338,7 @@ export function slideToSquare(
   if (dx === 0 && dy === 0) {
     return t;
   }
-  const slid = clampTransform({ scale: t.scale, x: t.x + dx, y: t.y + dy }, width, height);
+  const slid = clampTransform({ scale: t.scale, x: t.x + dx, y: t.y + dy }, width, height, max);
   // The image's edge may leave nothing to move: the same object then, so nothing is drawn again.
   return slid.x === t.x && slid.y === t.y ? t : slid;
 }

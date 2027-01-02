@@ -58,7 +58,7 @@ export class CastWaiting {
     private readonly s: CastState,
     private readonly ch: CastChoices,
     private readonly ar: CastArea,
-    private readonly questions: CastQuestions,
+    readonly questions: CastQuestions,
     private readonly host: {
       readonly follow: HeldFollow;
       /** The sheet's close button, which takes the focus. */

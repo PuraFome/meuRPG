@@ -1,10 +1,12 @@
 // A roll whose answer arrives after its fight is over does nothing on the page (#2012).
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
+import { NEVER } from 'rxjs';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
+  AttackOutcome,
   AttackRollSchema,
   CombatantKind,
   CombatantSide,
@@ -17,7 +19,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
-import { FightSheets } from '../../../../shared/sheet/fight-sheets';
+import { FightSheets, playerTurn } from '../../../../shared/sheet/fight-sheets';
 import { nextTurn, settle } from '../../../../../test-settle';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 
@@ -41,17 +43,19 @@ const longsword = {
   damageTypePt: 'cortante',
   kind: 0,
 } as unknown as Attack;
-const fight = (id: string) =>
+const fight = (id: string, current = 't', round = 2) =>
   encounter({
     id,
     mode: EncounterMode.THEATRE,
-    currentCombatantId: 't',
+    round,
+    currentCombatantId: current,
     combatants: [toren, cap],
   });
 const rolled = () => ({
   encounter: fight('enc'),
   roll: create(AttackRollSchema, {
     d20: { diceSides: 20, faces: [12], modifier: 6, total: 18, diceCount: 1 },
+    outcome: AttackOutcome.MISS,
   }),
   pending: undefined,
 });
@@ -73,10 +77,13 @@ async function inTheAir() {
     preference: DicePreference.APP,
     state,
   };
+  const closed = vi.fn();
+  const ref = { close: closed, afterClosed: () => NEVER };
   TestBed.configureTestingModule({
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: data },
-      { provide: MatDialogRef, useValue: { close: () => undefined } },
+      { provide: MatDialogRef, useValue: ref },
+      { provide: MatDialog, useValue: { open: () => ref } },
       {
         provide: CombatClient,
         useValue: fakeCombatClient({ rollAttack: () => new Promise((done) => (answer = done)) }),
@@ -85,10 +92,12 @@ async function inTheAir() {
   });
   const fights = TestBed.inject(FightSheets);
   fights.show('enc');
+  fights.dialog.open(AttackSheet);
   const play = vi.spyOn(TestBed.inject(RollAnimator), 'play');
   const fixture = TestBed.createComponent(AttackSheet);
   await settle(fixture);
-  Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+  const el = fixture.nativeElement as HTMLElement;
+  Array.from(el.querySelectorAll('button'))
     .find((b) => (b.textContent ?? '').includes('Rolar no app'))!
     .click();
   await nextTurn();
@@ -97,7 +106,11 @@ async function inTheAir() {
     await nextTurn();
     await settle(fixture);
   };
-  return { state, fights, play, arrive };
+  const turnTo = async (current: string, round = 2) => {
+    fights.show('enc', playerTurn(fight('enc', current, round)));
+    await settle(fixture);
+  };
+  return { state, fights, play, arrive, turnTo, closed, el };
 }
 
 describe('AttackSheet: the answer of a roll', () => {
@@ -115,5 +128,19 @@ describe('AttackSheet: the answer of a roll', () => {
     await m.arrive();
     expect(m.play).not.toHaveBeenCalled();
     expect(m.state.encounter()?.id).toBe('fight-2');
+  });
+});
+
+describe('AttackSheet: a miss answered after its turn passed', () => {
+  it('is still there to read, and goes when the next turn passes', async () => {
+    const m = await inTheAir();
+    await m.turnTo('t');
+    await m.turnTo('cap');
+    await m.arrive();
+    expect(m.closed).not.toHaveBeenCalled();
+    expect(m.el.textContent).toContain('Errou');
+
+    await m.turnTo('t', 3);
+    expect(m.closed).toHaveBeenCalledTimes(1);
   });
 });

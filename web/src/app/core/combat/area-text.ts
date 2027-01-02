@@ -68,7 +68,7 @@ export function centerLabel(placement: AreaPlacement): string {
 }
 
 /** The hint under the step's title before anything is placed. */
-export function beforeHint(placement: AreaPlacement, area: AreaShape): string {
+export function beforeHint(placement: AreaPlacement, area: AreaShape, touch = false): string {
   if (placement === AreaPlacement.DIRECTION) {
     const out =
       area.shape === SpellAreaShape.CUBE ? 'O cubo encosta em você' : 'A área sai de você';
@@ -81,7 +81,10 @@ export function beforeHint(placement: AreaPlacement, area: AreaShape): string {
     area.shape === SpellAreaShape.CUBE
       ? `A área tem ${size} de lado (${squares})`
       : `${area.shape === SpellAreaShape.CYLINDER ? 'O cilindro' : 'A esfera'} tem ${size} de raio (${squares})`;
-  return tight(`Toque no mapa ou arraste para escolher o ponto. ${shape}.`);
+  const how = touch
+    ? 'Toque para escolher o ponto; arraste para mover o mapa.'
+    : 'Toque no mapa ou arraste para escolher o ponto.';
+  return tight(`${how} ${shape}.`);
 }
 
 /** The same for an area that takes a free square and asks who is near it (Flaming Sphere). */
@@ -164,11 +167,34 @@ export function placedHint(
   );
 }
 
+/** The line over the buttons once the place is picked: how many the reader sees in the area, or near it (`nearFt`). With no
+ * answer it says one is on its way (`asking`), else what is to be done. */
+export function seenText(
+  answer: { readonly targets: readonly unknown[] } | null | undefined,
+  asking: boolean,
+  placement: AreaPlacement,
+  nearFt = 0,
+): string {
+  if (!answer) {
+    return asking ? 'Vendo quem está na área…' : notPlacedReason(placement);
+  }
+  const n = answer.targets.length;
+  const { where } = nearWords(nearFt) ?? INSIDE_WORDS;
+  return n
+    ? `Você vê ${n} ${n === 1 ? 'criatura' : 'criaturas'} ${where}.`
+    : `Você não vê ninguém ${where}.`;
+}
+
 /** Why "Confirmar local" is not ready: nothing placed yet. */
 export function notPlacedReason(placement: AreaPlacement): string {
   return placement === AreaPlacement.DIRECTION
     ? 'Toque no mapa para dar a direção.'
     : 'Toque no mapa para escolher o ponto.';
+}
+
+/** What a wall still lacks: its place, then the side that burns. */
+export function wallLack(placed: boolean): string {
+  return placed ? 'Escolha o lado que queima.' : 'Toque no mapa para marcar onde a muralha fica.';
 }
 
 /** "A Bola de Fogo vai até 45 m; esse ponto está a 58,5 m.": the out-of-range refusal (the bold "Fora do alcance." goes before it). */

@@ -137,4 +137,23 @@ describe('SessionTabs', () => {
       'Conversa',
     ]);
   });
+
+  it('says under the first tab that the turn is theirs, and in its name', () => {
+    const { fixture, el } = setup();
+    fixture.componentRef.setInput('sceneLabel', 'Combate');
+    for (const [waits, word, name] of [
+      ['turn', 'Sua vez', 'Combate, sua vez'],
+      ['question', 'Espera você', 'Combate, espera você'],
+    ] as const) {
+      fixture.componentRef.setInput('waits', waits);
+      fixture.detectChanges();
+      const first = el.querySelector('.tab') as HTMLElement;
+      expect(first.querySelector('.tab__badge--wait')?.textContent).toBe(word);
+      expect(first.getAttribute('aria-label')).toBe(name);
+    }
+    fixture.componentRef.setInput('waits', null);
+    fixture.detectChanges();
+    expect(el.querySelector('.tab__badge--wait')).toBeNull();
+    expect(el.querySelector('.tab')?.getAttribute('aria-label')).toBeNull();
+  });
 });

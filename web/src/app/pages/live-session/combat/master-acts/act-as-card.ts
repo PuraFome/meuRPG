@@ -44,6 +44,9 @@ import { MasterHides } from '../contest-master/master-hides';
             } @else {
               <b>—</b>
             }
+            @if (who().hitPointsTemporary; as temporary) {
+              <span class="tile__temp">+{{ temporary }} temporários</span>
+            }
           </dd>
         </div>
         <div class="tile">

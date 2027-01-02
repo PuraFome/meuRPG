@@ -121,3 +121,13 @@ func TestASphereRunsIntoTheWholeSpaceOfABigCreature(t *testing.T) {
 		}
 	}
 }
+
+// A map with no edge refuses its walls alone.
+func TestFreeOnAMapWithNoEdgeRefusesTheWallsAlone(t *testing.T) {
+	t.Parallel()
+	m := floor(sq(4))
+	m.Grid = grid.Grid{Columns: -1, Rows: -1}
+	if sphere.Free(m, sq(4)) || !sphere.Free(m, sq(900)) || !sphere.Free(m, sq(-3)) {
+		t.Error("Free() does not refuse the wall alone")
+	}
+}

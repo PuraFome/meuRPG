@@ -133,6 +133,22 @@ describe('CastingPanel (MR-048)', () => {
     );
   });
 
+  it('in a fight reads the concentration of the fight and offers no casting outside it (#1921)', async () => {
+    const { el, fixture, settle } = await setup(false, () => undefined);
+    fixture.componentRef.setInput('fight', {
+      concentration: { spell: 'Teia', targets: ['Goblin 1', 'Goblin 2'] },
+    });
+    await settle();
+    expect(plain(el.querySelector('.casting__status')?.textContent)).toBe(
+      'Concentração: Teia, em Goblin 1 e Goblin 2.',
+    );
+    expect(el.querySelector('button.casting__cast')).toBeNull();
+
+    fixture.componentRef.setInput('fight', null);
+    await settle();
+    expect(el.querySelector('button.casting__cast')).not.toBeNull();
+  });
+
   it('reads only the concentration of the caster it is for, not of a cast on them', async () => {
     const onThem = outsideCast({
       id: 'b',

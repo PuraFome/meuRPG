@@ -874,7 +874,7 @@ func (s *Service) openSpellPending(ctx context.Context, c *combatTx, sp link.Spe
 	p, err := c.q.InsertPendingDamage(ctx, playdb.InsertPendingDamageParams{
 		EncounterID: c.enc.ID, AttackerID: &caster.ID, TargetID: target.ID, AttackKey: sp.Key, Status: pendingAwaitingRoll,
 		DiceCount: clamp32(dmg.Count, 0, 100), DiceSides: clamp32(dmg.Sides, 0, 100), DiceBonus: clamp32(dmg.Bonus, -1000, 1000), DamageType: dmg.DamageType,
-		CreatedAt: c.now, CastID: &castID, Healing: healing, Half: half,
+		CreatedAt: c.now, CastID: &castID, Healing: healing, Half: half, AttackTotal: attackTotalOf(sp, hit),
 	})
 	if err != nil {
 		return fmt.Errorf("open the pending damage: %w", err)

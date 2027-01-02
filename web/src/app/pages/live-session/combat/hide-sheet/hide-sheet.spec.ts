@@ -30,6 +30,7 @@ import { heldDie } from '../../../../core/held-rolls/held-roll-testing';
 import { HideSheet, type HideSheetData } from './hide-sheet';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 
 function table() {
   return encounter({
@@ -282,6 +283,19 @@ describe('HideSheet (board W7-Xc 8)', () => {
     button('Rolar no app')!.click();
     await settle();
     expect(close).not.toHaveBeenCalled();
+  });
+  it('tells the turn where it stands: unsent, waiting for its answer, then with its result', async () => {
+    const standing = watchStanding();
+    const { button, settle } = setup();
+    expect(standing()).toBe('unsent');
+    api.attempt = hideAttempt({
+      status: HideAttemptStatus.PENDING,
+      roll: checkRoll({ faces: [12], modifier: 7, total: 19 }),
+    });
+    button('Rolar no app')!.click();
+    expect(standing()).toBe('waits');
+    await settle();
+    expect(standing()).toBe('result');
   });
 });
 

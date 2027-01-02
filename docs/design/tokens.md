@@ -22,7 +22,7 @@ Components use tokens and never a raw colour.
 | `--mr-accent-soft` | `#f6e3e6` | `#3a1e24` | Selected item |
 | `--mr-focus` | `--mr-accent` | `--mr-accent` | The 2 px focus ring |
 | `--mr-warning-surface` / `-line` / `-ink` | `#fbf3e2` / `#e6cf9f` / `#6e4700` | `#2e2616` / `#6b5320` / `#f0d08a` | Rule pendings, the Pendente state, warnings |
-| `--mr-danger-surface` / `-ink` | `#fce8e6` / `#8c1d18` | `#3b1a1a` / `#f4b4ae` | Errors, the Morto state, destructive confirmations |
+| `--mr-danger-surface` / `-ink` | `#fce8e6` / `#8c1d18` | `#3b1a1a` / `#f4b4ae` | Errors, the Morto state, destructive confirmations, a hit on the reader's own character |
 | `--mr-success-surface` / `-ink` | `#e3f2ea` / `#1f6b45` | `#16301f` / `#9ed8b4` | Confirmations, the Aprovado state |
 
 ### Map tokens

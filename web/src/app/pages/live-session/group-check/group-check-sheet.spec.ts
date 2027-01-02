@@ -192,7 +192,7 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
     );
   });
 
-  it('says the result of a closed check stays with the master when the DC does', () => {
+  it('says no verdict, and nothing of its own, when the DC stays with the master', () => {
     const closed = groupCheck({
       open: false,
       members: [
@@ -200,7 +200,6 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
       ],
     });
     const { text, el } = setup(closed);
-    expect(text()).toContain('O resultado do grupo fica com o mestre.');
     expect(text()).not.toContain('O mestre encerrou o teste.');
     expect(text()).not.toMatch(/passou|falhou/i);
     expect(el.querySelector('[data-testid="group-wait"]')).toBeNull();
@@ -382,5 +381,101 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
       expect(button('Rolar no app')).toBeTruthy();
       expect(button('Continuar')).toBeUndefined();
     });
+  });
+});
+
+describe('GroupCheckSheet: what ends it (#1879)', () => {
+  let api: FakeContestClient;
+  let close: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    Element.prototype.scrollTo = vi.fn() as never;
+  });
+
+  function setup(view = asking()) {
+    api = new FakeContestClient();
+    close = vi.fn();
+    const state = new GroupCheckState();
+    state.apply(view);
+    const data: GroupCheckSheetData = {
+      campaignId: 'c',
+      diceMode: DiceMode.PLAYERS_CHOOSE,
+      preference: DicePreference.APP,
+      state,
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ContestClient, useValue: api.as() },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close, disableClose: false } },
+      ],
+    });
+    const fixture = TestBed.createComponent(GroupCheckSheet);
+    fixture.detectChanges();
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+    };
+    const roll = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+        .find((b) => textOf(b).includes('Rolar no app'))!
+        .click();
+    return { state, settle, roll };
+  }
+
+  const answered = () => groupCheck({ youRoll: false, members: [member({ answered: true })] });
+
+  it.each([
+    ['the master ends the check', () => groupCheck({ ...asking(), open: false, youRoll: false })],
+    ['the master replaces it', () => groupCheck({ ...asking(), id: 'check-2' })],
+    ['the same player answers on another page', answered],
+  ])('closes with its roll unsent when %s', async (_, next) => {
+    const { state, settle } = setup();
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+
+    state.apply(next());
+    await settle();
+
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('keeps the result on the page that rolled until the check ends with a verdict to say', async () => {
+    const { state, settle, roll } = setup();
+    api.group = answered();
+    roll();
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+
+    state.apply(groupCheck({ ...answered(), open: false, verdictKnown: true, groupPassed: true }));
+    await settle();
+
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('closes when the master ends the check without showing the DC, on the page that rolled', async () => {
+    const { state, settle, roll } = setup();
+    api.group = answered();
+    roll();
+    await settle();
+
+    state.apply(groupCheck({ ...answered(), open: false }));
+    await settle();
+
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('stays while its request is in the air', async () => {
+    const { state, settle, roll } = setup();
+    api.rollGroupCheck = () => new Promise(() => undefined);
+    roll();
+    await settle();
+
+    state.apply(groupCheck({ ...asking(), open: false, youRoll: false }));
+    await settle();
+
+    expect(close).not.toHaveBeenCalled();
   });
 });

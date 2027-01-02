@@ -946,6 +946,14 @@ describe('CombatView sheets: the held roll', () => {
     expect(m.opened).toHaveLength(2);
     expect(data(m, 1)['held']).toMatchObject({ offer: { holdId: 'hold-2' } });
   });
+
+  // "Responder" from "Conversa" or "Ficha" (#1920).
+  it('opens the held question again through answerAsked', async () => {
+    const m = await mount({ heldRollOffer: lucky() });
+    m.view.answerAsked();
+    expect(m.opened).toHaveLength(2);
+    expect(data(m, 1)['held']).toMatchObject({ offer: { holdId: 'hold-2' } });
+  });
 });
 
 describe('CombatView sheets: the held roll of a readied release', () => {
@@ -2673,6 +2681,15 @@ describe('CombatView sheets: the edges (an answer that is nothing, a combat that
     const { opened } = mountCombatView({ enc: withOffer() });
     opened[0].close(null);
     expect(opened).toHaveLength(1);
+  });
+
+  it('asks an opportunity that was closed again through answerAsked (#1920)', () => {
+    const { view, opened, fixture } = mountCombatView({ enc: withOffer() });
+    opened[0].close(null);
+    view.answerAsked();
+    fixture.detectChanges();
+    expect(opened).toHaveLength(2);
+    expect(opened[1].component).toBe(opened[0].component);
   });
 
   it('does not ask again once the combat is gone', () => {

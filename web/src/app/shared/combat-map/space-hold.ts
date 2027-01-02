@@ -16,6 +16,7 @@ import type { ChosenSpace } from '../../core/combat/space-choice';
 import { combatantInitial, isPlayer } from '../../core/combat/combat-view';
 import { isCreature } from '../../core/combat/creature-names';
 import type { MapLayers } from '../../core/maps/layers';
+import { knownAt, type SquareWindow, type Vision } from '../../core/maps/vision';
 import { centreOf, middleOf, tokenBox } from './space-box';
 
 /** The big creature held over the map, and what the page judges of the place. */
@@ -42,6 +43,10 @@ export interface SpaceHoldSources {
   readonly master: () => boolean;
   readonly combatants: () => readonly Combatant[];
   readonly grid: () => { readonly columns: number; readonly rows: number };
+  /** The squares the map shows. */
+  readonly frame: () => SquareWindow;
+  /** What the player sees, while the map is a window; `null` otherwise. */
+  readonly windowFog: () => Vision | null;
   readonly layers: () => MapLayers | null;
   /** The token under the pointer, and the top left square it is over. */
   readonly drag: () => (Square & { readonly id: string }) | null;
@@ -151,19 +156,23 @@ export class SpaceHold {
     if (side === 1) {
       return under;
     }
-    const { columns, rows } = this.from.grid();
-    return clampCorner(
-      { col: under.col - grab.col, row: under.row - grab.row },
-      side,
-      columns,
-      rows,
-    );
+    const { col, row, cols, rows } = this.from.frame();
+    const at = { col: under.col - grab.col - col, row: under.row - grab.row - row };
+    const kept = clampCorner(at, side, cols, rows);
+    return { col: kept.col + col, row: kept.row + row };
   }
 
   /** A big creature let go where it stands: nothing to move and nothing to ask. */
   inPlace(drop: Square & { readonly id: string }): boolean {
     const c = this.combatant(drop.id);
     return !!c && spaceSide(c) > 1 && c.col === drop.col && c.row === drop.row;
+  }
+
+  /** In a window, a token let go on a square not seen, in the grid or past it. */
+  unseen(drop: Square & { readonly id: string }): boolean {
+    const c = this.combatant(drop.id);
+    const fog = this.from.windowFog();
+    return !!fog && !blockSquares(drop, c ? spaceSide(c) : 1).every((s) => knownAt(fog, s));
   }
 
   private combatant(id: string): Combatant | undefined {

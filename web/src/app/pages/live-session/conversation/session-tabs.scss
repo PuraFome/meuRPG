@@ -75,3 +75,9 @@
   background: var(--mr-warning-surface);
   color: var(--mr-warning-ink);
 }
+
+// The first tab with words under it: two rows in the same 48px.
+.tab--words {
+  flex-direction: column;
+  gap: 0;
+}

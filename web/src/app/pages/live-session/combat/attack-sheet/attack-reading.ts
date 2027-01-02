@@ -18,12 +18,10 @@ export { OptionsReading };
 /** What the attack spent, counted from the options as they were when it rolled. */
 export function spentNow(s: AttackState, name: string, attack: Attack): Signal<string> {
   const whole = takesWholeAction(attack);
-  // Read as the sheet opens: once the damage is rolled, no line waits any more.
+  // Read as the sheet opens: once the damage is rolled, no line waits any more, and the turn may have passed.
   const byReaction = reopenedByReaction(s.data);
-  return computed(() => {
-    const off = offTurn(s.data.state.encounter(), s.data.attackerId);
-    return spentOf({ ...s.data, ...s.far() }, name, whole, off, byReaction);
-  });
+  const off = offTurn(s.data.state.encounter(), s.data.attackerId);
+  return computed(() => spentOf({ ...s.data, ...s.far() }, name, whole, off, byReaction));
 }
 
 /** The sheet's last button: on the turn it goes back to it; off turn, and on an opportunity attack, it closes. */

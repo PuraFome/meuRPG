@@ -36,6 +36,7 @@ import type { ReadiedWindowSheetData } from './readied-window-data';
 import type { ReadiedWindowWait } from './readied-window-wait';
 import { ReleaseResult, type ReleaseRolled, stillToRoll } from './release-result';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 export type ReadiedStage = 'ask' | 'roll' | 'held' | 'question' | 'result';
 
@@ -130,6 +131,11 @@ export class ReadiedAfter {
   constructor(private readonly h: ReadiedAfterHost) {
     this.release = h.data.asking ?? new ReleaseAsking(h.data.readied, h.data.window);
     givesWayWhenSettled(h.sheet, h.data.state, () => h.gone() || this.spent());
+    // A window's sheet: the turn's end only takes away its result.
+    sheetStands(
+      () => (h.stage() === 'result' && this.spent() ? 'result' : 'apart'),
+      () => h.sheet.close(),
+    );
     givesReleaseWayToDie(h.sheet, h.data, this.release, h.stage, h.busy);
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;

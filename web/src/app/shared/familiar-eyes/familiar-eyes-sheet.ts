@@ -8,6 +8,7 @@ import { newKey } from '../../core/connect/idempotency';
 import { FamiliarEyesClient, familiarSightMessage } from '../../core/play/familiar-eyes';
 import { SheetFrame } from '../sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../sheet/sheet-host';
+import { sheetSends } from '../sheet/turn-standing';
 
 /** What the question needs: whose eyes, whose character, and whether a combat is on (it costs the action there). */
 export interface FamiliarEyesData {
@@ -64,8 +65,7 @@ export class FamiliarEyesSheet {
   private readonly key = newKey();
 
   constructor() {
-    // A request in the air cannot be dismissed (Esc, the backdrop, ✕, Cancelar): its answer is always shown.
-    effect(() => this.sheet.lock(this.busy()));
+    sheetSends(this.busy, () => this.cancel());
   }
 
   protected async confirm(): Promise<void> {

@@ -16,7 +16,7 @@ export class MapScroll {
 
   /** Scrolls the map so the mover's space there is in the middle of the visible part. */
   centreOn(sq: Square): void {
-    this.to((box) => centreScroll(sq, this.cell(), box, this.side()));
+    this.to(sq, (at, box) => centreScroll(at, this.cell(), box, this.side()));
   }
 
   /**
@@ -28,7 +28,7 @@ export class MapScroll {
     effect(() => {
       const to = chosen();
       if (to) {
-        untracked(() => this.to((box) => keepInViewScroll(to, this.cell(), box, this.side())));
+        untracked(() => this.keepInView(to));
       }
     });
     afterRenderEffect(() => {
@@ -37,6 +37,10 @@ export class MapScroll {
         untracked(() => this.revealOnPage(to, dock()?.nativeElement, still()));
       }
     });
+  }
+
+  private keepInView(sq: Square): void {
+    this.to(sq, (at, box) => keepInViewScroll(at, this.cell(), box, this.side()));
   }
 
   /**
@@ -49,29 +53,33 @@ export class MapScroll {
       return;
     }
     const top = el.getBoundingClientRect().top + sq.row * this.cell() - el.scrollTop;
-    const bar = getComputedStyle(document.documentElement).getPropertyValue('--mr-app-bar-height');
+    const bar = getComputedStyle(el).getPropertyValue('--mr-app-bar-height');
     const by = pageScrollBy(
       { top, bottom: top + this.side() * this.cell() },
       { top: Number.parseFloat(bar) || 0, bottom: dock.getBoundingClientRect().top },
     );
     if (by !== 0) {
-      window.scrollBy({ top: by, behavior: still ? 'instant' : 'smooth' });
+      // A fight in full screen scrolls in itself.
+      (el.closest('.full-fight') ?? window).scrollBy({
+        top: by,
+        behavior: still ? 'instant' : 'smooth',
+      });
     }
   }
 
-  /** Scrolls to where `target` says, given the part of the map the scroller shows. */
-  private to(target: (box: ScrollBox) => { left: number; top: number }): void {
+  /** Scrolls to where `target` says, given the square counted from the frame's start and the part the scroller shows. */
+  private to(sq: Square, target: (at: Square, box: ScrollBox) => { left: number; top: number }) {
     const el = this.scroller()?.nativeElement;
     if (!el || this.wide()) {
       return;
     }
-    const at = target({
-      left: el.scrollLeft,
-      top: el.scrollTop,
-      width: el.clientWidth,
-      height: el.clientHeight,
-    });
-    el.scrollLeft = at.left;
-    el.scrollTop = at.top;
+    // In a window the grid's drawing is set off from the frame's start; otherwise its box is the frame's.
+    const board = el.querySelector<HTMLElement>('.cm__board');
+    const col = sq.col + (board?.offsetLeft ?? 0) / this.cell();
+    const row = sq.row + (board?.offsetTop ?? 0) / this.cell();
+    const { scrollLeft: left, scrollTop: top, clientWidth: width, clientHeight: height } = el;
+    const to = target({ col, row }, { left, top, width, height });
+    el.scrollLeft = to.left;
+    el.scrollTop = to.top;
   }
 }

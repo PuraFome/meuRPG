@@ -18,6 +18,7 @@ import type { PickRow } from '../../shared/person-pick/person-pick';
 import { OwnEffects } from './effects/own-effects';
 import type { LiveSessionParts } from './live-session-deps';
 import type { LiveSessionState } from './live-session-state';
+import { ownFightOf } from './own-fight';
 
 /** The line under the players' "O combate acabou" title: the name, the rounds and how many enemies fell. */
 function highlightsSubOf(e: Encounter | null): string {
@@ -134,8 +135,14 @@ export class LiveSessionView {
     const own = e.combatants.find((c) => c.mine);
     return own ? arcaneShieldUp(own) : null;
   });
-  /** The latest attack that hurt the player's own character, for the sheet's announcement. */
+  /** The latest damage that landed on the player's own character, for the sheet's announcement. */
   readonly ownHit = computed(() => this.parts.combat.ownHit());
+  private readonly fighting = computed(
+    () => this.ownDeathSaves() !== null && !this.parts.combat.fullPage(),
+  );
+  /** What else says a change of the hit points: on the fight page the turn card or the line under a creature's card, on "Ficha" the strip. */
+  readonly cardSaid = computed(() => this.fighting() && this.parts.combat.numbersSaid());
+  readonly sheetSaid = computed(() => (this.fighting() ? 'strip' : false));
   /** Whether it is the turn of the player's own combatant (it acts now): the death saves are rolled then. */
   readonly ownTurn = computed(() => {
     const e = this.parts.combat.encounter();
@@ -151,6 +158,12 @@ export class LiveSessionView {
     const own = e.combatants.find((c) => c.mine);
     return own ? { successes: own.deathSuccesses, failures: own.deathFailures } : null;
   });
+  /** The running fight the player's character is in, as the "Ficha" tab reads it; `null` between fights. */
+  readonly ownFight = computed(() =>
+    this.state.isMaster()
+      ? null
+      : ownFightOf(this.parts.combat.encounter(), this.state.ownCharacterId()),
+  );
   /** The player's bonuses for "Procurar armadilhas" (the derived sheet). */
   readonly trapSkills = computed(() => this.state.playerSheet()?.skills ?? null);
   /** The players' names by character, for "de Caio" on the session's highlights (master only). */

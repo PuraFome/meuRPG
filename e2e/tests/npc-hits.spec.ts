@@ -13,6 +13,9 @@ import { callRPC, newSignedInContext } from './support';
 
 const FACES = { 'Goblin 1': 20, Vex: 10, 'Capitão Goblin': 5, 'Goblin 2': 4 };
 
+/** The turn card's own numbers, a live region: where a fight says what changed the player's hit points. */
+const ownCard = (p: Page) => p.locator('app-own-numbers[role=status]');
+
 /** The player's polite status lines (the sheet's announcements are visually hidden). */
 async function statusLines(p: Page): Promise<string[]> {
   return p.locator('[role=status]').evaluateAll((es) => es.map((e) => (e.textContent ?? '').trim()).filter(Boolean));
@@ -92,24 +95,24 @@ async function hitAndApplyFromCard(m: Page, card: ReturnType<Page['getByRole']>,
   await card.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
 }
 
-test('o dano do ataque de um NPC aplicado no cartão aparece na ficha do jogador como o ataque, e não como ajuste do mestre', { tag: ['@RN-02', '@MR-012'] }, async ({ browser }) => {
+test('o dano do ataque de um NPC aplicado no cartão aparece no cartão do jogador como o ataque, e não como ajuste do mestre', { tag: ['@RN-02', '@MR-012'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   const { m, p, card, done } = await armorTurn(browser, 'Pancada', false);
   try {
     await hitAndApplyFromCard(m, card);
-    await expect(p.locator('[role=status]').filter({ hasText: /^A Armadura animada acertou você: \d+ de dano de concussão\./ }).first()).toBeAttached();
+    await expect(ownCard(p)).toContainText(/A Armadura animada acertou você: \d+ de dano de concussão\./);
     expect((await statusLines(p)).join(' ')).not.toContain('O mestre ajustou');
   } finally {
     await done().catch(() => undefined);
   }
 });
 
-test('o atacante escondido não dá nome na ficha: "Alguém acertou você", e o registro do jogador continua sem a linha', { tag: ['@RN-02', '@RN-20'] }, async ({ browser }) => {
+test('o atacante escondido não dá nome no cartão: "Alguém acertou você", e o registro do jogador continua sem a linha', { tag: ['@RN-02', '@RN-20'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   const { m, p, card, done } = await armorTurn(browser, 'Pancada escondida', true);
   try {
     await hitAndApplyFromCard(m, card, true);
-    await expect(p.locator('[role=status]').filter({ hasText: /^Alguém acertou você: \d+ de dano de concussão\./ }).first()).toBeAttached();
+    await expect(ownCard(p)).toContainText(/Alguém acertou você: \d+ de dano de concussão\./);
     const lines = (await statusLines(p)).join(' ');
     expect(lines).not.toContain('O mestre ajustou');
     expect(lines).not.toContain('Armadura animada');
@@ -125,7 +128,8 @@ test('um ajuste de verdade do mestre continua dizendo "O mestre ajustou"', { tag
     await openSessionPage(t.p, t.campaignId);
     await expect(t.p.getByText(/24 de 24/).first()).toBeVisible();
     await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsCurrent: 17 });
-    await expect(t.p.locator('[role=status]').filter({ hasText: 'O mestre ajustou: 17 de 24 pontos de vida' }).first()).toBeAttached();
+    await expect(ownCard(t.p)).toContainText('PV 17 de 24');
+    await expect(ownCard(t.p)).toContainText('O mestre ajustou os seus PV.');
   } finally {
     await t.done().catch(() => undefined);
   }

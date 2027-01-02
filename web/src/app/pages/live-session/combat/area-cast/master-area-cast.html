@@ -46,7 +46,7 @@
         (dismiss)="close()"
       />
       @if (flow.wall(); as w) {
-        <app-wall-controls part="size" [wall]="w" [dice]="dice()" [disabled]="flow.step() === 'list'" (changed)="flow.setWall($event)" />
+        <app-wall-controls part="size" [wall]="w" [dice]="dice()" [loading]="flow.loading()" [stops]="flow.stops()" [disabled]="flow.step() === 'list'" (changed)="flow.setWall($event)" />
       }
     </div>
     <div class="col">
@@ -109,7 +109,7 @@
       <app-spell-unread [spell]="spell" [listed]="flow.step() === 'list'" />
       <app-cast-wait [card]="waiting.wait.card()" />
       @if (flow.error() || error()) {
-        <app-area-refusal [text]="error() || flow.error()" [held]="!!flow.refused()" />
+        <app-area-refusal [text]="error() || flow.error()" [held]="!!flow.refused()" [still]="!flow.byCast() && !error()" />
       }
     </div>
   </div>
@@ -120,7 +120,7 @@
       <button #doneButton [matButton]="f.look" type="button" class="btn" [attr.data-testid]="f.testid" (click)="close()">{{ f.label }}</button>
     </div>
   } @else {
-  <div foot class="foot">
+  <div foot class="foot" [class.foot--pair]="flow.step() !== 'list'">
     @if (release) {
       <p class="footnote" role="status" data-testid="release-foot">{{ foot }}</p>
     }
@@ -145,9 +145,7 @@
         </button>
       }
     } @else {
-      @if (flow.wall() && !flow.ready()) {
-        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ flow.placed() ? 'Escolha o lado que queima.' : 'Toque no mapa para marcar onde a muralha fica.' }}</p>
-      }
+      <app-area-seen-line class="foot__row" [flow]="flow" [placement]="placement" [nearFt]="nearFt" />
       <button
         matButton="filled"
         type="button"

@@ -216,6 +216,30 @@ describe('CombatMap, keyboard and pointer', () => {
       expect(chose).toHaveLength(1);
     });
 
+    it('chooses a square under a token for a picker that asks for it, named by its hint', () => {
+      const { root, chose } = setup({
+        pickSquares: true,
+        squarePicker: { hintId: 'how', sides: false },
+      });
+      tokenEl(root, 'b').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, clientX: 250, clientY: 250 }),
+      );
+      expect(chose).toEqual([{ col: 2, row: 2 }]);
+      expect(root.querySelector('.cm__surface')!.getAttribute('aria-describedby')).toBe('how');
+    });
+
+    it("runs the picker's line from side to side of the two squares when asked", () => {
+      const { root } = setup({
+        pickSquares: true,
+        squarePicker: { hintId: 'how', sides: true },
+        reach: { origin: { col: 8, row: 7 }, leftDft: 300, squares: [] },
+        chosen: { square: { col: 12, row: 7 }, refused: false },
+      });
+      const line = root.querySelector('.cm__path line')!;
+      expect(Number(line.getAttribute('x1'))).toBeCloseTo((9 / 20) * 100, 5);
+      expect(Number(line.getAttribute('x2'))).toBeCloseTo((12 / 20) * 100, 5);
+    });
+
     it('ignores a click when squares are not being picked', () => {
       const { surface, chose } = setup({ masterMoves: true });
       surface.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 350, clientY: 250 }));

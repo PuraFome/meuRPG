@@ -48,9 +48,9 @@ func (a *armed) mustAct(t *testing.T, u *user, e *playv1.Encounter, label string
 }
 
 // theEndGoesBack ends the turn as the master under watch, undoes it and requires no difference.
-func theEndGoesBack(t *testing.T, a *armed, e *playv1.Encounter, w *undoWatch) {
+func theEndGoesBack(t *testing.T, a *armed, e *playv1.Encounter, w *undoWatch, want ...string) {
 	t.Helper()
-	w.run(t, "the end of the turn", nil, func() {
+	w.run(t, "the end of the turn", want, func() {
 		if _, err := a.endTurnRaw(t, a.master, e, false); err != nil {
 			t.Fatalf("EndTurn() error = %v", err)
 		}
@@ -214,7 +214,7 @@ func TestUndoTurnEnd_TheWalk(t *testing.T) {
 		"the next creature's action closes it":            theNextActionClosesIt,
 		"the next step is the last action of the turn":    theNextStepIsTheLastAction,
 		"a damage dropped with the turn is the next step": aDroppedDamageIsTheNextStep,
-		"a turn passed by a leaving is not offered":       aTurnPassedByALeaving,
+		"a turn passed by a leaving is its own step":      aTurnPassedByALeaving,
 		"a turn passed by a death is not offered":         aTurnPassedByADeath,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -290,7 +290,10 @@ func aTurnPassedByALeaving(t *testing.T) {
 	if err := a.removeAsMaster(t, e, "Goblin"); err != nil {
 		t.Fatalf("RemoveCombatant() error = %v", err)
 	}
-	wantEndNotOffered(t, a, e)
+	a.undoLast(t, e) // the removal (#2087), and the turn with it
+	if got := current(a.get(t, a.master)); got != "Goblin" {
+		t.Errorf("current = %q after the undo of the removal, want the goblin", got)
+	}
 }
 
 func aTurnPassedByADeath(t *testing.T) {

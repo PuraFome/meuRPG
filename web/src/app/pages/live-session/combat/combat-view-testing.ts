@@ -38,6 +38,8 @@ export interface Opened {
   readonly close: (result?: unknown) => void;
   /** It was closed: by `close` above, or by the page through the ref (`close`, `dismiss`). */
   readonly closed: boolean;
+  /** The dialog's or bottom sheet's ref the view got. */
+  readonly ref: object;
 }
 
 /** One call to the combat client: its name and the arguments it got. */
@@ -63,6 +65,8 @@ export interface MountOptions {
   readonly mapState?: MapState;
   /** The media queries that match (e.g. `PHONE_QUERY`, `'(min-width: 1024px)'`); a phone's sheets open as bottom sheets, with an `ariaLabel`. */
   readonly matches?: readonly string[];
+  /** A closed sheet keeps its result stream open, as one still on its way out of the screen does. */
+  readonly animated?: boolean;
 }
 
 /** The members of `CombatView` the specs reach into (protected or private in the class). */
@@ -76,14 +80,16 @@ export type ViewApi = any;
  */
 export function mountCombatView(opts: MountOptions) {
   TestBed.resetTestingModule();
-  const matching = opts.matches ?? [];
+  let matching = opts.matches ?? [];
+  const watchers: { query: string; listener: (e: { matches: boolean }) => void }[] = [];
   // `vi.stubGlobal` is undone by the setup file after each test, but under `--coverage` that file runs once per worker, not per spec
   // file: the stub (a wide screen, say) would reach the next file and change how its component draws. It is undone here, when the test ends.
   onTestFinished(() => void vi.unstubAllGlobals());
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: matching.includes(query),
     media: query,
-    addEventListener: () => undefined,
+    addEventListener: (_type: string, listener: (e: { matches: boolean }) => void) =>
+      watchers.push({ query, listener }),
     removeEventListener: () => undefined,
   }));
   const opened: Opened[] = [];
@@ -130,12 +136,15 @@ export function mountCombatView(opts: MountOptions) {
       component,
       config,
       closed: false,
+      ref: {} as object,
       close: (value?: unknown) => {
         sheet.closed = true;
         if (value !== undefined) {
           result.next(value);
         }
-        result.complete();
+        if (!opts.animated) {
+          result.complete();
+        }
       },
     };
     opened.push(sheet);
@@ -145,14 +154,16 @@ export function mountCombatView(opts: MountOptions) {
     open: (component: Type<unknown>, config: Opened['config']) => {
       const closed = new Subject<unknown>();
       const sheet = record(component, config, closed);
-      return { afterClosed: () => closed.asObservable(), close: sheet.close };
+      sheet.ref = { afterClosed: () => closed.asObservable(), close: sheet.close };
+      return sheet.ref;
     },
   };
   const bottomSheet = {
     open: (component: Type<unknown>, config: Opened['config']) => {
       const closed = new Subject<unknown>();
       const sheet = record(component, config, closed);
-      return { afterDismissed: () => closed.asObservable(), dismiss: sheet.close };
+      sheet.ref = { afterDismissed: () => closed.asObservable(), dismiss: sheet.close };
+      return sheet.ref;
     },
   };
   TestBed.configureTestingModule({
@@ -203,5 +214,12 @@ export function mountCombatView(opts: MountOptions) {
     opened,
     calls,
     callsOf: (name: string) => calls.filter((c) => c.name === name),
+    /** The window changes size: these are the media queries that match now. */
+    resize: (matches: readonly string[]) => {
+      matching = matches;
+      for (const { query, listener } of watchers) {
+        listener({ matches: matching.includes(query) });
+      }
+    },
   };
 }

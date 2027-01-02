@@ -1,16 +1,19 @@
 <div
   class="cm"
-  [style.--cols]="columns()"
-  [style.--rows]="rows()"
+  [style.--cols]="win().cols"
+  [style.--rows]="win().rows"
   [style.width.px]="widthPx()"
   [class.cm--scroll]="cellPx() !== null"
   [class.cm--pick]="!!pick()"
+  [class.cm--squares]="!!squarePicker()"
+  [class.cm--window]="!!shownView()"
 >
   <div
     #surface
     class="cm__surface"
     role="group"
     [attr.tabindex]="canMove() ? 0 : null"
+    [attr.aria-describedby]="squarePicker()?.hintId"
     [attr.aria-label]="'Mapa de batalha ' + mapName() + ', com a grade de quadrados de 1,5 m'"
     [style.aspect-ratio]="aspect()"
     [class.cm--moves]="canMove()"
@@ -22,6 +25,17 @@
     (keydown)="onKeydown($event)"
     (blur)="onBlur()"
   >
+    <!-- The drawing, in the grid's own squares: in a window it lies where the window puts it. -->
+    <div
+      class="cm__board"
+      [style.left.%]="board()?.left"
+      [style.top.%]="board()?.top"
+      [style.width.%]="board()?.width"
+      [style.height.%]="board()?.height"
+      [style.--cols]="columns()"
+      [style.--rows]="rows()"
+      [style.--cm-past]="board()?.past"
+    >
     @if (fog(); as v) {
       <app-fog-base [vision]="v" [layers]="layers()" (settledChange)="fogSettled.emit($event)" (loadingChange)="fogLoadingChange.emit($event)" />
     } @else {
@@ -84,7 +98,7 @@
           [style.left.%]="(at.col / columns()) * 100"
           [style.top.%]="(at.row / rows()) * 100"
         >
-          <span class="cm__tag" [class.cm__tag--right]="at.col * 2 > columns()" [class.cm__tag--above]="at.row + 2 >= rows()">Saiu do alcance aqui</span>
+          <span class="cm__tag" [class.cm__tag--right]="(at.col - win().col) * 2 > win().cols" [class.cm__tag--above]="at.row + 2 >= win().row + win().rows">Saiu do alcance aqui</span>
         </span>
       }
     }
@@ -126,7 +140,7 @@
           <line [attr.x1]="line.x1" [attr.y1]="line.y1" [attr.x2]="line.x2" [attr.y2]="line.y2" />
         </svg>
       }
-      <app-chosen-frame [frame]="f" [columns]="columns()" [rows]="rows()" [roomBelow]="!costAbove(f.square)" />
+      <app-chosen-frame [frame]="f" [columns]="columns()" [rows]="rows()" [view]="shownView()" [roomBelow]="!costAbove(f.square)" />
     }
 
     @for (c of shown(); track c.id) {
@@ -135,7 +149,8 @@
         [attr.data-id]="c.id"
         [class.cm__tk--movable]="movable(c)"
         [class.cm__tk--current]="c.id === currentId()"
-        [class.cm__tk--dim]="layer.dim(c.id)"
+        [class.cm__tk--dim]="layer.dim(c.id) || aim()?.dim?.has(c.id)"
+        [class.cm__tk--aim]="aim()?.ring?.has(c.id)"
         [class.cm__tk--held]="inHand(c)"
         [style.left.%]="centerX(c)"
         [style.top.%]="centerY(c)"
@@ -150,7 +165,7 @@
           [creature]="creature(c)"
           [hidden]="c.hidden"
           [defeated]="c.defeated"
-          [current]="c.id === currentId()"
+          [current]="c.id === currentId() && !aim() && !layer.ringing()"
           [mine]="c.mine"
           [marked]="c.conditions.length > 0"
           [onMap]="true"
@@ -166,6 +181,7 @@
             type="button"
             class="cm__pick"
             [class.cm__pick--off]="!!m.reason"
+            [class.cm__pick--own]="!!m.ofSide"
             [class.cm__pick--on]="m.count > 0"
             [class.cm__pick--offer]="m.mode === 'offer'"
             [attr.data-pick]="c.id"
@@ -205,6 +221,7 @@
     }
     <!-- A picker's own marks over the map, in its squares (the area picker): placed by z-index among the map's. -->
     <ng-content />
+    </div>
   </div>
 
   <ul class="mr-visually-hidden">

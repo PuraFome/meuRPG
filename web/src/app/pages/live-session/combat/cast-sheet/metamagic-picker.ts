@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { MatIconModule } from '@angular/material/icon';
 
 import type { CastTargetRow } from '../../../../core/combat/cast-flow';
+import { type Sided, headed } from '../../../../core/combat/target-side';
 import {
   CAREFUL_KEY,
   HEIGHTENED_KEY,
@@ -93,7 +94,7 @@ let nextId = 0;
                 [checked]="picks().careful.includes(t.id)"
                 (change)="picked.emit({ ...picks(), careful: carefulToggled(t.id) })"
               />
-              <span>{{ t.label }}</span>
+              <span>{{ names().get(t.id) ?? t.label }}</span>
             </label>
           }
         </fieldset>
@@ -269,7 +270,8 @@ export class MetamagicPicker {
   readonly points = input<Pool | null>(null);
   readonly picks = input.required<MetamagicPicks>();
   /** The creatures of the cast that can be picked (not blocked). */
-  readonly candidates = input.required<readonly CastTargetRow[]>();
+  readonly candidates = input.required<readonly (CastTargetRow & Sided)[]>();
+  readonly names = input(new Map<string, string>());
   /** The first target of the cast: the second one of Twinned Spell is another creature. */
   readonly firstTarget = input<string | null>(null);
   /** The targets already chosen for the spell, for Heightened Spell's target. */
@@ -300,19 +302,20 @@ export class MetamagicPicker {
     return this.rows().some((r) => r.key === key && r.checked);
   }
 
-  private pickRow(t: CastTargetRow): PickRow {
-    return { id: t.id, title: t.label, sub: t.sub, blocked: t.blocked };
+  private pickRow(t: CastTargetRow & Sided): PickRow {
+    const { id, sub, blocked, ofSide } = t;
+    return { id, title: t.label, sub, blocked, ofSide, head: t.head };
   }
 
   protected readonly secondTargets = computed<PickRow[]>(() =>
-    this.candidates()
-      .filter((t) => t.id !== this.firstTarget())
-      .map((t) => this.pickRow(t)),
+    headed(this.candidates().filter((t) => t.id !== this.firstTarget())).map((t) =>
+      this.pickRow(t),
+    ),
   );
   protected readonly targetPicks = computed<PickRow[]>(() =>
-    this.candidates()
-      .filter((t) => this.targetIds().includes(t.id))
-      .map((t) => this.pickRow(t)),
+    headed(this.candidates().filter((t) => this.targetIds().includes(t.id))).map((t) =>
+      this.pickRow(t),
+    ),
   );
 
   protected carefulToggled(id: string): string[] {

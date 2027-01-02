@@ -132,7 +132,50 @@ func (s *Service) fillTurnLists(ctx context.Context, m authz.Membership, res *pl
 	if err != nil {
 		return s.dbError(ctx, "work out the contests of the turn", err)
 	}
+	if err := s.fillTargetStates(ctx, m, res, d, v); err != nil {
+		return err
+	}
 	return s.markUnseenTargets(ctx, m, res, d, v, sight, who)
+}
+
+// pickedTargets are the targets of the attacks, the spells and the resources of the turn options.
+func pickedTargets(res *playv1.GetTurnOptionsResponse) []*playv1.TargetInReach {
+	var out []*playv1.TargetInReach
+	for _, a := range res.GetAttackTargets() {
+		out = append(out, a.GetTargets()...)
+	}
+	for _, sp := range res.GetSpellTargets() {
+		out = append(out, sp.GetTargets()...)
+	}
+	for _, r := range res.GetResourceTargets() {
+		for _, t := range r.GetTargets() {
+			out = append(out, t.GetTarget())
+		}
+	}
+	return out
+}
+
+// fillTargetStates gives every listed target the state word the caller reads in the order (stateWordFor).
+func (s *Service) fillTargetStates(ctx context.Context, m authz.Membership, res *playv1.GetTurnOptionsResponse, d *encounterData, v combatViewer) error {
+	byCharacter, err := s.vitalsByCharacter(ctx, m, d)
+	if err != nil {
+		return err
+	}
+	list := pickedTargets(res)
+	for _, a := range res.GetCreatureActionTargets() {
+		list = append(list, a.GetTargets()...)
+	}
+	for _, f := range res.GetFeatureTargets() {
+		for _, t := range f.GetTargets() {
+			list = append(list, t.GetTarget())
+		}
+	}
+	for _, t := range list {
+		if c, ok := combatantByID(d.cs, t.GetCombatantId()); ok {
+			t.State = stateWordFor(t.State, c, v, byCharacter[c.CharacterID])
+		}
+	}
+	return nil
 }
 
 // listCreatureActionTargets lists, for the master, who each action of an NPC's stat block that has a distance can pick.
@@ -151,8 +194,8 @@ func (s *Service) listCreatureActionTargets(ctx context.Context, m authz.Members
 	}
 	if plan, ok := content.MonsterPlan(key); ok {
 		res.CreatureActionTargets = statblock.ActionTargets(plan, func(a rules.ActionPlan) bool { return checkActionLimit(a, who) == nil },
-			func(rangeFt int32) []*playv1.TargetInReach {
-				return targetsFor(terrain, d.cs, who, v, rangeFt, targetScope{theatre: isTheatre(d.enc)})
+			func(rangeFt int32, helps bool) []*playv1.TargetInReach {
+				return targetsFor(terrain, d.cs, who, v, rangeFt, targetScope{theatre: isTheatre(d.enc), helps: helps})
 			})
 	}
 	return nil
@@ -179,23 +222,9 @@ func (s *Service) markUnseenTargets(ctx context.Context, m authz.Membership, res
 	if !v.master || eyes.master {
 		return nil
 	}
-	var lists [][]*playv1.TargetInReach
-	for _, a := range res.GetAttackTargets() {
-		lists = append(lists, a.GetTargets())
-	}
-	for _, sp := range res.GetSpellTargets() {
-		lists = append(lists, sp.GetTargets())
-	}
-	for _, r := range res.GetResourceTargets() {
-		for _, t := range r.GetTargets() {
-			lists = append(lists, []*playv1.TargetInReach{t.GetTarget()})
-		}
-	}
-	for _, list := range lists {
-		for _, t := range list {
-			if c, ok := combatantByID(d.cs, t.GetCombatantId()); ok && !eyes.sees(c) {
-				t.NotSeen, t.Untargetable = true, true
-			}
+	for _, t := range pickedTargets(res) {
+		if c, ok := combatantByID(d.cs, t.GetCombatantId()); ok && !eyes.sees(c) {
+			t.NotSeen, t.Untargetable = true, true
 		}
 	}
 	return nil
@@ -433,25 +462,34 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 	return out, nil
 }
 
-// targetScope says where an attack's targets are listed: in a theatre (no grid), and whether the attack is a spell attack,
-// which may take its own caster (SRD 5.1, Targeting Yourself: a cantrip's line or a creature's Spell Attack action).
-type targetScope struct{ theatre, ownCaster bool }
+// targetScope says where an attack's targets are listed: in a theatre (no grid), whether the attack is a spell attack,
+// which may take its own caster (SRD 5.1, Targeting Yourself: a cantrip's line or a creature's Spell Attack action), and
+// whether what is done with the list helps rather than harms.
+type targetScope struct{ theatre, ownCaster, helps bool }
 
 // choosesNobody says the target lists of c are empty: on a map, it has no square.
 func choosesNobody(theatre bool, c playdb.Combatant) bool {
 	return !theatre && !placed(c)
 }
 
+// targetOrder is the order of every list of targets: what harms (an attack, a saving throw, damage) shows the other side of who
+// first, anything else who's own side first, each side in the order given. It does not change cs.
+func targetOrder(cs []playdb.Combatant, who playdb.Combatant, harms bool) []playdb.Combatant {
+	later := func(c playdb.Combatant) bool { return (c.Side != who.Side) != harms }
+	first := slices.DeleteFunc(slices.Clone(cs), later)
+	return append(first, slices.DeleteFunc(slices.Clone(cs), func(c playdb.Combatant) bool { return !later(c) })...)
+}
+
 // targetsFor lists who the combatant's attack of the given reach can target,
 // as the viewer sees them: not itself (but for a spell attack, which may take its caster), not a defeated one, not a hidden one
-// for a player (RN-10), in turn order, each with the distance and whether it
+// for a player (RN-10), in the order of targetOrder, each with the distance and whether it
 // is too far. In a combat without a grid (theatre) there is no distance and
 // nothing is too far: every combatant the rules allow is a target, and the master
 // judges the reach (RN-25).
 func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Combatant, v combatViewer, reach int32, scope targetScope) []*playv1.TargetInReach {
 	pool := coverPool(cs, v)
 	var out []*playv1.TargetInReach
-	for _, t := range cs {
+	for _, t := range targetOrder(cs, attacker, !scope.helps) {
 		if choosesNobody(scope.theatre, attacker) || (t.ID == attacker.ID && !scope.ownCaster) || t.Defeated || !v.sees(t) {
 			continue
 		}

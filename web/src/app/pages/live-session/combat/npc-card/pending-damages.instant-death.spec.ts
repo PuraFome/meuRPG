@@ -1,7 +1,12 @@
 // The "Morte instantânea" mark on the master's damage card, one test for each state of the board.
 import { TestBed } from '@angular/core/testing';
+import { create } from '@bufbuild/protobuf';
 
-import { CombatantKind, PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CombatantKind,
+  PendingDamageSchema,
+  PendingDamageStatus,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { DamageStepKind } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
@@ -204,7 +209,10 @@ describe('PendingDamages: "Morte instantânea" (RN-03)', () => {
 
   it('says what the server applied, even when the card expected another number', async () => {
     const { fixture, el, click, enc } = setup(rolled(), 4, {
-      applyDamage: async () => ({ encounter: enc, pending: { amount: 20, appliedAmount: 10 } }),
+      applyDamage: async () => ({
+        encounter: enc,
+        pending: create(PendingDamageSchema, { amount: 20, appliedAmount: 10 }),
+      }),
     });
     click('Aplicar 20 de dano');
     await fixture.whenStable();

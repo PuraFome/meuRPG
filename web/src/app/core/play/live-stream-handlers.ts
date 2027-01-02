@@ -10,6 +10,8 @@ export interface LiveStreamHandlers {
    * reconnection, so a missed event never leaves the screen stale). */
   onReady(): void;
   onVitals(vitals: VitalsVm): void;
+  /** The master has just corrected these hit points by hand: after `onVitals`, for that message alone. */
+  onCorrected?(vitals: VitalsVm): void;
   /** `current_map_changed`: another map (or none) on the table. */
   onCurrentMap?(mapId: string | null): void;
   /** `map_changed`: something on this map changed, read it again. */

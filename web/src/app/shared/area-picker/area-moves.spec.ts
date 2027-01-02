@@ -1,30 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  areaLine,
-  clampSquare,
-  edgeMarkOf,
-  listMove,
-  movedPoint,
-  turnedDirection,
-} from './area-moves';
+import { areaLine, edgeMarkOf, listMove, movedPoint, turnedDirection } from './area-moves';
+import { keptIn } from '../combat-map/map-window';
+
+const FRAME = { col: 0, row: 0, cols: 12, rows: 8 };
 
 describe('area moves', () => {
   it('keeps a square on the map', () => {
-    expect(clampSquare({ col: -2, row: 99 }, 12, 8)).toEqual({ col: 0, row: 7 });
+    expect(keptIn(FRAME, { col: -2, row: 99 })).toEqual({ col: 0, row: 7 });
   });
 
   it('moves a point from the hover, else from the caster, else from the corner, by n squares', () => {
     const from = { kind: 'point', square: { col: 4, row: 4 } } as const;
-    expect(movedPoint(from, null, { dc: 1, dr: 0 }, 5, 12, 8)).toEqual({
+    expect(movedPoint(from, null, { dc: 1, dr: 0 }, 5, FRAME)).toEqual({
       kind: 'point',
       square: { col: 9, row: 4 },
     });
-    expect(movedPoint(null, { col: 2, row: 2 }, { dc: 0, dr: -1 }, 1, 12, 8).kind).toBe('point');
-    expect(movedPoint(null, { col: 2, row: 2 }, { dc: 0, dr: -1 }, 1, 12, 8)).toMatchObject({
+    expect(movedPoint(null, { col: 2, row: 2 }, { dc: 0, dr: -1 }, 1, FRAME).kind).toBe('point');
+    expect(movedPoint(null, { col: 2, row: 2 }, { dc: 0, dr: -1 }, 1, FRAME)).toMatchObject({
       square: { col: 2, row: 1 },
     });
-    expect(movedPoint(null, null, { dc: -1, dr: 0 }, 1, 12, 8)).toMatchObject({
+    expect(movedPoint(null, null, { dc: -1, dr: 0 }, 1, FRAME)).toMatchObject({
       square: { col: 0, row: 0 },
     });
   });

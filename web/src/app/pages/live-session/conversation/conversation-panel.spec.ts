@@ -371,4 +371,33 @@ describe('ConversationPanel', () => {
     await settle(fixture);
     expect(el.querySelector('button[aria-label="Voltar à sessão"]')).toBeNull();
   });
+
+  // The strip takes room from the feed, or gives it back (#1920).
+  it('keeps a reader at the end there when the feed changes size, and leaves one who scrolled up', () => {
+    const resized: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(run: () => void) {
+          resized.push(run);
+        }
+        observe = () => undefined;
+        disconnect = () => undefined;
+      },
+    );
+    const { feed, fixture } = setup({ phone: true });
+    TestBed.tick();
+    const el = feed();
+    Object.defineProperty(el, 'scrollHeight', { value: 500, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { value: 200, configurable: true });
+    resized.forEach((run) => run());
+    expect(el.scrollTop).toBe(500);
+
+    el.scrollTop = 40;
+    el.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    resized.forEach((run) => run());
+    expect(el.scrollTop).toBe(40);
+    vi.unstubAllGlobals();
+  });
 });
