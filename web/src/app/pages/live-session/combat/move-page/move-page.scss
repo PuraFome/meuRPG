@@ -47,7 +47,6 @@
     // The box keeps its height; what is longer, and the trap's question, grows up and never over the zoom.
     .move__said {
       position: relative;
-      display: block;
       height: var(--said);
       // The box is the frame of what stands in it.
       --said-frame: 0;
@@ -168,10 +167,6 @@
   grid-area: side;
 }
 
-.move__foot {
-  grid-area: foot;
-}
-
 .move--solo {
   @media (min-width: 1024px) {
     display: flex;
@@ -284,7 +279,6 @@
 }
 
 .move__body,
-.move__said,
 .move__talk {
   display: flex;
   flex-direction: column;
@@ -293,6 +287,7 @@
 
 // Under the map, where the thumb is; on a phone it stays at the foot of the screen while the rest scrolls (E9-05, 320 x 568).
 .move__foot {
+  grid-area: foot;
   position: relative;
   margin: var(--mr-space-3) 0 0;
 }
@@ -402,11 +397,6 @@
 // The readied move's two buttons stay stacked at full width, in the side column too (board 857-07).
 .move__buttons--stack {
   flex-direction: column;
-
-  > .move__go,
-  > .move__cancel {
-    width: 100%;
-  }
 }
 
 .move__go {

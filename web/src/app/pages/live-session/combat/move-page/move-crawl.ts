@@ -34,13 +34,12 @@ export function crawlOf(
   const stale = computed(
     () => !!own() && !standUpRow(own()!) && !!options()?.reachable.some((s) => s.crawlExtraDft > 0),
   );
-  const ring = computed(() => metres(ringDft()));
   return {
     own,
     left,
     on,
     ringDft,
-    ring,
+    ring: computed(() => metres(ringDft())),
     stale,
     options: computed(() => (stale() ? null : options())),
   };
@@ -83,9 +82,8 @@ export class MoveCrawl {
     const cost = Math.floor(own.standUpCostDft / (read?.draggingHalved ? 2 : 1));
     const price = cost > 0 ? `Gasta ${metres(cost)}. ` : '';
     // Less left than the combatant has, and not said to be halved: what stays is not known.
-    const short = !read?.draggingHalved && (read?.movementLeftDft ?? 0) < own.movementLeftDft;
-    const then =
-      row.off || !read || short ? '' : `Depois restam ${metres(this.crawl().left() - cost)}.`;
+    const known = read && (read.draggingHalved || read.movementLeftDft >= own.movementLeftDft);
+    const then = row.off || !known ? '' : `Depois restam ${metres(this.crawl().left() - cost)}.`;
     return { id: own.id, off: row.off, reason: row.reason, detail: tight(price + then) };
   });
   protected readonly said = signal('');

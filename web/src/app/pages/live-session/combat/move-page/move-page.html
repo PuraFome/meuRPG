@@ -114,8 +114,7 @@
             <p><b>{{ g.lead }}</b> {{ g.rest }}</p>
           </div>
           }
-        }
-        @if (!goneView()) {
+        } @else {
         @if (jumping() && jumps(); as limits) {
           <app-jump-panel [who]="who()" [limits]="limits" [kind]="kind()" [height]="height()" [atMin]="atMin()" [atMax]="atMax()" (step)="step($event)" />
         }
@@ -156,10 +155,8 @@
                 (undo)="disengageChoice.set(false)"
               />
             }
-            @if (release(); as r) {
-              @if (summary().kind !== 'ok') {
-                <p class="move__release-note" data-testid="release-note">{{ r.note }}</p>
-              }
+            @if (summary().kind !== 'ok' && release(); as r) {
+              <p class="move__release-note" data-testid="release-note">{{ r.note }}</p>
             }
             @if (optionsFailed()) {
               <div class="mr-notice mr-notice--warning" role="status">

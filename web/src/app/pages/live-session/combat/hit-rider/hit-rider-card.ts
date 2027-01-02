@@ -166,11 +166,11 @@ interface DrawnCard {
           </div>
         </div>
       } @else {
-      <div class="mr-notice mr-notice--neutral rider" role="group" [attr.aria-label]="title(o)" data-testid="hit-rider">
+      <div class="mr-notice mr-notice--neutral rider" role="group" [attr.aria-label]="nameOf(o, combatants())" data-testid="hit-rider">
         <mat-icon aria-hidden="true">sports_martial_arts</mat-icon>
         <div class="rider__body">
           <p class="rider__text">
-            <strong>{{ title(o) }}</strong>
+            <strong>{{ nameOf(o, combatants()) }}</strong>
             em {{ label(o.targetId) }}
           </p>
           <div class="rider__btns">
@@ -406,9 +406,7 @@ export class HitRiderCard {
     return o.kind === HitRiderKind.OPEN_HAND;
   }
 
-  protected title(o: HitRiderOffer): string {
-    return riderName(o, this.combatants());
-  }
+  protected readonly nameOf = riderName;
 
   protected readonly noReactionsHint =
     'Sem teste de resistência: o alvo não pode usar reações até o fim do seu próximo turno.';

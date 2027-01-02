@@ -41,12 +41,12 @@ export class MovePageMap {
   readonly frame: Signal<SquareWindow>;
   /** The side of a square; `null` fits the map to its column. */
   readonly cellPx: Signal<number | null>;
-  readonly atMin: Signal<boolean>;
-  readonly atMax: Signal<boolean>;
+  readonly atMin = computed(() => this.shown() <= this.whole());
+  readonly atMax = computed(() => this.shown() >= ZOOM_PX.closest);
   private readonly room = signal<{ width: number; height: number } | null>(null);
   /** The side of a square that was chosen; `null` shows the whole window. */
   private readonly size = signal<number | null>(null);
-  private readonly shown: Signal<number>;
+  private readonly shown = computed((): number => Math.max(this.size() ?? 0, this.whole()));
   private readonly whole: Signal<number>;
   readonly scroll: MapScroll;
   /** The first enlargement brings the choice (or the token) to the middle. */
@@ -65,11 +65,8 @@ export class MovePageMap {
         ? Math.floor(Math.min(room.width / cols, room.height / rows) * 2) / 2
         : CELL_PX;
     });
-    this.shown = computed(() => Math.max(this.size() ?? 0, this.whole()));
     const cell = computed(() => (i.readOnly() ? CELL_PX : this.shown()));
     this.cellPx = computed(() => (i.wide() ? null : cell()));
-    this.atMin = computed(() => this.shown() <= this.whole());
-    this.atMax = computed(() => this.shown() >= ZOOM_PX.closest);
     this.scroll = new MapScroll(i.scroller, cell, i.wide, i.side, this.frame, this.room);
 
     effect((onCleanup) => {

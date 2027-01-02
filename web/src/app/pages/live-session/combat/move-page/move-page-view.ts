@@ -236,10 +236,8 @@ export function frameOf(
 
 /** What the box says while nothing is chosen. */
 export function idleLine(jumping: boolean, kind: JumpMode): string {
-  if (!jumping) {
-    return 'Toque num quadrado destacado';
-  }
-  return kind === 'long' ? 'Toque no quadrado onde quer cair' : '';
+  const landing = kind === 'long' ? 'Toque no quadrado onde quer cair' : '';
+  return jumping ? landing : 'Toque num quadrado destacado';
 }
 
 /** The footer button's words. */
