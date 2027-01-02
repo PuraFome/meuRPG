@@ -6997,8 +6997,9 @@ message AreaTarget {
   // inside.
   CoverDegree cover = 4;
   CoverSource cover_source = 5;
-  // True for a creature on the caster's side: a player's character or creature
-  // for a player caster, an NPC for the master's. The caster itself has `self`.
+  // True for a creature on the caster's side (Combatant.side): the party's are
+  // the players' characters and creatures and the NPCs marked "Aliado". The
+  // caster itself has `self`.
   bool ally = 6;
   bool self = 7;
   // The distance in feet from the point of origin, the squares between the

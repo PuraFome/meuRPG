@@ -22720,8 +22720,9 @@ type AreaTarget struct {
 	// inside.
 	Cover       CoverDegree `protobuf:"varint,4,opt,name=cover,proto3,enum=meurpg.play.v1.CoverDegree" json:"cover,omitempty"`
 	CoverSource CoverSource `protobuf:"varint,5,opt,name=cover_source,json=coverSource,proto3,enum=meurpg.play.v1.CoverSource" json:"cover_source,omitempty"`
-	// True for a creature on the caster's side: a player's character or creature
-	// for a player caster, an NPC for the master's. The caster itself has `self`.
+	// True for a creature on the caster's side (Combatant.side): the party's are
+	// the players' characters and creatures and the NPCs marked "Aliado". The
+	// caster itself has `self`.
 	Ally bool `protobuf:"varint,6,opt,name=ally,proto3" json:"ally,omitempty"`
 	Self bool `protobuf:"varint,7,opt,name=self,proto3" json:"self,omitempty"`
 	// The distance in feet from the point of origin, the squares between the

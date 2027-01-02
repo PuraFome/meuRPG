@@ -11089,8 +11089,9 @@ export type AreaTarget = Message<"meurpg.play.v1.AreaTarget"> & {
   coverSource: CoverSource;
 
   /**
-   * True for a creature on the caster's side: a player's character or creature
-   * for a player caster, an NPC for the master's. The caster itself has `self`.
+   * True for a creature on the caster's side (Combatant.side): the party's are
+   * the players' characters and creatures and the NPCs marked "Aliado". The
+   * caster itself has `self`.
    *
    * @generated from field: bool ally = 6;
    */
