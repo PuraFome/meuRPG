@@ -30,7 +30,7 @@ export const namedByKind = (list: readonly Combatant[]) =>
 
 /**
  * Who has no square (#1683), the master's alone. Before the combat begins it says where the app will put each NPC; once it
- * runs, who was left out. A player's character only enters the map when the master places it.
+ * runs, who is off the map. A player's character or creature only enters the map when the master places it.
  */
 @Component({
   selector: 'app-unplaced-notice',
@@ -68,32 +68,35 @@ export const namedByKind = (list: readonly Combatant[]) =>
         </div>
       </div>
     }
-    @if (out().length > 0) {
+    @for (g of left(); track g.button) {
       <div class="mr-notice mr-notice--warning">
         <mat-icon aria-hidden="true">warning</mat-icon>
         <div class="body">
           <p>
-            <strong>{{ named(out()) }} {{ out().length > 1 ? 'ficaram' : 'ficou' }} fora do mapa:</strong>
-            não há quadrado livre.
+            <strong
+              >{{ named(g.list) }} {{ g.list.length > 1 ? g.many : g.one }} fora do mapa{{ g.end }}</strong
+            >
+            {{ g.why }}
           </p>
-          <button matButton="outlined" type="button" [disabled]="busy()" (click)="press(ids(out()))">
-            Tentar de novo
+          <button matButton="outlined" type="button" [disabled]="busy()" (click)="press(ids(g.list))">
+            {{ g.button }}
           </button>
         </div>
       </div>
     }
-    @for (c of players(); track c.id) {
+    @for (c of ofPlayers(); track c.id) {
       <div class="mr-notice mr-notice--warning">
         <mat-icon aria-hidden="true">warning</mat-icon>
         <div class="body">
           <p>
-            <strong>{{ c.label }} está sem quadrado no mapa.</strong> Um personagem de jogador só
+            <strong>{{ c.label }} está sem quadrado no mapa.</strong>
+            {{ c.kind === creature ? 'A criatura de um jogador' : 'Um personagem de jogador' }} só
             entra no mapa quando você coloca.
           </p>
           <button matButton="outlined" type="button" [disabled]="busy()" (click)="press([c.id])">
             Colocar {{ c.label }} {{ group() ? 'perto do grupo' : 'no mapa' }}
           </button>
-          <p>Depois, arraste até o quadrado certo.</p>
+          <p>{{ refused().has(c.id) ? 'Não há quadrado livre neste mapa.' : 'Depois, arraste até o quadrado certo.' }}</p>
         </div>
       </div>
     }
@@ -134,17 +137,35 @@ export class UnplacedNotice {
   readonly place = output<readonly string[]>();
 
   protected readonly setup = computed(() => this.encounter().status === EncounterStatus.SETUP);
-  protected readonly players = computed(() => this.unplaced().filter(isPlayer));
-  /** The NPCs: the server places no one else by itself, and a player's creature waits for the master. */
+  protected readonly creature = CombatantKind.CREATURE;
+  /** Whom the server never places by itself: the players' characters and creatures. */
+  protected readonly ofPlayers = computed(() =>
+    this.unplaced().filter((c) => c.kind !== CombatantKind.NPC),
+  );
   private readonly npcs = computed(() =>
     this.unplaced().filter((c) => c.kind === CombatantKind.NPC),
   );
-  /** Left out for lack of room: every NPC once the fight runs, before it those a "Colocar" could not place. */
-  protected readonly out = computed(() =>
-    this.npcs().filter((c) => !this.setup() || this.refused().has(c.id)),
-  );
   /** Before the fight, those the app places when it begins. */
-  protected readonly waiting = computed(() => this.npcs().filter((c) => !this.out().includes(c)));
+  protected readonly waiting = computed(() =>
+    this.setup() ? this.npcs().filter((c) => !this.refused().has(c.id)) : [],
+  );
+  /** The NPCs off the map: a lack of room is said only of those a "Colocar" could not place. */
+  protected readonly left = computed(() => {
+    const full = this.npcs().filter((c) => this.refused().has(c.id));
+    const off = this.setup() ? [] : this.npcs().filter((c) => !full.includes(c));
+    const button = off.length > 1 ? `os ${off.length}` : off[0]?.label;
+    return [
+      {
+        list: full,
+        one: 'ficou',
+        many: 'ficaram',
+        end: ':',
+        why: 'não há quadrado livre.',
+        button: 'Tentar de novo',
+      },
+      { list: off, one: 'está', many: 'estão', end: '.', why: '', button: `Colocar ${button}` },
+    ].filter((g) => g.list.length > 0);
+  });
   /** A player's character has a square, so an ally goes beside it. */
   protected readonly group = computed(() =>
     this.encounter().combatants.some((c) => isPlayer(c) && c.placed),
@@ -171,8 +192,12 @@ export class UnplacedNotice {
         .join(),
     () => this.busy(),
     (host) =>
-      host.querySelector<HTMLElement>('button') ??
-      document.querySelector<HTMLElement>('app-order-list h2, app-initiative-setup h2'),
+      [
+        host.querySelector<HTMLElement>('button'),
+        document.querySelector<HTMLElement>('app-order-list h2, app-initiative-setup h2'),
+        document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'),
+        document.querySelector<HTMLElement>('h1'),
+      ].find((el) => el && !el.closest('[hidden]')),
   );
 
   protected press(ids: readonly string[]): void {

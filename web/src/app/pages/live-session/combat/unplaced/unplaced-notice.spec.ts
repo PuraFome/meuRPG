@@ -70,12 +70,11 @@ describe('Who has no square', () => {
     expect(notices(el)[1]).toContain('Colocar Brisa no mapa');
   });
 
-  it('says who was left out mid fight, and tries again', async () => {
+  it('says who is off the map mid fight, with no reason it does not know, and places them', async () => {
     const { el, fixture, callsOf } = setup({ status: EncounterStatus.ACTIVE });
-    expect(notices(el)[0]).toContain(
-      'Goblin 1 e 2, Ogro e Lobo ficaram fora do mapa: não há quadrado livre.',
-    );
-    press(el, 'Tentar de novo');
+    expect(notices(el)[0]).toContain('Goblin 1 e 2, Ogro e Lobo estão fora do mapa.');
+    expect(notices(el)[0]).not.toContain('quadrado livre');
+    press(el, 'Colocar os 4');
     await fixture.whenStable();
     expect(callsOf('place')).toHaveLength(4);
   });
@@ -117,7 +116,14 @@ function server(
   const api = { place, get: () => enc };
   const mounted = mountCombatView({ enc, master: true, mapState, api, matches: over.matches });
   const ids = () => mounted.callsOf('place').map((c) => c.args[2]);
-  return { ...mounted, ids };
+  /** What another screen did reaches this one. */
+  const read = async (combatants: ReturnType<typeof combatant>[]) => {
+    enc = { ...enc, revision: enc.revision + 1, combatants };
+    mounted.state.apply(enc);
+    mounted.fixture.detectChanges();
+    await mounted.fixture.whenStable();
+  };
+  return { ...mounted, ids, read };
 }
 
 const NO_ROOM = EncounterBlockedReason.NO_FREE_SQUARE;
@@ -131,19 +137,70 @@ describe('Who has no square, and who the app does not place', () => {
     placed: false,
   });
 
+  const druid = combatant({ id: 'd', label: 'Sálvia', kind: CombatantKind.PLAYER, placed: false });
+  const CREATURE_LINE = 'A criatura de um jogador só entra no mapa quando você coloca.';
+
   for (const status of [EncounterStatus.SETUP, EncounterStatus.ACTIVE]) {
-    it(`leaves a player's creature out of the NPCs' notice (status ${status})`, async () => {
-      const { el, fixture, ids } = server({ status, combatants: [player(true), owl, band[0]] });
-      expect(notices(el)).toHaveLength(1);
-      expect(notices(el)[0]).not.toContain('Coruja');
-      press(el, status === EncounterStatus.SETUP ? 'Colocar Goblin 1 agora' : 'Tentar de novo');
+    it(`has a "Colocar" for a druid with no token and for her creature (status ${status})`, async () => {
+      const { el, fixture, ids } = server({ status, combatants: [druid, owl] });
+      expect(notices(el)).toHaveLength(2);
+      expect(notices(el)[0]).toContain('Colocar Sálvia no mapa');
+      expect(notices(el)[1]).toContain(`Coruja está sem quadrado no mapa. ${CREATURE_LINE}`);
+      press(el, 'Colocar Coruja no mapa');
       await fixture.whenStable();
-      expect(ids()).toEqual(['g1']);
+      fixture.detectChanges();
+      expect(ids()).toEqual(['c']);
+      expect(notices(el)).toHaveLength(1);
+      press(el, 'Colocar Sálvia no mapa');
+      await fixture.whenStable();
+      expect(ids()).toEqual(['c', 'd']);
     });
   }
 
-  it('says nothing of a player’s creature alone', () => {
-    expect(notices(server({ combatants: [player(true), owl] }).el)).toEqual([]);
+  it("keeps the creature out of the NPCs' notice, and puts it near the group", () => {
+    const { el } = server({ combatants: [player(true), owl, band[0]] });
+    expect(notices(el)).toHaveLength(2);
+    expect(notices(el)[0]).not.toContain('Coruja');
+    expect(notices(el)[1]).toContain('Colocar Coruja perto do grupo');
+  });
+
+  it('says why a player’s creature stayed off, and keeps its button', async () => {
+    const { el, fixture } = server({ combatants: [player(true), owl], refuse: { c: NO_ROOM } });
+    press(el, 'Colocar Coruja perto do grupo');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(notices(el)[0]).toContain('Não há quadrado livre neste mapa.');
+    expect(notices(el)[0]).toContain('Colocar Coruja perto do grupo');
+  });
+
+  it('forgets a lack of room once the one it was said of has been placed', async () => {
+    const t = server({ combatants: [player(true), band[0]], refuse: { g1: NO_ROOM } });
+    const { el, fixture } = t;
+    press(el, 'Colocar Goblin 1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(notices(el)[0]).toContain('Goblin 1 ficou fora do mapa: não há quadrado livre.');
+    // Placed from another screen, and the undo of that: off the map again, for no reason the page knows.
+    await t.read([player(true), { ...band[0], placed: true }]);
+    await t.read([player(true), band[0]]);
+    expect(notices(el)[0]).toContain('Goblin 1 está fora do mapa.');
+    expect(notices(el)[0]).not.toContain('quadrado livre');
+  });
+
+  it('on a phone, leaves the focus on the selected tab, not on a heading of a hidden one', async () => {
+    const { el, fixture } = server({ combatants: [player(true), band[0]] });
+    el.querySelector<HTMLElement>('#ptab-tab-map')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const button = Array.from(el.querySelectorAll('button')).find(
+      (b) => flat(b) === 'Colocar Goblin 1',
+    )!;
+    button.focus();
+    button.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.matches('[role=tab][aria-selected=true]')).toBe(true);
   });
 });
 
@@ -162,7 +219,7 @@ describe('"Colocar os N agora"', () => {
   it('goes on past one with no room, and names only who stayed out', async () => {
     for (const status of [EncounterStatus.SETUP, EncounterStatus.ACTIVE]) {
       const { el, fixture, ids } = server({ status, refuse: { g2: NO_ROOM } });
-      press(el, status === EncounterStatus.SETUP ? 'Colocar os 4 agora' : 'Tentar de novo');
+      press(el, status === EncounterStatus.SETUP ? 'Colocar os 4 agora' : 'Colocar os 4');
       await fixture.whenStable();
       fixture.detectChanges();
       expect(ids()).toEqual(['g1', 'g2', 'o', 'l']);
@@ -174,9 +231,12 @@ describe('"Colocar os N agora"', () => {
 
   it('stops at any other refusal', async () => {
     const { el, fixture, ids } = server({ refuse: { g2: 'fail' } });
-    press(el, 'Tentar de novo');
+    press(el, 'Colocar os 4');
     await fixture.whenStable();
+    fixture.detectChanges();
     expect(ids()).toEqual(['g1', 'g2']);
+    expect(notices(el)[0]).toContain('Goblin 2, Ogro e Lobo estão fora do mapa.');
+    expect(notices(el)[0]).not.toContain('quadrado livre');
   });
 
   it('says no place when the page does not hold the fight’s map', () => {
@@ -202,7 +262,7 @@ describe('"Colocar os N agora"', () => {
     };
     // The laptop's layout: nothing of the master's page is in a hidden tab.
     const two = server({ combatants: [player(false), band[0]], matches: ['(min-width: 1024px)'] });
-    await focusAndPress(two.fixture, two.el, 'Tentar de novo');
+    await focusAndPress(two.fixture, two.el, 'Colocar Goblin 1');
     expect(flat(document.activeElement as HTMLElement)).toBe('Colocar Brisa no mapa');
     await focusAndPress(two.fixture, two.el, 'Colocar Brisa no mapa');
     expect(document.activeElement).toBe(two.el.querySelector('app-order-list h2'));

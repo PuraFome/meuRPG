@@ -17,8 +17,9 @@ import { MasterHides } from './contest-master/master-hides';
  */
 @Directive()
 export abstract class CombatViewActingDirective extends CombatViewDerivedDirective {
-  protected readonly placing = new Placing((id, words) =>
-    this.calls.run((e) => this.api.moves.place(this.campaignId(), e.id, id), words),
+  protected readonly placing = new Placing(
+    (id, words) => this.calls.run((e) => this.api.moves.place(this.campaignId(), e.id, id), words),
+    () => this.unplaced(),
   );
 
   /** The attacks left in the routine of the one creature of a tab, for the end of its turn. */
