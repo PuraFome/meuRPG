@@ -2148,7 +2148,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await openSheetTab(p);
         const button = p.getByRole('button', { name: 'Gastar dados de vida Recuperação Arcana: até 2 níveis de espaços' });
         await expect(button).toBeVisible();
-        expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+        const [box, said] = [(await button.boundingBox())!, (await button.locator('.dice__said').boundingBox())!];
+        expect(said.x + said.width, `${width}px`).toBeLessThan(box.x + box.width);
+        expect(said.y + said.height, `${width}px`).toBeLessThan(box.y + box.height);
         await expectScreenPasses(p, `Gastar dados de vida, com a recuperação de espaços (${colorScheme}, ${width}px)`);
       }
     } finally {
