@@ -5,7 +5,7 @@ import { adjustVitalsRPC, passTurnsToAndWait } from './combat-support';
 import { openConversaTable, say } from './conversa-support';
 import { openSessionPage, showMasterTab } from './live-session-support';
 import { damageCombatantRPC } from './rests-support';
-import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable, wizardTable, wolfTable } from './players-page-support';
+import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable, wizardTable, wizardWolfTable, wolfTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): the table's wait on the tabs away from the fight, what a hit does there and on the
 // card, and the mark of the unread lines after a reload.
@@ -201,6 +201,63 @@ for (const who of ['Vex', 'Maximiliana Ventoescurano']) {
       }
     });
   }
+}
+
+/** Where the character's numbers are drawn: off the turn, on it, and under the card of a creature of theirs. */
+const PLACES = { 'fora da vez': blockOf, 'na própria vez': lineOf, 'com a aba da criatura aberta': lineOf } as const;
+
+for (const where of Object.keys(PLACES) as (keyof typeof PLACES)[]) {
+  test(`PV temporários que o mestre dá e tira não mexem nos números de quem conjura, ${where}`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const t = await (where === 'com a aba da criatura aberta' ? wizardWolfTable : wizardTable)(browser, 'Números parados');
+    const p = t.p;
+    try {
+      await p.clock.install();
+      await openSessionPage(p, t.campaignId);
+      if (where === 'na própria vez') {
+        await passTurnsToAndWait(t.m, t.campaignId, 'Pensantus', p);
+      } else if (where === 'com a aba da criatura aberta') {
+        await passTurnsToAndWait(t.m, t.campaignId, 'Lobo Cinzento', p);
+        await passTurnsToAndWait(t.m, t.campaignId, 'Goblin 2', p);
+      }
+      const row = PLACES[where](p);
+      await expect(row).toContainText('CA 12');
+      // The row in its card, its height, and where the hit points stand in it.
+      const place = async () => {
+        const got: number[] = [];
+        for (const width of [320, 390]) {
+          await p.setViewportSize({ width, height: 844 });
+          got.push(...(await row.evaluate((el) => {
+            const [box, pv, card] = [el, el.querySelector('.num--pv')!, el.parentElement!].map((part) => part.getBoundingClientRect());
+            return [box.y - card.y, box.height, card.height, pv.x - box.x, pv.y - box.y].map(Math.round);
+          })));
+        }
+        return got;
+      };
+      const before = await place();
+      const adjust = async (temporary: number) => {
+        await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsTemporary: temporary });
+        await expect(row).toContainText('O mestre ajustou os seus PV.');
+        expect(await place(), `a correção para ${temporary}`).toEqual(before);
+        await p.clock.runFor(9_000);
+        await expect(row).not.toContainText('O mestre ajustou');
+      };
+      await adjust(8);
+      await expect(row).toContainText('+8 temporários');
+      expect(await place(), 'com 8 temporários').toEqual(before);
+      await goblinHits(t, 5, 'Pensantus');
+      await expect(row).toContainText('acertou você');
+      expect(await place(), 'durante o golpe').toEqual(before);
+      await p.clock.runFor(9_000);
+      await expect(row).toContainText('+3 temporários');
+      expect(await place(), 'depois do golpe').toEqual(before);
+      await adjust(0);
+      await expect(row).not.toContainText('temporários');
+      expect(await place(), 'sem temporários').toEqual(before);
+    } finally {
+      await t.done().catch(() => undefined);
+    }
+  });
 }
 
 test('um golpe lido em "Conversa" aparece na faixa', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {

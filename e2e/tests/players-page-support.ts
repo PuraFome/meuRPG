@@ -23,6 +23,9 @@ export const wolfTable = (browser: Browser, name: string, look: Look = {}, who =
 /** A wizard with slots in Vex's place: a caster's line of numbers wraps. */
 export const wizardTable = (browser: Browser, name: string, level = 3) => rollsTable(browser, name, { ...pensantus, level }, noShield, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
 
+/** The wizard with a wolf of theirs, which plays after them. */
+export const wizardWolfTable = (browser: Browser, name: string) => rollsTable(browser, name, pensantus, noShield, { 'Capitão Goblin': 20, Pensantus: 15, 'Lobo Cinzento': 10, 'Goblin 1': 5, 'Goblin 2': 4 }, {}, { creature: { key: 'monster:wolf', name: 'Lobo Cinzento' } });
+
 /** Goblin 1, which stands beside the player's character (`target`), hits them as a reaction (so it works off its turn) and the master applies `amount`. `faces` are the
  * d20s the master types: two against one who is down. */
 export async function goblinHits(t: Pick<RollsTable, 'm' | 'campaignId'>, amount = 5, target = 'Vex', faces = [19]): Promise<void> {
