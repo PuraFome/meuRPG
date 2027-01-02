@@ -35,7 +35,7 @@ func TestRN10_ABandIsShownInOneChange(t *testing.T) {
 		}
 		return res.Msg.GetEncounter(), nil
 	}
-	a.refusedBands(t, e, band, toren, send)
+	a.refusedBands(t, band, toren, send)
 
 	if _, err := send(newKey(), band[0], false); err != nil {
 		t.Fatalf("SetCombatantHidden(one) error = %v", err)
@@ -82,7 +82,7 @@ func TestRN10_ABandThatIsThereAlreadyChangesNothing(t *testing.T) {
 }
 
 // refusedBands checks that one combatant that cannot be shown refuses the whole band, and that nothing is written.
-func (a *armed) refusedBands(t *testing.T, e *playv1.Encounter, band []string, toren string, send func(key, one string, hidden bool, ids ...string) (*playv1.Encounter, error)) {
+func (a *armed) refusedBands(t *testing.T, band []string, toren string, send func(key, one string, hidden bool, ids ...string) (*playv1.Encounter, error)) {
 	t.Helper()
 	before := a.get(t, a.master)
 	for name, tc := range map[string]struct {

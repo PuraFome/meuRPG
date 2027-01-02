@@ -61,7 +61,7 @@ func (d *encounterData) playerGroups(v combatViewer) (npcOnly, shared []*playv1.
 	}
 	for _, run := range groupRuns(d.cs) {
 		seen := slices.DeleteFunc(slices.Clone(run), func(c playdb.Combatant) bool { return c.Defeated || c.ActsOnOwnerBonus || !v.sees(c) })
-		if len(seen) < 2 {
+		if len(seen) <= 1 {
 			continue
 		}
 		group := &playv1.NpcGroup{CombatantIds: idsOf(seen)}

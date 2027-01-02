@@ -108,34 +108,41 @@ func TestADefeatedMemberLeavesTheSharedTurn(t *testing.T) {
 		want    turnView
 	}{
 		"a defeated NPC, the master": {
-			[]playdb.Combatant{turnPC(turnActing), down(g)}, master,
+			[]playdb.Combatant{turnPC(turnActing), down(g)},
+			master,
 			turnView{currentID: "pc", groupIDs: []string{"pc"}, flags: true},
 		},
 		"a defeated NPC, the player": {
-			[]playdb.Combatant{turnPC(turnActing), down(g)}, player,
+			[]playdb.Combatant{turnPC(turnActing), down(g)},
+			player,
 			turnView{currentID: "pc", groupIDs: []string{"pc"}, flags: true},
 		},
 		"a defeated character, the master": {
-			[]playdb.Combatant{down(turnPC(turnActing)), g}, master,
+			[]playdb.Combatant{down(turnPC(turnActing)), g},
+			master,
 			turnView{currentID: "g", groupIDs: []string{"g"}, flags: true},
 		},
 		"a defeated character, whose flags stay": {
-			[]playdb.Combatant{down(turnPC(turnActing)), g}, player,
+			[]playdb.Combatant{down(turnPC(turnActing)), g},
+			player,
 			turnView{currentID: "g", groupIDs: []string{"g"}, flags: true},
 		},
 		"one of two NPCs alone left": {
 			[]playdb.Combatant{down(g), h}, player, turnView{currentID: "h", groupIDs: []string{"h"}},
 		},
 		"the last with a part open, the master": {
-			[]playdb.Combatant{turnPC(turnEnded), down(ended), down(g)}, master,
+			[]playdb.Combatant{turnPC(turnEnded), down(ended), down(g)},
+			master,
 			turnView{currentID: "g", groupIDs: []string{"pc", "g"}, flags: true},
 		},
 		"the last with a part open, the player": {
-			[]playdb.Combatant{turnPC(turnEnded), down(ended), down(g)}, player,
+			[]playdb.Combatant{turnPC(turnEnded), down(ended), down(g)},
+			player,
 			turnView{currentID: "g", groupIDs: []string{"pc", "g"}, flags: true},
 		},
 		"only a hidden member acts": {
-			[]playdb.Combatant{turnPC(turnEnded), down(ended), hidden}, player,
+			[]playdb.Combatant{turnPC(turnEnded), down(ended), hidden},
+			player,
 			turnView{masterTurn: true, groupIDs: []string{"pc"}, flags: true},
 		},
 	}
