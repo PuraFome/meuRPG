@@ -7,13 +7,18 @@ import { onTestFinished } from 'vitest';
 
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
-import { CombatantKind, CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CombatantKind,
+  CombatantSide,
+  CombatantState,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { combatant, encounter, spellZone } from '../../../../core/combat/combat-testing';
 import { CombatMap } from '../../../../shared/combat-map/combat-map';
 import { settle, stubScrollIntoView } from '../../../../../test-settle';
 import { ZoneMoveSheet, type ZoneMoveSheetData } from './zone-move-sheet';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 
 const plain = (t: string | null | undefined) =>
   (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -167,6 +172,34 @@ describe('ZoneMoveSheet without a map', () => {
     expect(s.close).toHaveBeenCalledWith(true);
   });
 
+  it('says the word of a player at 0 hit points and lists the other side first', async () => {
+    const s = await openList({
+      combatants: [
+        combatant({
+          id: 'bartolo',
+          label: 'Bartolo',
+          kind: CombatantKind.PLAYER,
+          side: CombatantSide.PARTY,
+        }),
+        combatant({
+          id: 'brisa',
+          label: 'Brisa',
+          kind: CombatantKind.PLAYER,
+          side: CombatantSide.PARTY,
+          state: CombatantState.DOWN,
+        }),
+        combatant({
+          id: 'g1',
+          label: 'Goblin 1',
+          kind: CombatantKind.NPC,
+          side: CombatantSide.ENEMY,
+        }),
+      ],
+    });
+    expect(s.names()).toEqual(['Goblin 1', 'Bartolo (você)', 'Brisa']);
+    expect(plain(s.el.textContent)).toContain('Caída');
+  });
+
   it('leaves hidden creatures out for the master acting for a player character', async () => {
     const s = await openList({ mover: 'actFor' });
     expect(s.names()).toEqual(['Goblin 1', 'Goblin 2', 'Bartolo']);
@@ -302,13 +335,14 @@ describe('ZoneMoveSheet', () => {
     expect(plain(master.el.querySelector('.frame__sub')?.textContent)).toContain(
       'Sem limite de alcance',
     );
-    expect(plain(master.el.querySelector('.frame__sub')?.textContent)).toContain('As setas movem');
+    // the keys are in the map's description, not in the words on the screen
+    expect(plain(master.el.querySelector('.frame__sub')?.textContent)).not.toContain('setas');
     const player = await open(async () => undefined, 'player');
     expect(plain(player.el.querySelector('.frame__sub')?.textContent)).toContain(
       'Gasta a ação de Bartolo',
     );
     expect(plain(player.el.querySelector('.frame__sub')?.textContent)).toContain('Até 18 m');
-    expect(player.el.querySelector('.hint')).toBeNull();
+    expect(player.el.querySelector('.hint')?.classList).toContain('mr-visually-hidden');
   });
 
   it('keeps the confirm off until a square other than the current one is picked', async () => {
@@ -381,7 +415,7 @@ describe('ZoneMoveSheet', () => {
   it('acting for the caster says the action it spends and sends by_caster', async () => {
     const { el, byText, pick, move, fixture } = await open(async () => undefined, 'actFor');
     expect(plain(el.querySelector('.frame__sub')?.textContent)).toBe(
-      'Para onde? Até 18 m do ponto atual. Gasta a ação de Bartolo. As setas movem o quadrado.',
+      'Até 18 m do ponto atual. Gasta a ação de Bartolo.',
     );
     await pick(8, 4);
     byText('Mover a zona').click();
@@ -442,5 +476,15 @@ describe('ZoneMoveSheet', () => {
     byText('Cancelar').click();
     expect(close).toHaveBeenCalledWith(false);
     expect(move).not.toHaveBeenCalled();
+  });
+});
+
+describe('ZoneMoveSheet: what it tells the turn', () => {
+  it('is unsent, then waiting for its answer', async () => {
+    const standing = watchStanding();
+    const s = await openList({ answer: () => new Promise(() => undefined) });
+    expect(standing()).toBe('unsent');
+    s.confirm().click();
+    expect(standing()).toBe('waits');
   });
 });

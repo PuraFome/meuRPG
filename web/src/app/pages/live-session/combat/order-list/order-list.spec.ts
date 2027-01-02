@@ -71,6 +71,20 @@ describe('OrderList', () => {
     expect(el.textContent).toContain('17 de 23');
   });
 
+  it('writes the temporary hit points apart, closed and open, only while there are some', () => {
+    const fixture = TestBed.createComponent(OrderList);
+    const pen = { ...rows[0], hitPointsTemporary: 8 };
+    fixture.componentRef.setInput('encounter', encounter({ combatants: [pen, rows[1]] }));
+    fixture.detectChanges();
+    openAllRows(fixture);
+    const [first, second] = (fixture.nativeElement as HTMLElement).querySelectorAll('li.row');
+    const flat = (n: Element | null) => n?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(flat(first.querySelector('.row__hp'))).toBe('+8 temp.17/23');
+    expect(flat(first.querySelector('.row__facts'))).toBe('CA 13 · 17 de 23 PV · 8 temporários');
+    expect(flat(second.querySelector('.row__hp'))).toBe('19/27');
+    expect(flat(second.querySelector('.row__facts'))).not.toContain('temporários');
+  });
+
   it('says the armor class of each combatant, which only the master gets', () => {
     const { el } = setup();
     expect(el.textContent).toContain('CA 13');

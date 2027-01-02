@@ -79,6 +79,17 @@ describe('MapView', () => {
     expect(img.getAttribute('height')).toBe('1600');
   });
 
+  it('without a window, as in the editor and on the print, draws on the image and stops at 400 %', () => {
+    setup({});
+    fixture.componentInstance['size'].set({ width: 600, height: 400 });
+    for (let n = 0; n < 16; n++) {
+      fixture.componentInstance.zoomIn();
+    }
+    fixture.detectChanges();
+    expect(fixture.componentInstance.scale()).toBe(4);
+    expect(el.querySelector<HTMLElement>('.mv__board')?.style.width ?? '').toBe('');
+  });
+
   it('draws only the revealed points and the visible tokens for a player', () => {
     setup({ isMaster: false });
     expect(item('point:p1')).toBeTruthy();

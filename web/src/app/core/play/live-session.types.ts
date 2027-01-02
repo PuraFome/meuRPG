@@ -28,6 +28,9 @@ export interface VitalsVm {
   readonly name: string;
   /** Empty when the player deleted their account (RN-16). */
   readonly playerUserId: string;
+  /** The death save counts the character keeps at 0 hit points (RN-03); 0 or absent with hit points. */
+  readonly deathSuccesses?: number;
+  readonly deathFailures?: number;
   readonly hitPointsCurrent: number;
   readonly hitPointsMax: number;
   readonly hitPointsTemporary: number;
@@ -137,7 +140,7 @@ export type LiveEventVm =
   | { readonly kind: 'ready'; readonly sessionSeq?: number }
   /** `sessionSeq`: the session's hint number now; absent on a heartbeat that is only proof of life (an event this app does not know). */
   | { readonly kind: 'heartbeat'; readonly sessionSeq?: number }
-  | { readonly kind: 'vitals'; readonly vitals: VitalsVm }
+  | { readonly kind: 'vitals'; readonly vitals: VitalsVm; readonly corrected?: boolean }
   | { readonly kind: 'ended' }
   /** `content_changed` (RN-23, RN-10): the table's content changed; no content travels, each screen reads what it shows again. */
   | { readonly kind: 'contentChanged' }
@@ -230,13 +233,16 @@ export type LiveEventVm =
   /** `table_screen_changed` (master only): a TV tab connected or left, or the master's choice moved. The presence is only
    * meaningful when `presenceKnown`; otherwise the panel keeps the presence it last heard. */
   | ({ readonly kind: 'tableScreenChanged' } & TableScreenChange)
-  /** `attack_hit`: the master applied the damage of an attack to this player's character; who hit, how much, of what type. */
+  /** `attack_hit`: the master applied a damage to this player's character; who hit, how much, of what type, whether an
+   * attack was rolled and what the temporary hit points took. */
   | {
       readonly kind: 'attackHit';
       readonly id: string;
       readonly actorLabel: string;
       readonly amount: number;
       readonly damageTypePt: string;
+      readonly noAttackRoll: boolean;
+      readonly temporaryTaken: number;
     };
 
 /**

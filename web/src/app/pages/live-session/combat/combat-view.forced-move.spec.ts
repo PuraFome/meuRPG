@@ -94,6 +94,9 @@ function setup(move: (args: unknown[]) => Promise<void>, lands: { squeezed?: boo
         return { encounter: after, stoppedEarly: false, lockedDoor: false, provoked: false };
       };
     }
+    if (name === 'get') {
+      return async () => e;
+    }
     if (name === 'log') {
       return async () => ({ rounds: [], undoableEventId: '' });
     }

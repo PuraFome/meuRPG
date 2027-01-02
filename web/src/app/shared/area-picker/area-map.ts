@@ -37,26 +37,25 @@ import {
   rangeFromSpace,
 } from '../../core/combat/spell-area';
 import type { MapLayers } from '../../core/maps/layers';
-import type { Vision } from '../../core/maps/vision';
+import { fightWindow, type Vision } from '../../core/maps/vision';
 import { type WallChoice, wallZoneView } from '../../core/combat/spell-wall';
 import { metersText } from '../../core/units';
 import { CombatMap, type Chosen, type CombatMapImage } from '../combat-map/combat-map';
 import { ZoneLayer } from '../combat-map/zone-layer/zone-layer';
 import { ZoneSwatch } from '../combat-map/zone-layer/zone-swatch';
+import { frameOf, keptIn } from '../combat-map/map-window';
 import { CombatantToken } from '../combatant-token/combatant-token';
 import { MapLayersLegend } from '../map-layers/map-layers-legend';
 import { AreaAnnouncer } from './area-announcer';
 import { mapHint } from './area-hint';
 import { nearPaths } from './area-near';
 import { AreaNudge } from './area-nudge';
-import { AreaZoom } from './area-zoom';
+import { AreaWindow } from './area-window';
 import {
-  BIG_MAP_COLUMNS,
-  ZOOM_CELLS,
   areaLine,
   beyondPath,
   pickOf,
-  clampSquare,
+  holdsToken,
   leavesFrom,
   originOf,
   templateOf,
@@ -76,9 +75,11 @@ let nextId = 0;
  * Step 1 of an area spell on the map (PM-02a states 2 and 2b, PM-02b states 5 to 7, PM-02d state 11): the battle map with
  * the spell's template over it.
  *
- * - **Placing:** the template follows the pointer; a still finger chooses the square under it, a dragging one 44 px above it.
- *   Releasing (or a click) places the point: the template fills, the diamond marks the origin and a dashed line measures it from the caster. A second tap on the same
- *   point confirms. A cone, a line and a cube of range Self take the nearest of eight directions from the caster instead.
+ * - **Placing:** the template follows the mouse, and a click places the point. A still finger chooses the square under it; one
+ *   that moves pans the window (`app-area-window`) and chooses nothing. Once placed, the template fills, the diamond marks the
+ *   origin and a dashed line measures it from the caster. A second tap on the same point confirms. On a phone a point on a
+ *   square with a creature is framed, with the diamond in its corner. A cone, a line and a cube of range Self take the nearest
+ *   of eight directions from the caster instead.
  * - **The server's word:** once a preview answers for the placed point (`preview`), its squares replace the outline and its
  *   point is the effective one; when a wall moved it, the tap is drawn as an ✕ and the origin where the server put it.
  * - **Range:** the squares beyond a point spell's range are dimmed. A player's tap there places nothing and says why; the
@@ -95,7 +96,7 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AreaNudge,
-    AreaZoom,
+    AreaWindow,
     CombatMap,
     CombatantToken,
     MapLayersLegend,
@@ -153,48 +154,51 @@ export class AreaMap {
   readonly dismiss = output<void>();
 
   protected readonly id = `area-map-${nextId++}`;
+  /** A player on a map with fog: the window that stands for the map. */
+  protected readonly view = computed(() =>
+    fightWindow(this.fog(), this.combatants(), this.master()),
+  );
+  private readonly win = computed(() => frameOf(this.view(), this.columns(), this.rows()));
   private readonly app = viewChild<ElementRef<HTMLElement>>('app');
   private readonly listbox = viewChild<ElementRef<HTMLElement>>('listbox');
   private readonly centerButton = viewChild<ElementRef<HTMLButtonElement>>('center');
 
   /** The template under the pointer, the finger or the arrow keys, not placed yet. */
   protected readonly hover = signal<AreaPick | null>(null);
-  /** The zoom step of a big map (0 fits it to the screen). */
-  protected readonly zoom = signal(0);
-  protected readonly zoomable = computed(
-    () => !this.readOnly() && this.columns() > BIG_MAP_COLUMNS,
-  );
-  protected readonly cell = computed(() => (this.zoomable() ? ZOOM_CELLS[this.zoom()] : null));
+  private readonly window = viewChild(AreaWindow);
   /** The hover came from the keyboard, so the hint follows it (a mouse that only passes over does not rewrite it). */
   private readonly hoverByKey = signal(false);
-  private readonly pointer = new AreaPointer({
+  protected readonly pointer = new AreaPointer({
     readOnly: () => this.readOnly(),
-    pickUnder: (event, lift) => this.pickAt(squareUnder(event, lift, this.columns(), this.rows())),
+    pickUnder: (event) => this.pickAt(squareUnder(event, this.win())),
     hover: this.hover,
     setHover: (pick, byKey) => this.setHover(pick, byKey),
     tap: (pick) => this.tap(pick),
   });
   private readonly wallDrag = new WallDrag({
     readOnly: () => this.readOnly(),
-    squareAt: (event) => squareUnder(event, 0, this.columns(), this.rows()),
+    squareAt: (event) => squareUnder(event, this.win()),
     hover: (pick) => this.setHover(pick, false),
     tap: (pick) => this.tap(pick),
     aimed: (square, direction) => this.aim(square, direction),
   });
-  /** A straight wall is laid by a drag; every other pick keeps the pointer of the area map. */
-  protected readonly gesture = computed(() =>
-    this.wall() && !this.wall()?.ring ? this.wallDrag : this.pointer,
-  );
-  /** Where the finger is, in percent of the map, while it drags: the dotted line to the template above it. */
-  protected readonly finger = this.pointer.finger;
+  /** A straight wall is laid by a drag of the mouse; a finger's drag pans, so a tap sets its start. */
+  protected gesture(e: PointerEvent): WallDrag | AreaPointer {
+    return this.wall()?.ring === false && e.pointerType === 'mouse' ? this.wallDrag : this.pointer;
+  }
+  private readonly phone = computed(() => !!this.window()?.phone());
   /** "Fora do alcance." and why, after a tap outside the range. */
   protected readonly refusal = signal('');
+  /** The refusal is drawn over the map, and on a phone, where nothing above the map may move, under it. */
+  protected readonly over = computed(() => (this.phone() ? '' : this.refusal()));
+  protected readonly under = computed(() => (this.phone() ? this.refusal() : ''));
   protected readonly list = new CenterList({
     readOnly: () => this.readOnly(),
     options: () => this.options(),
     choose: (option) => {
       if (option.square) {
         this.tap(this.pickAt(option.square));
+        this.window()?.show(option.square);
       }
     },
     focusOf: (where) =>
@@ -211,7 +215,7 @@ export class AreaMap {
   protected readonly isDirection = computed(() => this.placement() === AreaPlacement.DIRECTION);
 
   /** What stands on the map for the caster: every distance is from the nearest square it holds, as the server's. */
-  private readonly body = computed<Body | null>(() => bodyOf(this.combatants(), this.casterId()));
+  protected readonly body = computed<Body | null>(() => bodyOf(this.combatants(), this.casterId()));
 
   /** What the template shows: the hover, or what is placed. */
   protected readonly shown = computed(
@@ -231,14 +235,7 @@ export class AreaMap {
     }
     return p && this.filled()
       ? p.squares.map((q) => ({ col: q.col, row: q.row }))
-      : templateOf(
-          this.shown(),
-          this.leaves(),
-          this.area(),
-          this.columns(),
-          this.rows(),
-          this.nearFt() > 0,
-        );
+      : templateOf(this.shown(), this.leaves(), this.area(), this.win(), this.nearFt() > 0);
   });
   /** The squares near the placed sphere, as the server answered them. */
   protected readonly near = computed(() =>
@@ -280,17 +277,17 @@ export class AreaMap {
   protected readonly edgeMark = computed(() =>
     edgeMarkOf(this.shown(), this.leaves(), this.columns(), this.rows()),
   );
+  /** On a phone, the point's square holds a creature drawn here. */
+  protected readonly occupied = computed(() => this.phone() && holdsToken(this.origin(), this));
   /** The dashed line from the caster to the point, with its length ("7,5 m"). */
   protected readonly line = computed(() => {
     const to = this.origin();
     const from = to && this.nearest(to);
-    return areaLine(from, to, this.columns(), this.rows());
+    return areaLine(from, to, this.columns(), this.rows(), this.phone(), this.win().row);
   });
   /** The squares beyond the range, dimmed (a point spell with a range). */
   protected readonly dimPath = computed(() =>
-    this.isPoint()
-      ? beyondPath(this.body()?.held ?? [], this.rangeFt(), this.columns(), this.rows())
-      : '',
+    this.isPoint() ? beyondPath(this.body()?.held ?? [], this.rangeFt(), this.win()) : '',
   );
   protected readonly rangeText = computed(() => metersText(this.rangeFt()));
   protected readonly hasHidden = computed(
@@ -306,6 +303,7 @@ export class AreaMap {
       nearFt: this.nearFt(),
       rangeFt: this.rangeFt(),
       distanceFt: pick ? this.distanceOf(pick) : 0,
+      screen: this.window(),
     });
   });
   protected readonly mapLabel = computed(() =>
@@ -332,7 +330,7 @@ export class AreaMap {
       if (p && this.wall()) {
         this.lastWall.set(p);
       }
-      if (p && untracked(() => this.filled())) {
+      if (p && untracked(() => this.filled() && !this.phone())) {
         untracked(() => this.say(this.placed()));
       }
     });
@@ -409,10 +407,6 @@ export class AreaMap {
 
   // ---- pointer ----
 
-  protected onPointerLeave(event: PointerEvent): void {
-    this.pointer.leave(event);
-  }
-
   protected onPointerCancel(): void {
     this.pointer.cancel();
     this.wallDrag.cancel();
@@ -446,13 +440,13 @@ export class AreaMap {
       this.hover() ?? this.placed() ?? this.pickAtRefused(),
       this.body()?.held[0] ?? null,
       this.isPoint(),
-      this.columns(),
-      this.rows(),
+      this.win(),
     );
     if (next) {
       event.preventDefault();
       this.setHover(next, true);
       this.say(next);
+      this.window()?.keep(next);
     }
   }
 
@@ -467,12 +461,9 @@ export class AreaMap {
     if (pick?.kind !== 'point') {
       return;
     }
-    const square = clampSquare(
-      { col: pick.square.col + dc, row: pick.square.row + dr },
-      this.columns(),
-      this.rows(),
-    );
+    const square = keptIn(this.win(), { col: pick.square.col + dc, row: pick.square.row + dr });
     this.tap({ kind: 'point', square });
+    this.window()?.keep({ kind: 'point', square });
   }
 
   // ---- the live region ----
@@ -481,7 +472,8 @@ export class AreaMap {
     if (!pick) {
       return;
     }
-    const p = this.preview();
+    // On a phone the count is said by the line over the buttons alone.
+    const p = this.phone() ? null : this.preview();
     const seen = p && samePick(pick, this.placed()) ? p.targets.length : null;
     this.announcer.say(
       announcement(

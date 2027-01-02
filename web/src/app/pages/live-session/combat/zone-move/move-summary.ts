@@ -22,7 +22,7 @@ export interface MoveSummaryView {
 
 /**
  * What the pick of a zone's move says (a sphere or an area that is laid again), in a live region that is in the page before the
- * first pick. A new summary is scrolled into view, past the foot of a short phone.
+ * first pick. A new summary is scrolled into view, past the foot of a short screen, unless nothing may move (`still`).
  */
 @Component({
   selector: 'app-move-summary',
@@ -68,6 +68,8 @@ export interface MoveSummaryView {
 })
 export class MoveSummary {
   readonly view = input<MoveSummaryView | null>(null);
+  /** On a phone: nothing scrolls after a tap on the map. */
+  readonly still = input(false);
 
   /** The words alone: the combat updates without changing them, and then nothing scrolls. */
   private readonly said = computed(() => {
@@ -79,7 +81,7 @@ export class MoveSummary {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const injector = inject(Injector);
     effect(() => {
-      if (this.said()) {
+      if (this.said() && !this.still()) {
         afterNextRender(() => host.scrollIntoView?.({ block: 'nearest' }), { injector });
       }
     });

@@ -29,6 +29,8 @@ import {
 } from '../../../core/combat/zone-pattern';
 import type { ZoneView } from '../../../core/combat/zones';
 import type { Square } from '../../../core/combat/combat-grid';
+import { CombatMap } from '../combat-map';
+import { frameOf } from '../map-window';
 
 let nextId = 0;
 
@@ -53,9 +55,15 @@ interface Drawn {
   readonly burning: Burning | null;
   readonly near: Near | null;
   readonly letter: string;
-  /** The badge's corner of the footprint, in percent of the map. */
-  readonly x: number;
-  readonly y: number;
+  /** Where the badge's corner of the footprint goes, as CSS. */
+  readonly x: string;
+  readonly y: string;
+}
+
+/** The badge at `at` percent of the map, kept between the sides of a frame `long` squares from `from`, of a side of `all`. */
+function within(at: number, from: number, long: number, all: number): string {
+  const low = from ? `${(from / all) * 100}% + ` : '';
+  return `clamp(calc(${low}var(--zl-badge) / 2), ${at}%, calc(${((from + long) / all) * 100}% - var(--zl-badge) / 2))`;
 }
 
 /** The zone's squares followed by the near ones that are not among them. */
@@ -68,8 +76,8 @@ function withNear(own: readonly Square[], near: readonly Square[]): readonly Squ
  * with a veil (what the zone does to sight), a pattern of its own per spell, an outline with a white halo and, for a wall, the
  * burning side as its own layer drawn from `burningSquares`. The squares near a sphere are a layer under every fill (a light veil,
  * no pattern), its dashed edge drawn with the outlines. No name floats on the map: a letter in a white corner diamond ties
- * each zone to the legend and the list, which carry the name, the caster and the concentration. The badge is kept inside the map.
- * Where zones lie over each other each shared square is cut on its diagonal (older pattern upper left, newer lower right) and both outlines stay. A zone of a hidden caster has a dashed outline. It sits among the map's
+ * each zone to the legend and the list, which carry the name, the caster and the concentration. The badge is kept inside what the map
+ * shows. Where zones lie over each other each shared square is cut on its diagonal (older pattern upper left, newer lower right) and both outlines stay. A zone of a hidden caster has a dashed outline. It sits among the map's
  * own marks, under the tokens, and takes no pointer. The drawing is decorative (`aria-hidden`): the zones list in the combat panel
  * is the accessible version. It draws what the server sent, nothing more.
  */
@@ -101,6 +109,11 @@ export class ZoneLayer {
   protected readonly badgeInsetPx = ZONE_BADGE_INSET_PX;
   protected readonly badgeBorderPx = ZONE_BADGE_BORDER_PX;
   private readonly width = signal(0);
+  private readonly map = inject(CombatMap, { optional: true });
+  /** The squares the letters are kept inside: the map's window, else the grid. */
+  private readonly frame = computed(() =>
+    frameOf(this.map?.shownView() ?? null, this.columns(), this.rows()),
+  );
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -145,7 +158,9 @@ export class ZoneLayer {
     const shown = this.shown();
     // A zone with near squares is boxed and lettered as one set with them.
     const whole = shown.map((z) => withNear(z.squares, z.nearSquares));
-    const spots = badgeSpots(whole, this.columns(), this.rows(), this.badgeSquares());
+    const { col, row, cols, rows } = this.frame();
+    const inside = whole.map((f) => f.map((s) => ({ col: s.col - col, row: s.row - row })));
+    const spots = badgeSpots(inside, cols, rows, this.badgeSquares());
     const own = withoutShared(shown.map((z) => z.squares));
     return shown.map((z, i) => {
       const pattern = zonePattern(z.spellKey);
@@ -170,8 +185,8 @@ export class ZoneLayer {
               }
             : null,
         letter: z.letter,
-        x: (spots[i].col / this.columns()) * 100,
-        y: (spots[i].row / this.rows()) * 100,
+        x: within(((spots[i].col + col) / this.columns()) * 100, col, cols, this.columns()),
+        y: within(((spots[i].row + row) / this.rows()) * 100, row, rows, this.rows()),
       };
     });
   });

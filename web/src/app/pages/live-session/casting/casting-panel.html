@@ -18,9 +18,9 @@
     }
   </div>
   @if (!master()) {
-    <!-- The player's: what is going on in one line, then the one way to cast outside a combat (C6-09). -->
+    <!-- The player's: what is going on in one line, then the one way to cast outside a combat (C6-09), not offered in a fight. -->
     <p class="casting__status">{{ status() }}</p>
-    @if (characterId()) {
+    @if (characterId() && !fight()) {
       <button matButton="outlined" type="button" class="casting__cast" (click)="open()">
         <mat-icon aria-hidden="true">auto_fix_high</mat-icon>Conjurar fora do combate
       </button>

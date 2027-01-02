@@ -10,7 +10,7 @@ import type { CombatState } from '../../../core/combat/combat-state';
 /** What `MoveFlow` reads from the screen it serves. */
 export interface MoveFlowContext {
   readonly api: Pick<CombatClient, 'moves'> & Partial<Pick<CombatClient, 'attacks'>>;
-  readonly calls: Pick<CombatCalls, 'busy' | 'error' | 'refreshAfter'>;
+  readonly calls: Pick<CombatCalls, 'busy' | 'error' | 'refreshAfter' | 'say'>;
   readonly campaignId: () => string;
   readonly encounter: () => Encounter | null;
   readonly state: () => CombatState;

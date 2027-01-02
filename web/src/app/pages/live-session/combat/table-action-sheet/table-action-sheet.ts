@@ -35,6 +35,7 @@ import { type PickRow, ResourcePick } from '../resource-pick/resource-pick';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { pastRulesArgs } from '../../../../core/combat/combat-client-turn';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the sheet of a table feature's action. */
 export interface TableActionSheetData {
@@ -265,5 +266,13 @@ export class TableActionSheet {
       return;
     }
     this.sheet.close(this.used());
+  }
+
+  constructor() {
+    sheetSends(
+      () => this.busy(),
+      () => this.close(),
+      () => this.used(),
+    );
   }
 }

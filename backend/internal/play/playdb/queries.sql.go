@@ -7113,8 +7113,9 @@ SELECT jsonb_build_object(
 FROM inspiration_holds h WHERE h.id = $1
 `
 
-// A held roll as an end of turn drops it, for its undo (RestoreInspirationHold): the row, the waits its delete restarts
-// (DeleteInspirationHold), whether the delete gives the Inspiration back, and the refund prompt it closes then.
+// A held roll as a marked change (an end of turn, a removal, a master's end) drops it, for its undo
+// (RestoreInspirationHold): the row, the waits its delete restarts (DeleteInspirationHold), whether the delete gives
+// the Inspiration back, and the refund prompt it closes then.
 func (q *Queries) KeepInspirationHold(ctx context.Context, id string) ([]byte, error) {
 	row := q.db.QueryRow(ctx, keepInspirationHold, id)
 	var kept []byte
@@ -7783,7 +7784,12 @@ func (q *Queries) ListCombatReasons(ctx context.Context, arg ListCombatReasonsPa
 }
 
 const listCombatantRemovals = `-- name: ListCombatantRemovals :many
-SELECT id, payload FROM session_events WHERE encounter_id = $1 AND kind = 'combatant_removed' ORDER BY seq
+SELECT e.id, e.payload FROM session_events e
+WHERE e.encounter_id = $1 AND e.kind = 'combatant_removed'
+  AND NOT EXISTS (
+    SELECT 1 FROM session_events u
+    WHERE u.encounter_id = $1 AND u.kind = 'action_undone' AND u.payload->>'undone_id' = e.id::TEXT)
+ORDER BY e.seq
 `
 
 type ListCombatantRemovalsRow struct {
@@ -7791,7 +7797,7 @@ type ListCombatantRemovalsRow struct {
 	Payload []byte
 }
 
-// A combat's removals, oldest first (session_events_left_idx).
+// A combat's removals that no undo took back, oldest first (session_events_left_idx).
 func (q *Queries) ListCombatantRemovals(ctx context.Context, encounterID *string) ([]ListCombatantRemovalsRow, error) {
 	rows, err := q.db.Query(ctx, listCombatantRemovals, encounterID)
 	if err != nil {
@@ -8723,6 +8729,43 @@ func (q *Queries) ListImageViewers(ctx context.Context, gameSessionID string) ([
 			return nil, err
 		}
 		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInspirationHoldsOfLeavers = `-- name: ListInspirationHoldsOfLeavers :many
+SELECT h.id FROM inspiration_holds h
+WHERE h.answer_key IS NULL
+  AND h.kind <> 'npc_check'
+  AND ((h.encounter_id = $1::UUID AND h.combatant_id = ANY($2::UUID[]))
+    OR (h.combatant_id IS NULL AND h.character_id = ANY($3::UUID[])))
+ORDER BY h.created_at, h.id
+`
+
+type ListInspirationHoldsOfLeaversParams struct {
+	Encounter  string
+	Ids        []string
+	Characters []string
+}
+
+// The holds that wait for an answer and that the combatants ids or their characters own (ListOpenInspirationHolds says who
+// owns what), for the undo of their removal.
+func (q *Queries) ListInspirationHoldsOfLeavers(ctx context.Context, arg ListInspirationHoldsOfLeaversParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listInspirationHoldsOfLeavers, arg.Encounter, arg.Ids, arg.Characters)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -11149,16 +11192,16 @@ func (q *Queries) RestoreHuntersMark(ctx context.Context, arg RestoreHuntersMark
 }
 
 const restoreInspirationHold = `-- name: RestoreInspirationHold :one
-WITH k AS (SELECT $1::jsonb AS j),
+WITH k AS (SELECT $1::jsonb AS j, $2::timestamptz AS at),
 windows AS (
     UPDATE reaction_windows AS w SET created_at = (x->>'at')::timestamptz
     FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'windows', 'null'::jsonb), '[]'::jsonb)) AS x
-    WHERE w.id = (x->>'id')::uuid
+    WHERE w.id = (x->>'id')::uuid AND w.created_at <> k.at
     RETURNING w.id
 ), offers AS (
     UPDATE opportunity_offers AS o SET answered_at = (x->>'at')::timestamptz
     FROM k, jsonb_array_elements(COALESCE(NULLIF(k.j->'offers', 'null'::jsonb), '[]'::jsonb)) AS x
-    WHERE o.id = (x->>'id')::uuid
+    WHERE o.id = (x->>'id')::uuid AND o.answered_at IS DISTINCT FROM k.at
     RETURNING o.id
 ), spent AS (
     DELETE FROM character_favor AS f USING k
@@ -11177,10 +11220,16 @@ ON CONFLICT DO NOTHING
 RETURNING id, campaign_id, character_id, user_id, kind, idempotency_key, request, faces, modifier, total, counted, physical, answer_key, created_at, round, lucky_index, lucky_answer_key, lucky_to, combatant_id, encounter_id, window_hold, indomitable_ask, indomitable_failed, indomitable_answer_key, indomitable_from, indomitable_to, die_answer_key, die_used, stroke_ask, stroke_failed, stroke_answer_key, stroke_from, reroll_ask, reroll_index, reroll_at_most, reroll_resource, reroll_cost, reroll_source, reroll_answer_key, reroll_from, reroll_to, counted_by, favor_spent, favor_prompt_id
 `
 
+type RestoreInspirationHoldParams struct {
+	Kept []byte
+	At   time.Time
+}
+
 // Writes again the held roll KeepInspirationHold kept, under its own id and key. The Inspiration its delete gave back is
-// spent again, and its refund prompt asked again; with none left, the roll comes back without having spent it.
-func (q *Queries) RestoreInspirationHold(ctx context.Context, kept []byte) (InspirationHold, error) {
-	row := q.db.QueryRow(ctx, restoreInspirationHold, kept)
+// spent again, and its refund prompt asked again; with none left, the roll comes back without having spent it. A wait that
+// this undo started again (at) keeps its new start (RN-31).
+func (q *Queries) RestoreInspirationHold(ctx context.Context, arg RestoreInspirationHoldParams) (InspirationHold, error) {
+	row := q.db.QueryRow(ctx, restoreInspirationHold, arg.Kept, arg.At)
 	var i InspirationHold
 	err := row.Scan(
 		&i.ID,
@@ -11699,7 +11748,7 @@ func (q *Queries) SetCombatantConditionSources(ctx context.Context, arg SetComba
 
 const setCombatantConditions = `-- name: SetCombatantConditions :exec
 UPDATE combatants
-SET conditions = $2, own_conditions = $3
+SET conditions = COALESCE($2, conditions), own_conditions = COALESCE($3, own_conditions)
 WHERE id = $1
 `
 
@@ -11709,7 +11758,7 @@ type SetCombatantConditionsParams struct {
 	OwnConditions []string
 }
 
-// The condition labels the master marked (RN-22).
+// The condition labels the master marked (RN-22). NULL leaves them as they are.
 func (q *Queries) SetCombatantConditions(ctx context.Context, arg SetCombatantConditionsParams) error {
 	_, err := q.db.Exec(ctx, setCombatantConditions, arg.ID, arg.Conditions, arg.OwnConditions)
 	return err
@@ -14208,7 +14257,7 @@ type WaitOpportunityOfferAgainParams struct {
 	AnsweredAt *time.Time
 }
 
-// The undo of the turn's end that passed it over: the offer waits as it did before.
+// The undo of the change that passed it over: the offer waits again, from the undo (RN-31).
 func (q *Queries) WaitOpportunityOfferAgain(ctx context.Context, arg WaitOpportunityOfferAgainParams) error {
 	_, err := q.db.Exec(ctx, waitOpportunityOfferAgain, arg.ID, arg.AnsweredAt)
 	return err

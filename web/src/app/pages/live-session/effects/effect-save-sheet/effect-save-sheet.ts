@@ -16,7 +16,10 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { type ReactionWindow } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AnswerHeldRollResponse } from '../../../../../gen/meurpg/play/v1/resources_pb';
-import type { EffectSaveResult } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
+import {
+  EffectPhase,
+  type EffectSaveResult,
+} from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { luckyText } from '../../../../core/combat/lucky';
@@ -56,6 +59,7 @@ import type { RollDie } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
 import { goneError } from '../../../../core/combat/gone-errors';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the sheet of an effect's saving throw. */
 export interface EffectSaveSheetData {
@@ -112,7 +116,8 @@ export class EffectSaveSheet {
   private get resources(): ResourceClient {
     return this.lazyInjector.get(ResourceClient);
   }
-  private readonly animator = inject(FightSheets).rollDice();
+  private readonly sheets = inject(FightSheets);
+  private readonly animator = this.sheets.rollDice();
   private readonly sheet = injectSheet<EffectSaveSheetData, void>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
@@ -246,7 +251,18 @@ export class EffectSaveSheet {
   /** One key per answer (how it is rolled): the same tap again is a retry, another way is a new request. */
   private readonly keys = new ActionKey();
 
+  /** The turn whose end asks this save: the answer lets it pass, so the result stays for the turn that follows. */
+  private readonly turnEnding =
+    this.prompt().phase === EffectPhase.END ? untracked(this.sheets.turnKey) : null;
+
   constructor() {
+    sheetStands(
+      () =>
+        this.stage() === 'result' && !this.busy() && this.sheets.turnKey() !== this.turnEnding
+          ? 'result'
+          : 'apart',
+      () => this.close(),
+    );
     givesWayWhenSettled(this.sheet, this.data.state, () => this.stage() !== 'ask' && !this.busy());
     givesWindowWayToDie(
       this.sheet,

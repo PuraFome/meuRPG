@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import type { Combatant, TargetInReach } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { downWord } from '../../../../core/combat/combat-view';
+import { joinDots } from '../../../../core/format/text';
 import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 import { coverNoteOf, distanceText } from './npc-card-view';
 
 /**
- * The words of a target of the "Alvo" field: the name, the distance and the cover. With `combatants` it also says "Espremido",
+ * The words of a target of the "Alvo" field: the name, who is down, the distance and the cover. With `combatants` it also says "Espremido",
  * with no icon: the closed field's value is its text, where an icon's name would be read as a word.
  */
 @Component({
@@ -31,6 +33,6 @@ export class AimWords {
       return '';
     }
     const distance = distanceText(t.distanceFt, t.tooFar);
-    return `${t.label}${distance ? ` · ${distance}` : ''}${coverNoteOf(t)}`;
+    return `${joinDots([t.label, downWord(t), distance].filter(Boolean))}${coverNoteOf(t)}`;
   });
 }

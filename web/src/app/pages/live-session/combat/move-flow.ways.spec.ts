@@ -54,7 +54,12 @@ function setup(
     () =>
       new MoveFlow({
         api: fakeCombatClient({ move, moveOptions }),
-        calls: { busy: signal(false), error: signal(''), refreshAfter: async () => undefined },
+        calls: {
+          busy: signal(false),
+          error: signal(''),
+          refreshAfter: async () => undefined,
+          say: async () => undefined,
+        },
         campaignId: () => 'c',
         encounter: () => state.encounter(),
         state: () =>

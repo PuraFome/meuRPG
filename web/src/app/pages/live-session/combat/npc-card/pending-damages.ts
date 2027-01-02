@@ -243,6 +243,7 @@ export class PendingDamages {
       ...card,
       figure: figureLine(p, attack, card.weapon),
       fixed: isFlatDamage(p),
+      taken: this.calls.taken().get(p.id),
       heldId: card.applyHeld ? `held-${p.id}` : null,
       words: damageWords(p.healing),
       // A spell zone's damage names the zone in its own line: no title beside it.

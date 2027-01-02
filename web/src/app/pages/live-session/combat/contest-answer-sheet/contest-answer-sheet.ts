@@ -58,6 +58,7 @@ import { FavorSpend, circumstancesOfNotes } from '../../../../core/play/favor-sp
 import { FavorState } from '../../../../core/play/favor-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the defender's sheet. */
 export interface ContestAnswerData {
@@ -224,6 +225,13 @@ export class ContestAnswerSheet {
   protected readonly noteLines = noteLines;
 
   constructor() {
+    sheetStands(
+      () => {
+        const shown = this.stage() !== 'choose' && !this.busy() && !this.held.offer();
+        return shown ? 'result' : 'apart';
+      },
+      () => this.close(),
+    );
     effect(() => this.sheet.lock(this.busy()));
     const asks = () => this.busy() || !!this.held.offer() || this.stage() === 'choose';
     holdsQuestionWhile(this.data.state, () => true);

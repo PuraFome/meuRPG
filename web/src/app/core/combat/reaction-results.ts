@@ -330,7 +330,7 @@ export function concentrationResultView(res: ConcentrationSaveResult, round: num
     pill: { word: res.kept ? 'Concentração mantida' : 'Concentração perdida', good: res.kept },
     text: [
       // The roller reads the DC only when the table shows it (the master's keep has no roll at all).
-      `${res.save ? rollText(res.save) : ''}${dcLabel(res.dc) ? ` contra ${dcLabel(res.dc)}` : ''}. ${
+      `${res.save ? rollText(res.save, true) : ''}${dcLabel(res.dc) ? ` contra ${dcLabel(res.dc)}` : ''}. ${
         res.kept ? `A concentração em ${spell} continua.` : `A concentração em ${spell} acabou.`
       }`,
       // "Sortudo: 1 → 14": the d20 the halfling's Lucky rolled again; the roll above already has the new face.

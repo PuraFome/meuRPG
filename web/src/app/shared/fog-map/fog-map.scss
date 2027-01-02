@@ -11,10 +11,14 @@
   background: var(--mr-ground);
 
   // Room is left for the chips, the zoom row and the legend under the map.
-  .fm__stage,
-  .fm__stage ::ng-deep .mv-wrap {
+  .fm__stage:not(.fm__stage--window),
+  .fm__stage:not(.fm__stage--window) ::ng-deep .mv-wrap {
     max-width: calc((100vh - 200px) * var(--fm-ar, 1.5));
   }
+}
+
+:host(:fullscreen) .fm {
+  min-height: 100%;
 }
 
 .fm {
@@ -69,6 +73,17 @@
   margin-inline: auto;
 }
 
+// A player's map with fog: as wide as its card and as tall as the window leaves, whatever the map.
+.fm__stage--window {
+  display: grid;
+  max-width: none;
+  height: max(320px, 100dvh - 360px);
+}
+
+:host(:fullscreen) .fm__stage--window {
+  flex: 1 0 320px;
+}
+
 .fm__stage--waiting {
   overflow: hidden;
   border-radius: var(--mr-radius-md);
@@ -115,6 +130,14 @@
     cursor: default;
     opacity: 0.55;
   }
+}
+
+// "Ajustar" with its word.
+.fm__btn--fit {
+  gap: var(--mr-space-2);
+  width: auto;
+  padding: 0 var(--mr-space-3);
+  font: inherit;
 }
 
 .fm__hint {

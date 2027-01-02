@@ -52,6 +52,17 @@ describe('PlayerVitals as a beast (MR-037, E9-11)', () => {
     expect(flat(el.querySelector('.nospells'))).toBe('blockSem magias na forma de fera.');
   });
 
+  it('keeps the tag of the temporary hit points under the two reserves', () => {
+    const wildShape = {
+      beastKey: 'monster:wolf',
+      beastNamePt: 'Lobo',
+      hitPointsCurrent: 11,
+      hitPointsMax: 11,
+    };
+    const el = render({ wildShape, hitPointsTemporary: 8 }, 13);
+    expect(flat(el.querySelector('.top__pools .mr-tag'))).toBe('+8 temporários');
+  });
+
   it('is the ordinary card otherwise', () => {
     const el = render({}, null);
     expect(el.querySelector('app-wild-pools')).toBeNull();
@@ -235,7 +246,23 @@ describe('PlayerVitals at 0 hit points and the Ajuda that wakes (PM-03a)', () =>
     );
   });
 
-  it('says only "Inconsciente" when no combat tells the counts, and nothing above 0', () => {
+  it('says after the fight what the vitals keep, "Morrendo" never', () => {
+    const at = (deathSuccesses: number, deathFailures: number) =>
+      pills(mount({ hitPointsCurrent: 0, deathSuccesses, deathFailures }, null));
+    expect(at(3, 0)).toEqual(['Estável']);
+    expect(at(1, 2)).toEqual(['Inconsciente', 'Testes contra a morte: 1 sucesso, 2 falhas']);
+    expect(at(0, 3)).toEqual(['Inconsciente', 'Testes contra a morte: 0 sucessos, 3 falhas']);
+  });
+
+  it('draws the counts of the fight alone while it runs', () => {
+    const f = mount(
+      { hitPointsCurrent: 0, deathSuccesses: 3, deathFailures: 0 },
+      { successes: 2, failures: 1 },
+    );
+    expect(pills(f)).toEqual(['Inconsciente', 'Testes contra a morte: 2 sucessos, 1 falha']);
+  });
+
+  it('says only "Inconsciente" when nothing tells the counts, and nothing above 0', () => {
     expect(pills(mount({ hitPointsCurrent: 0 }, null))).toEqual(['Inconsciente']);
     expect(pills(mount({ hitPointsCurrent: 12 }, { successes: 0, failures: 0 }))).toEqual([]);
   });
@@ -387,6 +414,16 @@ describe('PlayerVitals "Gastar dados de vida" (decisions batch 2 B 6)', () => {
     expect(button()).toBeNull();
   });
 
+  it('is not drawn while the character is in a running fight (#1921)', () => {
+    const { button, fixture } = render();
+    fixture.componentRef.setInput('fight', { concentration: null });
+    fixture.detectChanges();
+    expect(button()).toBeNull();
+    fixture.componentRef.setInput('fight', null);
+    fixture.detectChanges();
+    expect(button()).not.toBeNull();
+  });
+
   it('opens the sheet with the campaign, the dice setting and the live vitals', () => {
     const { button, fixture } = render();
     button().click();
@@ -422,5 +459,30 @@ describe('PlayerVitals "Gastar dados de vida" (decisions batch 2 B 6)', () => {
     button().click();
     expect(dialogOpen).not.toHaveBeenCalled();
     expect(sheetOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('PlayerVitals: the temporary hit points in a fight (#1919)', () => {
+  function render(temporary: number, compact: boolean) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(PlayerVitals);
+    fixture.componentRef.setInput(
+      'vitals',
+      pensantusVitals({ hitPointsCurrent: 24, hitPointsMax: 24, hitPointsTemporary: temporary }),
+    );
+    fixture.componentRef.setInput('sheet', { armorClass: 12, summary: 'Mago 4', senses: [] });
+    fixture.componentRef.setInput('campaignId', 'camp');
+    fixture.componentRef.setInput('compact', compact);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return el.querySelector('.hp .mr-tag')?.textContent?.trim() ?? '';
+  }
+
+  it('says them in a tag under the bar, and only while there are some', () => {
+    expect(render(8, true)).toBe('+8 temporários');
+    expect(render(0, true)).toBe('');
+    // Outside a fight the card has its own tile for them.
+    expect(render(8, false)).toBe('');
   });
 });

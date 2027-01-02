@@ -28,6 +28,8 @@ export interface ReadiedAim {
   readonly chosen: string | null;
   /** A held spell the server lists the targets of: what its window asks (darts, creatures), in place of the list above. */
   readonly plan: ReleasePlan | null;
+  /** The server listed nothing: the rows are the fight's own, in its order, and tell no side. */
+  readonly untold?: boolean;
 }
 
 /** What a melee attack reaches when it says nothing, in feet. */
@@ -131,5 +133,6 @@ export function readiedAim(
     legend: 'Em quem (opcional)',
     chosen: mine ? named : null,
     plan: null,
+    untold: true,
   };
 }

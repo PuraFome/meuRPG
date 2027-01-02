@@ -28,6 +28,11 @@ export function kindsOf(list: readonly Combatant[]): Combatant[][] {
 export const namedByKind = (list: readonly Combatant[]) =>
   listNames(kindsOf(list).map((kind) => groupLabel(kind.map((c) => c.label))));
 
+/** "os 3", or the one's own name. */
+const placing = (list: readonly Combatant[]) =>
+  list.length > 1 ? `os ${list.length}` : list[0]?.label;
+
+const FULL = 'não há quadrado livre.';
 const isNpc = (c: Combatant) => c.kind === CombatantKind.NPC;
 
 /**
@@ -44,7 +49,7 @@ const isNpc = (c: Combatant) => c.kind === CombatantKind.NPC;
         <mat-icon aria-hidden="true">pin_drop</mat-icon>
         <div class="body">
           <p>
-            <strong>{{ waitingText() }} ainda sem quadrado no mapa.</strong> Quando o combate começar,
+            <strong>{{ waiting().length > 1 ? waiting().length : waiting()[0].label }} ainda sem quadrado no mapa.</strong> Quando o combate começar,
             o app coloca:
           </p>
           <ul>
@@ -65,7 +70,7 @@ const isNpc = (c: Combatant) => c.kind === CombatantKind.NPC;
           </ul>
           <p>Para escolher outro lugar, coloque agora e arraste no mapa.</p>
           <button matButton="outlined" type="button" [disabled]="busy()" (click)="press(ids(waiting()))">
-            {{ placeAll() }}
+            Colocar {{ placing(waiting()) }} agora
           </button>
         </div>
       </div>
@@ -151,16 +156,9 @@ export class UnplacedNotice {
   protected readonly left = computed(() => {
     const full = this.npcs().filter((c) => this.refused().has(c.id));
     const off = this.setup() ? [] : this.npcs().filter((c) => !full.includes(c));
-    const button = off.length > 1 ? `os ${off.length}` : off[0]?.label;
     return [
-      {
-        list: full,
-        one: 'ficou',
-        many: 'ficaram',
-        why: 'não há quadrado livre.',
-        button: 'Tentar de novo',
-      },
-      { list: off, one: 'está', many: 'estão', why: '', button: `Colocar ${button}` },
+      { list: full, one: 'ficou', many: 'ficaram', why: FULL, button: 'Tentar de novo' },
+      { list: off, one: 'está', many: 'estão', why: '', button: `Colocar ${placing(off)}` },
     ].filter((g) => g.list.length > 0);
   });
   /** A player's character has a square, so an ally goes beside it. */
@@ -174,14 +172,7 @@ export class UnplacedNotice {
     this.waiting().filter((c) => !this.beside().includes(c)),
   );
   protected readonly named = namedByKind;
-  protected readonly waitingText = computed(() => {
-    const list = this.waiting();
-    return list.length > 1 ? `${list.length}` : list[0].label;
-  });
-  protected readonly placeAll = computed(() => {
-    const list = this.waiting();
-    return `Colocar ${list.length > 1 ? `os ${list.length}` : list[0].label} agora`;
-  });
+  protected readonly placing = placing;
   private readonly focus = new FocusAfter(
     () =>
       this.unplaced()

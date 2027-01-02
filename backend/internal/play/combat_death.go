@@ -446,14 +446,33 @@ func takeOutOfTheTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, w
 	return nil
 }
 
-// writeDeathSaves writes a combatant's death saves and, for a player's character, the counts kept
-// with its vitals. A character with hit points keeps none, so a change of hit points comes first.
-func (s *Service) writeDeathSaves(ctx context.Context, c *combatTx, who playdb.Combatant, p playdb.SetCombatantDeathSavesParams) error {
+// writeDeathSaves writes a combatant's death saves and, for a player's character, the counts kept with its vitals: on the
+// copies given too (read before, told later), and told again when they changed. With hit points none are kept.
+func (s *Service) writeDeathSaves(ctx context.Context, c *combatTx, who playdb.Combatant, p playdb.SetCombatantDeathSavesParams, copies ...*playv1.CharacterVitals) error {
 	p.ID = who.ID
 	if err := c.q.SetCombatantDeathSaves(ctx, p); err != nil || who.Kind != kindPlayer {
 		return err
 	}
-	return s.vitals.SetKeptDeathSaves(ctx, c.tx, who.CharacterID, p.DeathSuccesses, p.DeathFailures)
+	for _, v := range copies {
+		if v.GetCharacterId() == who.CharacterID && v.GetHitPointsCurrent() == 0 {
+			v.DeathSuccesses, v.DeathFailures = p.DeathSuccesses, p.DeathFailures
+		}
+	}
+	if err := s.vitals.SetKeptDeathSaves(ctx, c.tx, who.CharacterID, p.DeathSuccesses, p.DeathFailures); err != nil || p.DeathSuccesses == who.DeathSuccesses && p.DeathFailures == who.DeathFailures {
+		return err
+	}
+	return s.tellCounts(ctx, c, who.CharacterID)
+}
+
+// tellCounts queues the vitals of a character at 0 hit points, its counts as they stand, to be told after the commit.
+func (s *Service) tellCounts(ctx context.Context, c *combatTx, characterID string) error {
+	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, characterID)
+	if err == nil && now.GetHitPointsCurrent() == 0 {
+		c.told = append(c.told, now)
+	} else if connect.CodeOf(err) == connect.CodeNotFound { // dead from its sheet, or in the reserve: nothing to tell
+		err = nil
+	}
+	return err
 }
 
 // playerJoined ends the familiar's sight a joining player's character had (MR-036: an action of a turn there), makes one
@@ -486,7 +505,7 @@ func (s *Service) playerJoined(ctx context.Context, c *combatTx, who playdb.Comb
 // at 0 hit points, or killed outright (combat.DamageAtZero). left is what got
 // through the temporary hit points. It returns the state before and after, and
 // the failures added; nothing changes when nothing got through.
-func (s *Service) addDeathFailures(ctx context.Context, c *combatTx, target playdb.Combatant, critical, kills bool, left int32) (before, after *deathState, added int32, err error) {
+func (s *Service) addDeathFailures(ctx context.Context, c *combatTx, target playdb.Combatant, critical, kills bool, left int32, copies ...*playv1.CharacterVitals) (before, after *deathState, added int32, err error) {
 	before = deathOf(target)
 	if left <= 0 {
 		return before, before, 0, nil
@@ -496,7 +515,7 @@ func (s *Service) addDeathFailures(ctx context.Context, c *combatTx, target play
 	after = &deathState{Successes: clamp32(r.Successes, 0, 3), Failures: clamp32(r.Failures, 0, 3), Rolled: target.DeathSaveRolled || kills, Dead: target.Defeated}
 	if err := s.writeDeathSaves(ctx, c, target, playdb.SetCombatantDeathSavesParams{
 		DeathSuccesses: after.Successes, DeathFailures: after.Failures, DeathSaveRolled: after.Rolled, Defeated: after.Dead,
-	}); err != nil {
+	}, copies...); err != nil {
 		return nil, nil, 0, fmt.Errorf("add the death save failures: %w", err)
 	}
 	return before, after, clamp32(n, 0, math.MaxInt32), nil

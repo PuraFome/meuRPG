@@ -232,6 +232,14 @@ describe('ActionGroups: the action tabs (C4-03, C4-04, C6-07)', () => {
       'more_horiz',
     ]);
   });
+
+  it('keeps every tab\u2019s word in the tab, chosen or not, with no class that hides it', () => {
+    const { el, tabs } = setup(wizard);
+    const words = tabs().map((t) => t.querySelector('.tl__label'));
+    expect(words.map((w) => w?.textContent)).toEqual(['Ataques', 'Magias', 'Outras']);
+    expect(words.map((w) => w?.className)).toEqual(['tl__label', 'tl__label', 'tl__label']);
+    expect(el.querySelector('[role="tablist"]')!.classList).not.toContain('tl--collapse');
+  });
 });
 
 describe("ActionGroups: the bard's Palavras de Interrupção row in the Bardo tab", () => {

@@ -136,6 +136,15 @@ async function open(
 }
 
 describe("MasterAreaCast: the master casts an NPC's area spell", () => {
+  it('keeps a line over the buttons of the place step, with how many are in the area', async () => {
+    const { el, button, settle } = await open(HiddenAreaHitRule.REVEAL, false);
+    button('Mudar o local').click();
+    await settle();
+    expect(plain(el.querySelector('[foot] app-area-seen-line')?.textContent)).toContain(
+      'Você vê 1 criatura na área.',
+    );
+  });
+
   it('names the caster, lists everyone with the hidden one marked, and starts the switch on for "Revelar"', async () => {
     const { el, button, settle, castSpell, close, regions } = await open(
       HiddenAreaHitRule.REVEAL,

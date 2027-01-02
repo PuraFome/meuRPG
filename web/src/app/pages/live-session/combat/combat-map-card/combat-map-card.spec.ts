@@ -177,32 +177,65 @@ describe('CombatMapCard, a player on a fog map', () => {
     ],
   });
 
-  it('crops to what the player knows, wider than the card so the tokens are readable', () => {
+  const surface = (el: HTMLElement) => el.querySelector<HTMLElement>('.cm__surface')!;
+  const frame = (el: HTMLElement) => [
+    el.querySelector<HTMLElement>('.cm')!.style.getPropertyValue('--cols'),
+    el.querySelector<HTMLElement>('.cm')!.style.getPropertyValue('--rows'),
+    surface(el).style.aspectRatio,
+  ];
+
+  it('is a window on what the player knows, two squares around and no narrower than tall', () => {
     const { el } = mount({
       isMaster: false,
       encounter: standing,
       fog: decodeVision(visionResponse(grid('BBBB'))),
     });
-    const crop = el.querySelector<HTMLElement>('.card__crop--on');
-    expect(crop).not.toBeNull();
-    // 4 known columns and 3 rows, two squares around: 8 x 7 squares, shown as at least a square, of a 20-column grid.
-    expect(el.querySelector<HTMLElement>('.card__shift')?.style.width).toBe('250%');
+    // 4 known columns and 3 rows: 8 x 7 squares.
+    expect(frame(el)).toEqual(['8', '7', '8 / 7']);
   });
 
-  it('shows the whole map when the player knows most of it, and to the master', () => {
-    const everything = Array.from({ length: 14 }, () => 'B'.repeat(20));
-    expect(
-      mount({ isMaster: false, fog: decodeVision(visionResponse(everything)) }).el.querySelector(
-        '.card__crop--on',
-      ),
-    ).toBeNull();
+  it('has the same frame and legend whatever the size of the map', () => {
+    const shown = (columns: number, rows: number) => {
+      const states = Array.from({ length: rows }, (_, r) =>
+        Array.from({ length: columns }, (_, c) =>
+          c >= 1 && c <= 6 && r >= 1 && r <= 4 ? 'B' : '.',
+        ).join(''),
+      );
+      const { el } = mount({
+        isMaster: false,
+        encounter: encounter({
+          gridColumns: columns,
+          gridRows: rows,
+          combatants: standing.combatants.map((c) => ({ ...c, col: 2, row: 2 })),
+        }),
+        fog: decodeVision(visionResponse(states)),
+      });
+      const said = [frame(el), el.querySelector('app-map-layers-legend')?.textContent];
+      TestBed.resetTestingModule();
+      return said;
+    };
+    expect(shown(8, 6)).toEqual(shown(20, 12));
+    // Also when the player knows nearly the whole map.
+    expect(shown(8, 6)[0]).toEqual(['10', '8', '10 / 8']);
+  });
+
+  it('names "Não visto" in the window of a map all of which was seen', () => {
+    const { el } = mount({
+      isMaster: false,
+      encounter: encounter({ gridColumns: 4, gridRows: 3, combatants: standing.combatants }),
+      fog: decodeVision(visionResponse(Array.from({ length: 3 }, () => 'BBBB'))),
+    });
+    expect(el.querySelector('app-map-layers-legend')?.textContent).toContain('Não');
+  });
+
+  it('shows the whole map to the master, and on a map without fog', () => {
     const master = mount({
       isMaster: true,
       encounter: standing,
       fog: decodeVision(visionResponse(grid('BBBB'))),
     });
-    expect(master.el.querySelector('.card__crop--on')).toBeNull();
-    expect(mount({ isMaster: false }).el.querySelector('.card__crop--on')).toBeNull();
+    expect(frame(master.el).slice(0, 2)).toEqual(['20', '14']);
+    expect(frame(mount({ isMaster: false }).el)[0]).toBe(String(encounter().gridColumns));
   });
 });
 
@@ -293,6 +326,32 @@ describe('CombatMapCard: "Tela cheia"', () => {
     expect(button(el)!.getAttribute('aria-pressed')).toBe('true');
     button(el)!.click();
     expect(fs.exit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CombatMapCard: "Ver mapa" of the fight in full screen', () => {
+  let fs: ReturnType<typeof stubFullscreen> | undefined;
+  afterEach(() => fs?.restore());
+
+  it('says what the fight says, and leaves the full screen to it', () => {
+    for (const browser of [true, false]) {
+      fs = stubFullscreen(browser);
+      const { fixture, el } = mount({ fightFull: false });
+      fs.track(el);
+      const opened = vi.fn();
+      fixture.componentInstance.openMap.subscribe(opened);
+      const button = el.querySelector<HTMLButtonElement>('.card__full')!;
+      expect(plain(button.textContent)).toContain('Ver mapa');
+      expect(button.getAttribute('aria-pressed')).toBe('false');
+      button.click();
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(fs.request).not.toHaveBeenCalled();
+      fixture.componentRef.setInput('fightFull', true);
+      fixture.detectChanges();
+      expect(plain(button.textContent)).toContain('Sair da tela cheia');
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      fs.restore();
+    }
   });
 });
 
@@ -807,5 +866,42 @@ describe('CombatMapCard: how a drag of the master’s map moves', () => {
     expect(rules({ forcedSwitch: true, forced: true }).walks).toBe(false);
     // Before the start the server walks the drag too.
     expect(rules({ forcedSwitch: false }).walks).toBe(true);
+  });
+});
+
+describe("CombatMapCard: the marks of the master's map (#1925)", () => {
+  it('names them in the legend, and nothing without them', () => {
+    const { fixture, el } = mount();
+    expect(plain(el.textContent)).not.toContain('Alvo');
+    const aim = { ring: new Set(['p']), dim: new Set<string>(), legend: 'Alvo do Ogro' };
+    fixture.componentRef.setInput('aim', aim);
+    fixture.detectChanges();
+    expect(plain(el.textContent)).toContain('Alvo do Ogro');
+    const map = fixture.debugElement.query(By.directive(CombatMap)).componentInstance as CombatMap;
+    expect(map.aim()).toBe(aim);
+  });
+});
+
+describe("CombatMapCard: the legend of the monster's aim (#1925)", () => {
+  const aim = { ring: new Set<string>(), dim: new Set<string>(), legend: 'Alvo do Goblin 1' };
+  const pick = [{ id: 'p', label: 'Pensantus', reason: '', note: '', count: 0, mode: 'offer' }];
+  const swatch = (el: HTMLElement, words: string) =>
+    Array.from(el.querySelectorAll('.legend li'))
+      .find((li) => plain(li.textContent) === words)!
+      .querySelector<HTMLElement>('.mr-swatch')!;
+
+  it('draws its ring solid, and not the offer ring', () => {
+    const { el } = mount({ aim, pick });
+    expect(getComputedStyle(swatch(el, 'Alvo do Goblin 1')).borderStyle).toBe('solid');
+    expect(swatch(el, 'Pode receber a oferta').classList.contains('mr-swatch--aim')).toBe(false);
+  });
+
+  it('leaves the ringed "Vez" out while the aim is on', () => {
+    const turn = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll<HTMLElement>('.legend li')).some(
+        (li) => li.style.display !== 'none' && plain(li.textContent).endsWith('Vez'),
+      );
+    expect(turn(mount().el)).toBe(true);
+    expect(turn(mount({ aim }).el)).toBe(false);
   });
 });

@@ -22,6 +22,7 @@
     [overAsk]="r.moves.overAsk()"
     [pick]="r.offers.marks() ?? r.targeting.mode.marks()"
     [pickNote]="r.targeting.mode.mapNote()"
+    [aim]="r.mapAim()"
     [actingFor]="r.acting()?.label ?? ''"
     (pickTap)="r.offers.marks() ? r.offers.tap($event) : r.targeting.mode.tap($event)"
     (move)="r.moves.open()"
@@ -36,7 +37,9 @@
     [refused]="r.moves.space.refused()"
     [squeezed]="r.moves.space.squeezed()"
     (mapTouched)="r.moves.space.clear()"
-    (openMap)="r.state().mapOpen.set(true)"
+    [fightFull]="layout()?.fight?.full() ?? null"
+    [split]="split()"
+    (openMap)="layout()?.fight?.toggle()"
   />
 } @else {
   <p class="mr-muted" role="status">Carregando o mapa...</p>

@@ -102,7 +102,11 @@ async function open(
     .click();
   await settle(fixture);
   const done = () => plain(el.querySelector('.sheet__foot button')?.textContent);
-  return { text: () => plain(el.textContent), done };
+  const pass = (to: string) => {
+    state.apply(encounter({ ...enc, revision: 99, currentCombatantId: to }));
+    fixture.detectChanges();
+  };
+  return { text: () => plain(el.textContent), done, pass };
 }
 
 describe('AttackSheet: the end of a damage off turn', () => {
@@ -139,6 +143,19 @@ describe('AttackSheet: the end of a damage off turn', () => {
     const data = { held: { offer: {}, targetLabel: 'Goblin' } } as never;
     expect(spentOf(data, 'Espada longa', false, true)).toBe('Sua reação foi usada.');
     expect(spentOf(data, 'Espada longa', false, false)).toBe('Sua ação foi usada.');
+  });
+
+  it('keeps what the attack spent once the turn passes', async () => {
+    const own = await open('t', false);
+    own.pass('g');
+    expect(own.text()).toContain('Sua ação foi usada.');
+    expect(own.done()).toBe('Fechar');
+  });
+
+  it('keeps the reaction it spent once the turn is the attacker’s', async () => {
+    const s = await open('g', false, [hit('a', { asReaction: true })]);
+    s.pass('t');
+    expect(s.text()).toContain('Sua reação foi usada.');
   });
 
   it('reads as ever on the turn', async () => {

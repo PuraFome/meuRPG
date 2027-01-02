@@ -64,6 +64,7 @@
       "acts_on_owner_bonus": true
     }
   ],
+  "removed_rows": "x",
   "late_join": {
     "added": [
       "x"
@@ -657,6 +658,7 @@
   },
   "death_outcome": "x",
   "failures_added": 1,
+  "temporary_taken": 1,
   "death_hidden": true,
   "overridden": true,
   "rolled": 1,

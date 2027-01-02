@@ -39,6 +39,7 @@ import { givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the Help sheet. */
 export interface HelpSheetData {
@@ -202,6 +203,11 @@ export class HelpSheet {
   protected readonly button = computed(() => `Ajudar ${this.ally()?.label ?? ''}`.trim());
 
   constructor() {
+    sheetSends(
+      () => this.busy(),
+      () => this.close(),
+      () => this.stage() === 'done',
+    );
     const done = () => this.stage() === 'done';
     holdsQuestionWhile(this.data.state, done);
     givesWayWhenSettled({ close: () => this.close() }, this.data.state, done);

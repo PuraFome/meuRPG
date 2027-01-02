@@ -4,7 +4,7 @@ import { expectLoaded } from './loaded';
 import { endOpenSessionRPC, openSessionPage, showMasterTab, startSessionRPC, tableWithPensantus } from './live-session-support';
 import { placeTokenRPC } from './maps-support';
 import { attackCombatSquares, beginAttackCombatRPC, combatRPC, getEncounterRPC, pensantusCasting, tableForCombat } from './combat-support';
-import { authStatePath, callRPC, newSignedInContext, openActionTab, openCombatLog, openSpentGroup, viaTargetList } from './support';
+import { authStatePath, boxOf, callRPC, newSignedInContext, openActionTab, openCombatLog, openSpentGroup, viaTargetList } from './support';
 import { FAVOR_WIDTHS, favorBox, favorCheck, favorShotScale, favorViewport, holdersRPC, setConditionsRPC, shootFavor, tickFavor, grantFavorRPC } from './favor-support';
 import { sq20, thirdPlayer, type TrapTable } from './trap-support';
 import { brisa } from './combat-support';
@@ -278,27 +278,28 @@ test('os efeitos que duram, na tela do jogador, passam no axe e nas conferência
 });
 
 /**
- * The action tabs of the turn: when the list is narrower than 480 px each tab that is not chosen is an icon and a count, 48 px high, with its
- * word in its accessible name and not drawn; the chosen tab keeps its word. From 480 px every tab shows its word.
+ * The action tabs of the turn: at 320 px and at 1280 px every tab shows its whole word, and the page never scrolls sideways (the tab row
+ * may scroll inside itself). The viewport is put back at the end.
  */
-async function expectCollapsedTabs(page: Page, chosen: string): Promise<void> {
-  const list = page.getByRole('tablist', { name: 'Tipos de ação' });
-  const room = await boxIn(page, list);
-  for (const tab of await list.getByRole('tab').all()) {
-    const name = ((await tab.getAttribute('aria-label')) ?? '').replace(/\s*\d+.*$/, '');
-    const word = tab.locator('.tl__label');
-    const box = await boxIn(page, tab);
-    if (name === chosen) {
-      await expect(word, `the chosen tab ${name} keeps its word`).toBeVisible();
-    } else if (room.width < 480) {
-      await expect(word, `${name} is an icon and a count`).toBeHidden();
-      expect(box.height, `${name} is 48 px high`).toBeCloseTo(48, 0);
-      expect(box.width, `${name} is at least 48 px wide`).toBeGreaterThanOrEqual(47.5);
-      expect(box.width, `${name} is no wider than an icon and a count`).toBeLessThan(80);
-    } else {
-      await expect(word, `${name} shows its word in a room of ${room.width}px`).toBeVisible();
+async function expectTabWords(page: Page): Promise<void> {
+  const viewport = page.viewportSize()!;
+  const tabs = page.getByRole('tablist', { name: 'Tipos de ação' }).getByRole('tab');
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: viewport.height });
+    await expect(tabs).toHaveCount(4);
+    for (const tab of await tabs.all()) {
+      const word = tab.locator('.tl__label');
+      await expect(word, `a tab shows its word at ${width}px`).toBeVisible();
+      await expect.poll(async () => (await boxOf(tab)).height, `a tab is a 48px target at ${width}px`).toBeGreaterThanOrEqual(48);
+      const [outer, inner] = [await boxOf(tab), await boxOf(word)];
+      expect(inner.x, `the word starts inside its tab at ${width}px`).toBeGreaterThanOrEqual(outer.x);
+      expect(inner.x + inner.width, `the word ends inside its tab at ${width}px`).toBeLessThanOrEqual(outer.x + outer.width);
     }
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `no sideways scroll at ${width}px`)
+      .toBeLessThanOrEqual(0);
   }
+  await page.setViewportSize(viewport);
 }
 
 /**
@@ -351,8 +352,9 @@ async function scanUseFeatureScreens(browser: Browser, colorScheme: 'light' | 'd
     await expectScreenPasses(p, `Usar característica, as linhas da aba Habilidades ${where}`);
     await shoot(p, 'usar-linhas');
 
-    // The tabs: with four, an inactive tab is its icon and count (48 px high, its word in its name) when the room is under 480 px (a phone, the 368 px rail).
-    await expectCollapsedTabs(p, 'Habilidades');
+    // The tabs: each of the four has its word, on a 320 px phone and on a laptop. A layout change at the new width may open another tab.
+    await expectTabWords(p);
+    await openActionTab(p, 'Habilidades');
     await shoot(p, 'usar-abas');
 
     // Several creatures: check boxes and the count.

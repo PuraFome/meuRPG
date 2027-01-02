@@ -653,6 +653,25 @@ describe('the result of an answered reaction', () => {
   });
 });
 
+describe('the dice an effect added to a concentration save', () => {
+  it.each([
+    [5, '12 + 5 + Bênção 1d4 (3) = 20 · dado físico'],
+    [0, '12 + Bênção 1d4 (3) = 15 · dado físico'],
+  ])('are named in the result of a typed roll with a modifier of %s', (modifier, words) => {
+    const save = {
+      diceCount: 1,
+      diceSides: 20,
+      faces: [12],
+      modifier,
+      total: 15 + modifier,
+      physical: true,
+      extraDice: [{ faces: 4, sign: 1, face: 3, sourceNamePt: 'Bênção' }],
+    };
+    const view = concentrationResultView({ kept: true, spellNamePt: 'Teia', save } as never, 2);
+    expect(plain(view.text[0])).toContain(words);
+  });
+});
+
 describe('the DC of a concentration save reaches the screen only when the server sent it', () => {
   const prompt = (dc: number) =>
     promptView(

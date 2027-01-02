@@ -128,6 +128,7 @@ describe('OrderList compact rows (C1-02, Main)', () => {
     expect(el.querySelector('.order__count')?.getAttribute('aria-label')).toBe('9 combatentes');
   });
 
+  // The name of a token's button holds the initials it shows (axe label-content-name-mismatch).
   it('has the fold button only where the layout can fold it, and folds to a strip of tokens', () => {
     expect(setup().el.querySelector('[aria-label="Recolher a ordem de iniciativa"]')).toBeNull();
     const { fixture, el } = setup(rows, { foldable: true });
@@ -142,9 +143,9 @@ describe('OrderList compact rows (C1-02, Main)', () => {
       t.getAttribute('aria-label'),
     );
     expect(tokens).toEqual([
-      'Goblin 1, é a vez, 7 de 7 PV',
-      'Pensantus, 23 de 23 PV',
-      'Cultista, Escondido, 9 de 9 PV',
+      'Goblin 1, é a vez, 7 de 7 PV, G1',
+      'Pensantus, 23 de 23 PV, P',
+      'Cultista, Escondido, 9 de 9 PV, C',
     ]);
     expect(el.querySelector('[aria-label="Ordem de iniciativa, recolhida"]')).not.toBeNull();
   });

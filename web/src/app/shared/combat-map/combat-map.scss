@@ -45,6 +45,34 @@
   cursor: default;
 }
 
+// No window: the drawing is the surface itself.
+.cm__board {
+  display: contents;
+}
+
+// A small window keeps its squares at 88 px or less. The picker sizes its own.
+.cm--window:not(.cm--scroll) {
+  max-width: calc(var(--cols) * 88px);
+  margin-inline: auto;
+}
+
+// A window: black where it goes past the grid, as a square not seen, and nothing of the drawing is cut at the grid's
+// side. A tile still on its way is striped under the black, so no stripe ends at the edge either.
+.cm--window .cm__surface {
+  --fb-wait-layer: 1;
+  overflow: hidden;
+  background: var(--mr-map-fog);
+
+  .cm__board {
+    display: block;
+    position: absolute;
+  }
+
+  ::ng-deep svg {
+    overflow: visible;
+  }
+}
+
 .cm__img,
 .cm__grid,
 .cm__path {
@@ -216,6 +244,11 @@
   touch-action: none;
 }
 
+// A square picker drags no token: a finger that starts on one pans the map.
+.cm--squares .cm__tk {
+  touch-action: pan-x pan-y;
+}
+
 .cm__tk--movable {
   cursor: grab;
 }
@@ -282,9 +315,9 @@
 
 // ---- choosing a target on the map (C7-04) ----
 
-// A creature the action cannot aim at is dimmed; the tap on it says why.
+// A creature the action cannot aim at is dimmed, its initials still readable (4.5:1); the tap on it says why.
 .cm__tk--dim {
-  opacity: 0.45;
+  opacity: 0.72;
 }
 
 // The creature offered as a target: a ring in the map's garnet over a pale edge, a button of at least 44 px, over the tokens.
@@ -345,8 +378,21 @@
 }
 
 // Dimmed: no ring, only the tap that tells why.
-.cm__pick--off::before {
+.cm__pick--off::before,
+.cm__pick--own::before {
   box-shadow: none;
+}
+
+// The master's map: the ring of a target, drawn around the token and deaf to the pointer.
+.cm__tk--aim::after {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 min(2px, calc(var(--cm-tk) * 0.15)) var(--mr-map-token-surface),
+    0 0 0 min(5px, calc(var(--cm-tk) * 0.4)) var(--mr-map-accent);
+  pointer-events: none;
+  content: '';
 }
 
 // The labels of the choice (C7-04) hang from a point beside their token and are never over another: the planner (`planPick`)

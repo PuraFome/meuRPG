@@ -3,10 +3,9 @@
 package spellarea
 
 import (
-	"math"
-
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
@@ -28,8 +27,9 @@ func SquaresProto(sq []grid.Square) []*playv1.SpellOrigin {
 }
 
 // OriginProto is a square as the API says a spell's origin.
+// A square past the west or north edge keeps its sign.
 func OriginProto(s grid.Square) *playv1.SpellOrigin {
-	return &playv1.SpellOrigin{Col: int32Of(s.Col), Row: int32Of(s.Row)}
+	return &playv1.SpellOrigin{Col: conv.Int32(s.Col), Row: conv.Int32(s.Row)}
 }
 
 // PlacementFor is the placement a combat's mode gives a spell: without a grid the
@@ -73,5 +73,5 @@ func PlacedRangeFor(sp link.Spell, theatre bool) int32 {
 	return zonedef.PlacedRangeFt(sp)
 }
 
-// int32Of is a distance in feet or a square as an int32, never below 0.
-func int32Of(n int) int32 { return int32(min(max(n, 0), math.MaxInt32)) }
+// int32Of is a distance in feet as an int32, never below 0.
+func int32Of(n int) int32 { return max(conv.Int32(n), 0) }

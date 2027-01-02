@@ -16,18 +16,13 @@ import { encounterBlocked } from '../../../../core/combat/combat-errors';
 import { hitRiderText } from '../../../../core/combat/combat-log-actions';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { isEffect, isPull, riderNote } from '../../../../core/combat/feature-rider-text';
+import { GoneNotice } from './gone-notice';
 
 /** One offer answered on the card: PUSH, PULL, APPLY or DECLINE, and how far when a distance was chosen. */
 export interface FeaturePick {
   readonly offer: HitRiderOffer;
   readonly choice: HitRiderChoice;
   readonly distanceFt?: number;
-}
-
-/** An offer that left without this page's answer, until "Entendi". */
-export interface GoneRider {
-  readonly id: string;
-  readonly text: string;
 }
 
 export interface FeatureRiderContext {
@@ -85,7 +80,10 @@ export class FeatureRiderFlow {
   readonly sending = signal('');
   /** Why an answer was refused, by hit. */
   readonly errors = signal<ReadonlyMap<string, string>>(new Map());
-  readonly gone = signal<readonly GoneRider[]>([]);
+  /** The offers that left without this page's answer, until "Entendi" or their turn is long past. */
+  readonly gone = new GoneNotice();
+  /** The hit whose refusal was just said: its own read of the combat may have brought the next turn. */
+  private justRefused = '';
   /** The note of an answer where the turn's own panel is not on the page: drawn where the card was, until the turn passes. */
   readonly note = signal('');
   /** Offers the server said no longer count while the combat could not be read again: not drawn. */
@@ -103,8 +101,9 @@ export class FeatureRiderFlow {
 
   constructor(private readonly ctx: FeatureRiderContext) {}
 
-  dismiss(id: string): void {
-    this.gone.update((all) => all.filter((g) => g.id !== id));
+  /** A refusal is of the turn the page shows once it is said. */
+  private dropOldErrors(): void {
+    this.errors.update((m) => new Map([...m].filter(([hit]) => hit === this.justRefused)));
   }
 
   /** To be called in an effect, with the combat and the key of the turn. Waits while an answer is on its way. */
@@ -119,16 +118,19 @@ export class FeatureRiderFlow {
     if (!active || active.id !== this.encounterId) {
       this.seen.clear();
       this.owed = [];
-      this.gone.set([]);
+      this.gone.clear();
       this.encounterId = active?.id ?? '';
     }
     if (turnKey !== this.turnKey) {
       this.turnKey = turnKey;
       this.note.set('');
+      this.dropOldErrors();
     }
+    this.justRefused = '';
     if (!active) {
       return;
     }
+    this.gone.follow(active);
     const open = features(active);
     for (const o of open) {
       if (!this.seen.has(o.id)) {
@@ -205,11 +207,7 @@ export class FeatureRiderFlow {
 
   private tellGone(seen: Seen, turnKey: string): void {
     const what = `${seen.offer.actionNamePt} em ${seen.target}`;
-    const text =
-      seen.turnKey !== turnKey
-        ? `A vez passou: ${what} ficou sem resposta.`
-        : `${what} não vale mais.`;
-    this.gone.update((all) => [...all, { id: seen.offer.id, text }]);
+    this.gone.add(what, seen.turnKey !== turnKey);
   }
 
   /**
@@ -282,6 +280,7 @@ export class FeatureRiderFlow {
     } finally {
       if (refused.length > 0) {
         this.errors.update((m) => new Map(m).set(hitId, this.refusal(refused, picks.length)));
+        this.justRefused = hitId;
       }
       this.sending.set('');
       this.ctx.calls.busy.set(false);

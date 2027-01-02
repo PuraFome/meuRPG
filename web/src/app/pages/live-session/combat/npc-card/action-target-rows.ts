@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import type { Sided } from '../../../../core/combat/target-side';
+import { SideMark } from '../../../../shared/side-mark/side-mark';
 import { CheckBox } from '../../../../shared/check-box/check-box';
 
 /** One creature an action can go to: how far it is (`''` when not said) and whether that is beyond the action's distance. */
-export interface ActionTargetRow {
+export interface ActionTargetRow extends Sided {
   readonly id: string;
   readonly label: string;
   readonly note: string;
@@ -18,12 +20,15 @@ export interface ActionTargetRow {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-action-target-rows',
-  imports: [CheckBox, MatIconModule],
+  imports: [CheckBox, MatIconModule, SideMark],
   template: `
     <div class="targets" role="group" [attr.aria-labelledby]="headingId()">
       <p class="acts__sub" [id]="headingId()">{{ heading() }}</p>
       <ul class="targets__list">
         @for (r of rows(); track r.id) {
+          @if (r.head) {
+            <li><app-side-mark [head]="r.head" /></li>
+          }
           <li class="targets__row">
             <app-check-box
               [checked]="r.checked"
@@ -44,6 +49,7 @@ export interface ActionTargetRow {
                 <span class="squeezed"><mat-icon>compress</mat-icon>{{ r.squeezed }}</span>
               }
             </span>
+            <app-side-mark [said]="r.ofSide" aria-hidden="true" />
           </li>
         }
       </ul>
@@ -125,6 +131,6 @@ export class ActionTargetRows {
   readonly picked = output<string>();
 
   protected boxName(r: ActionTargetRow): string {
-    return ['Alvo: ' + r.label, r.note, r.squeezed].filter(Boolean).join(', ');
+    return ['Alvo: ' + r.label, r.ofSide, r.note, r.squeezed].filter(Boolean).join(', ');
   }
 }

@@ -8,6 +8,7 @@ import { CastingClient } from '../../core/casting/casting-client';
 import { CombatClient } from '../../core/combat/combat-client';
 import { SpellCatalog } from '../../core/combat/spell-catalog';
 import { TurnAlert } from '../../core/combat/turn-alert';
+import { HitNews } from '../../core/combat/hit-news';
 import { FreeDiceClient } from '../../core/free-dice/free-dice-client';
 import { FreeDiceState } from '../../core/free-dice/free-dice-state';
 import { ConversationClient } from '../../core/conversation/conversation-client';
@@ -26,6 +27,7 @@ import { TrapsClient } from '../../core/traps/traps-client';
 import { RollAnimator } from '../../shared/roll-overlay/roll-animator';
 import { SessionNotes } from '../../shell/session-notes/session-notes';
 import { CombatState } from '../../core/combat/combat-state';
+import { ReadMark } from '../../core/system/read-mark';
 import { DarkWatch } from '../../core/maps/dark-watch';
 import { FogView } from '../../core/maps/fog-view';
 import { MapState } from '../../core/maps/map-state';
@@ -39,6 +41,7 @@ import { ToastQueue } from '../../core/traps/toast-queue';
 import { TrapBoard } from '../../core/traps/trap-board';
 import { TreasureWatch } from '../../core/traps/treasure-text';
 import type { LiveSessionState } from './live-session-state';
+import { pageVisible } from './conversation/page-visible';
 import { freeRollShow } from './free-dice/free-roll-show';
 
 /** What the session page injects, handed to the plain classes it builds (they are not in the injection context). */
@@ -77,6 +80,7 @@ export interface LiveSessionServices {
   readonly familiarEyes: FamiliarEyesClient;
   /** Who has the master's Inspiração (RN-43): the page's own copy, read again on the stream's hints. */
   readonly favor: FavorState;
+  readonly readMark: ReadMark;
 }
 
 /** Reads every service of the page; call it in an injection context (a field initializer of the component). */
@@ -118,6 +122,7 @@ export function injectLiveSessionServices(): LiveSessionServices {
     turnAlert: inject(TurnAlert),
     familiarEyes: inject(FamiliarEyesClient),
     favor: inject(FavorState),
+    readMark: inject(ReadMark),
   };
 }
 
@@ -186,6 +191,9 @@ export class LiveSessionParts {
       },
       () => this.mapState.tokens(),
     );
+    // What hurt the player's own character: the strip and the turn card read it from the combat.
+    const visible = pageVisible(services.document, services.destroyRef);
+    new HitNews(visible, this.combat.ownHit, this.combat.corrected, this.combat.hurt);
     this.scene = new SceneState(
       () => services.sceneApi.get(state.campaignId()),
       () => state.isMaster(),
@@ -194,6 +202,7 @@ export class LiveSessionParts {
       services.conversationApi,
       () => state.campaignId(),
       services.userId,
+      services.readMark,
     );
     this.puzzles = new PuzzleSessionState(
       services.puzzlesApi,

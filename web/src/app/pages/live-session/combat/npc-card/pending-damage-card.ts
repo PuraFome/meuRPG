@@ -1,6 +1,8 @@
 import { rolledDice } from '../../../../core/combat/damage-parts';
 import { partsFlat, splitFields, typedBonusLine } from '../../../../core/combat/typed-fields';
 import { damageWords } from '../../../../core/combat/damage-cards';
+import { temporaryTakenWords } from '../../../../core/combat/own-hit';
+import { temporaryTail } from '../adjust-npc/adjust-words';
 import { amountIgnoring } from '../../../../core/combat/amount-ignoring';
 import { weaponAlone } from '../../../../core/combat/second-creature';
 import {
@@ -93,6 +95,8 @@ function plainLine(
 export interface DamageOutcome {
   readonly pending: PendingDamage;
   readonly done: string;
+  /** The target's hit points after it (`hitPointsText`). */
+  readonly hp?: string;
   readonly after?: Encounter;
 }
 
@@ -103,25 +107,29 @@ export interface AttackLine {
   readonly hp: string;
 }
 
-/** "Toren: 5 de 33 PV", or `''` when the reader has no hit points of the target. */
-export function hitPointsText(target: Combatant | undefined): string {
-  return target?.hitPointsMax === undefined
-    ? ''
-    : `${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV`;
+/** "Toren: 5 de 33 PV · 3 temporários", or `''` when the reader has no hit points of the target. `had`: it had temporary ones. */
+export function hitPointsText(target: Combatant | undefined, had = false): string {
+  if (target?.hitPointsMax === undefined) {
+    return '';
+  }
+  const tail = temporaryTail(target.hitPointsTemporary ?? 0, had);
+  return `${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV${tail}`;
 }
 
-/** "Dano de 13 aplicado.", "Cura de 8 aplicada.", or the master's own number beside what the die gave. */
+/** "Dano de 13 aplicado.", "Cura de 8 aplicada.", with what the temporary hit points took, or the master's own number beside what the die gave. */
 export function appliedText(
   healing: boolean,
   done: number,
   rolled: number,
+  taken = 0,
   typed?: number,
 ): string {
   const words = damageWords(healing);
   const plural = healing || done === 1 ? words.applied : 'aplicados';
+  const temporary = temporaryTakenWords(done, taken);
   return typed === undefined || typed === rolled
-    ? `${words.title} de ${done} ${words.applied}.`
-    : `${done} de ${words.noun} ${plural} (o dado deu ${rolled}).`;
+    ? `${words.title} de ${done} ${words.applied}${temporary}.`
+    : `${done} de ${words.noun} ${plural}${temporary} (o dado deu ${rolled}).`;
 }
 
 /** The target's hit points before and after a healing: up to the maximum, the beast's in Wild Shape. */

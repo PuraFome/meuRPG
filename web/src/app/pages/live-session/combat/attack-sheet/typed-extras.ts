@@ -32,6 +32,24 @@ export function typedFormulaOf(
   return { text: `${d20}${mod}${text} = ${total}`, total };
 }
 
+/** The live total of a d20 typed with extra dice: it waits for every one, then counts each with its sign. */
+export function totalWithExtras(
+  extra: {
+    fields: () => readonly { readonly sign: number }[];
+    faces: () => readonly (number | null)[];
+  },
+  bonus: number,
+) {
+  const typed = typedExtrasOf(extra.fields(), extra.faces());
+  return {
+    waiting: extra.fields().length > 0 && typed === null,
+    /** The bonus and the dice, for a total of two d20. */
+    modifier: bonus + extrasSum(typed),
+    /** The sum written out, for a total of one d20; `null` with no dice. */
+    formula: typed ? (d20: number) => typedFormulaOf(d20, bonus, typed) : null,
+  };
+}
+
 /** The signed sum of the extra dice. */
 export function extrasSum(extras: readonly TypedExtra[] | null): number {
   return extras?.reduce((n, e) => n + e.sign * e.face, 0) ?? 0;

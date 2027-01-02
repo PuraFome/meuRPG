@@ -7,7 +7,7 @@
     <ol class="strip__list">
       @for (c of flat(); track c.id) {
         <li [class.mo-turn]="current(c) || inTurn(c)">
-          <button type="button" class="strip__token" [attr.aria-label]="headName(c, takes(c))" (click)="openFromStrip(c.id)">
+          <button type="button" class="strip__token" [attr.aria-label]="headName(c, takes(c)) + ', ' + initial(c)" (click)="openFromStrip(c.id)">
             <app-combatant-token
               [initial]="initial(c)"
               [npc]="npc(c)"
@@ -136,7 +136,7 @@
         </span>
         <span class="row__hp">
           @if (pool(c); as hp) {
-            <span class="row__hp-n">{{ hp.current }}<span class="row__hp-of">/{{ hp.max }}</span>@if (aid(c) > 0) {<span class="row__aid">{{ aidTag(aid(c)) }}</span>}</span>
+            <span class="row__hp-n"><span class="row__temp">{{ hp.temporary }}</span>{{ hp.current }}<span class="row__hp-of">/{{ hp.max }}</span>@if (aid(c) > 0) {<span class="row__aid">{{ aidTag(aid(c)) }}</span>}</span>
             <span
               class="row__bar"
               role="img"

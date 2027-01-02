@@ -96,12 +96,14 @@
       <app-extra-dice class="extra" [fields]="extra.fields()" [(faces)]="extra.faces" />
     }
     @if (pair()) {
-      <p class="note" role="status"><mat-icon aria-hidden="true">info</mat-icon>Esta rolagem leva 2 d20, com vantagem ou desvantagem. Digite os dois dados.</p>
+      @if (pairAsked()) {
+        <p class="note" role="status"><mat-icon aria-hidden="true">info</mat-icon>Esta rolagem leva 2 d20, com vantagem ou desvantagem. Digite os dois dados.</p>
+      }
       <app-multi-roll
         [fields]="pairFields"
         [canApp]="canApp"
-        [canType]="true"
-        [preferApp]="false"
+        [canType]="canType"
+        [preferApp]="preferApp"
         hint="Role os dois d20 e digite cada número (1 a 20), sem o bônus."
         [busy]="busy()"
         [(typing)]="typing"
@@ -122,6 +124,7 @@
       [sticky]="true"
       [inlineError]="true"
       [compact]="short()"
+      [(text)]="typedFace"
       [(typing)]="typing"
       (app)="rollWith({ inApp: true })"
       (typed)="rollWith({ face: $event })"

@@ -30,6 +30,7 @@ describe('CombatMasterMap', () => {
       targeting: { mode: { marks: none, mapNote: none } },
       acting: none,
       sunPainting: signal(false),
+      mapAim: signal(null),
       unplaced: empty,
       busy: none,
       noRoom: () => new Set<string>(),

@@ -14,23 +14,23 @@ import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import {
   DFT_PER_SQUARE,
   type Square,
-  squareAt,
   squareCenter,
   stepSquare,
 } from '../../core/combat/combat-grid';
 import { clampCorner, spaceSide } from '../../core/combat/space';
+import { areaLine } from '../area-picker/area-moves';
 import { type Chosen, ChosenFrame } from './chosen-frame';
+import { boardOf, frameOf, listedText, squareIn } from './map-window';
 import type { DoorSquare, MapLayers } from '../../core/maps/layers';
-import { conditionTags } from '../../core/combat/conditions';
 import { combatantInitial, isPlayer } from '../../core/combat/combat-view';
 import { isCreature } from '../../core/combat/creature-names';
 import { CombatantToken } from '../combatant-token/combatant-token';
-import type { Vision } from '../../core/maps/vision';
+import { fightWindow, type SquareWindow, type Vision } from '../../core/maps/vision';
 import { FogBase } from '../fog-map/fog-base';
 import { DoorPicks } from '../map-layers/door-picks';
 import { MapLayersOverlay } from '../map-layers/map-layers';
 import { gridPath, watchUnit } from './measure-unit';
-import { type PickMark, type PickNote, PickLayer } from './pick-layer';
+import { type MapAim, type PickMark, type PickNote, PickLayer } from './pick-layer';
 import { pillSide } from './pill-side';
 import { centreOf, drawnSide, hitBoxes, standingSquares, tokenBox } from './space-box';
 import { type DragRules, type RefusedSpace, SpaceHold, type SpaceHeld } from './space-hold';
@@ -72,6 +72,8 @@ export interface DraggedMark {
 
 export interface TokenDrop extends Square {
   readonly id: string;
+  /** In a window: a square of the space is not seen, in the grid or past it. */
+  readonly unseen?: true;
 }
 
 /**
@@ -128,6 +130,11 @@ export class CombatMap {
   readonly layers = input<MapLayers | null>(null);
   /** A player's map with the fog of war on (MR-036, E9-03): what they see, drawn with the tiles the server made for them in place of the image. */
   readonly fog = input<Vision | null>(null);
+  /** A window of squares that is the map's frame in place of the grid, past its edge too (a player on a map with fog:
+   * `fightWindow`). Squares outside the grid are black, like the ones not seen. */
+  readonly view = input<SquareWindow | null>(null);
+  /** The map works the window out itself, from its fog and combatants ("Ver mapa"). */
+  readonly windowed = input(false);
   readonly offers = input<readonly OfferMark[]>([]);
   readonly chosen = input<Chosen | null>(null);
   /** Where the creature the mover drags ends up if the mover goes to the chosen square: a dashed token (W7-X). */
@@ -142,6 +149,7 @@ export class CombatMap {
   readonly pickSquares = input(false);
   /** The player chooses a target on the map (C7-04): the creatures offered are ringed buttons, the ones that cannot be chosen dimmed. */
   readonly pick = input<readonly PickMark[] | null>(null);
+  readonly aim = input<MapAim | null>(null);
   /** Why the creature the player tapped cannot be the target, as a chip over the map. */
   readonly pickNote = input<PickNote | null>(null);
   /** Side of one square in pixels; `null` fits the map to its container. */
@@ -150,6 +158,9 @@ export class CombatMap {
   readonly doorPicks = input(false);
   /** The "Vez" word above the one on turn: left out where the page is about one mover (the "Mover" page). */
   readonly showTurn = input(true);
+  /** A square picker's map: a tap on any token chooses its square, `hintId` describes the map, and with `sides` the line runs
+   * from side to side of the two squares. */
+  readonly squarePicker = input<{ readonly hintId: string; readonly sides: boolean } | null>(null);
 
   /** A drop the server refused for want of room: the outline stays where it was let go. */
   readonly refused = input<RefusedSpace | null>(null);
@@ -176,7 +187,14 @@ export class CombatMap {
   /** Whether the first load of the fog map is still going (a tile that arrives later is not a load). */
   readonly fogLoadingChange = output<boolean>();
 
-  private readonly surface = viewChild.required<ElementRef<HTMLElement>>('surface');
+  readonly shownView = computed(() =>
+    this.windowed() ? fightWindow(this.fog(), this.combatants(), this.isMaster()) : this.view(),
+  );
+  /** The squares the frame shows, and where the grid's drawing lies in a window. */
+  protected readonly win = computed(() => frameOf(this.shownView(), this.columns(), this.rows()));
+  protected readonly board = computed(() => boardOf(this.shownView(), this.columns(), this.rows()));
+
+  private readonly surface = viewChild<ElementRef<HTMLElement>>('surface');
 
   /** The token under the pointer while it is dragged, and where. */
   protected readonly drag = signal<TokenDrop | null>(null);
@@ -195,6 +213,8 @@ export class CombatMap {
     master: () => this.isMaster(),
     combatants: () => this.combatants(),
     grid: () => ({ columns: this.columns(), rows: this.rows() }),
+    frame: () => this.win(),
+    windowFog: () => (this.shownView() ? this.fog() : null),
     layers: () => this.layers(),
     drag: () => this.drag(),
     cursor: () => this.cursor(),
@@ -203,24 +223,26 @@ export class CombatMap {
     rules: () => this.dragRules(),
     chosen: () => this.chosen()?.space ?? null,
   });
-  private readonly surfaceEl = viewChild<ElementRef<HTMLElement>>('surface');
   protected readonly layer = new PickLayer(
     () => this.pick(),
     () => this.pickNote(),
     () => this.shown(),
-    () => ({ columns: this.columns(), rows: this.rows() }),
+    () => ({ columns: this.columns(), rows: this.rows(), view: this.win() }),
     watchUnit(
-      () => this.surfaceEl()?.nativeElement,
-      () => this.columns(),
+      () => this.surface()?.nativeElement,
+      () => this.win().cols,
     ),
     (c) => this.box(c),
   );
-  protected readonly aspect = computed(() => `${this.image().width} / ${this.image().height}`);
+  protected readonly aspect = computed(() => {
+    const v = this.shownView();
+    return v ? `${v.cols} / ${v.rows}` : `${this.image().width} / ${this.image().height}`;
+  });
   protected readonly widthPx = computed(() => {
     const cell = this.cellPx();
-    return cell ? cell * this.columns() : null;
+    return cell ? cell * this.win().cols : null;
   });
-  protected readonly gridPath = computed(() => gridPath(this.columns(), this.rows()));
+  protected readonly gridPath = computed(() => gridPath(this.win()));
   /** The squares the reach tints (the server's list). */
   protected readonly reachCells = computed<readonly Square[]>(() => this.reach()?.squares ?? []);
   /** The circle of the movement left, in squares (a square straight is 50 tenths of a foot). */
@@ -256,9 +278,8 @@ export class CombatMap {
     if (!frame || !token) {
       return null;
     }
-    const from = squareCenter(token, this.columns(), this.rows());
-    const to = squareCenter(frame.square, this.columns(), this.rows());
-    return { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+    const sides = this.squarePicker()?.sides;
+    return areaLine(token, frame.square, this.columns(), this.rows(), sides, this.win().row);
   });
 
   /** A forced drag in progress: the square the token left, and the line from it to where it is now. */
@@ -283,14 +304,7 @@ export class CombatMap {
   });
 
   protected readonly listed = computed(() =>
-    this.shown().map((c) => ({
-      id: c.id,
-      text: [
-        `${c.label}, coluna ${c.col + 1}, linha ${c.row + 1}`,
-        ...conditionTags(c),
-        ...(c.squeezed ? ['Espremido'] : []),
-      ].join(', '),
-    })),
+    this.shown().map((c) => ({ id: c.id, text: listedText(c, this.shownView()) })),
   );
 
   protected readonly canMove = computed(
@@ -305,9 +319,10 @@ export class CombatMap {
   protected costAbove(at: Square): boolean {
     const door = (row: number) =>
       (this.layers()?.doors ?? []).some((d) => d.col === at.col && d.row === row);
-    const belowFree = at.row + 2 < this.rows() && !door(at.row + 1);
-    const aboveFree = at.row > 0 && !door(at.row - 1);
-    return !belowFree && (aboveFree || at.row + 2 >= this.rows());
+    const { row, rows } = this.win();
+    const belowFree = at.row + 2 < row + rows && !door(at.row + 1);
+    const aboveFree = at.row > row && !door(at.row - 1);
+    return !belowFree && (aboveFree || at.row + 2 >= row + rows);
   }
 
   protected initial(c: Combatant): string {
@@ -372,7 +387,8 @@ export class CombatMap {
     const at = { col: Math.floor(box.col), row: Math.floor(box.row) };
     const own = new Set(this.cells(c));
     const taken = new Set([...this.occupied()].filter((cell) => !own.has(cell)));
-    return pillSide(at, box.span, taken, this.columns(), this.rows());
+    const map = this.win();
+    return pillSide(at, box.span, taken, map.cols, map.rows, map);
   }
 
   protected left(s: Square): number {
@@ -400,13 +416,7 @@ export class CombatMap {
   // ---- pointer ----
 
   private squareUnder(event: PointerEvent | MouseEvent): Square {
-    const rect = this.surface().nativeElement.getBoundingClientRect();
-    return squareAt(
-      (event.clientX - rect.left) / rect.width,
-      (event.clientY - rect.top) / rect.height,
-      this.columns(),
-      this.rows(),
-    );
+    return squareIn(this.win(), this.surface()!.nativeElement, event);
   }
 
   protected onPointerDown(event: PointerEvent): void {
@@ -418,7 +428,7 @@ export class CombatMap {
     this.picked.set(token.id);
     const grab = this.space.grabbed(token, this.squareUnder(event));
     this.dragging = { id: token.id, moved: false, pointer: event.pointerId, grab };
-    this.surface().nativeElement.setPointerCapture?.(event.pointerId);
+    this.surface()?.nativeElement.setPointerCapture?.(event.pointerId);
   }
 
   protected onPointerMove(event: PointerEvent): void {
@@ -438,8 +448,14 @@ export class CombatMap {
     }
     const drop = this.drag();
     this.drag.set(null);
-    if (event.type === 'pointerup' && d.moved && drop && !this.space.inPlace(drop)) {
-      this.tokenDrop.emit(drop);
+    if (event.type === 'pointerup' && d.moved && drop) {
+      this.letGo(drop);
+    }
+  }
+
+  private letGo(at: TokenDrop): void {
+    if (!this.space.inPlace(at)) {
+      this.tokenDrop.emit(this.space.unseen(at) ? { ...at, unseen: true } : at);
     }
   }
 
@@ -451,9 +467,9 @@ export class CombatMap {
   }
 
   protected onClick(event: MouseEvent): void {
-    // The mover's own token is its square (a creature in the air lands on it); another token is not a choice.
+    // The mover's own token is its square; another creature's is a choice only for a square picker.
     const token = (event.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset['id'];
-    if (!this.pickSquares() || (token && token !== this.ownMoveId())) {
+    if (!this.pickSquares() || (!this.squarePicker() && token && token !== this.ownMoveId())) {
       return;
     }
     this.choose.emit(this.squareUnder(event));
@@ -493,9 +509,7 @@ export class CombatMap {
     // A big creature outlined from whoever is on turn drops with no click before.
     const id = this.space.held()?.id ?? this.picked() ?? this.ownMoveId();
     if (cursor && id) {
-      if (!this.space.inPlace({ id, ...cursor })) {
-        this.tokenDrop.emit({ id, ...cursor });
-      }
+      this.letGo({ id, ...cursor });
       this.cursor.set(null);
     }
   }
@@ -511,8 +525,10 @@ export class CombatMap {
     // The space of a big creature stops at the edge.
     const mover = this.shown().find((c) => c.id === this.keyboardId());
     const side = mover ? spaceSide(mover) : 1;
-    const step = stepSquare(base, key, this.columns(), this.rows());
-    const next = clampCorner(step, side, this.columns(), this.rows());
+    const { col, row, cols, rows } = this.win();
+    const within = { col: base.col - col, row: base.row - row };
+    const step = clampCorner(stepSquare(within, key, cols, rows), side, cols, rows);
+    const next = { col: step.col + col, row: step.row + row };
     if (this.pickSquares()) {
       this.choose.emit(next);
     } else {

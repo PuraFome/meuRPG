@@ -307,8 +307,9 @@ func (s *Service) armorWithSpells(ctx context.Context, q *playdb.Queries, _, cha
 // the character concentrates on: the cast and the Constitution saving throw DC to keep it
 // (0: no save, the concentration is over).
 type concentrationCheck struct {
-	castID string
-	dc     int32
+	castID    string
+	dc        int32
+	corrected bool // of a retry: the event says the first call changed the hit points
 }
 
 // concentrationAfter looks at a correction of a character's hit points, or a trap's damage, made

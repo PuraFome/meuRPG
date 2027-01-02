@@ -166,8 +166,8 @@ func (s *Service) nameActions(ctx context.Context, campaignID string, v combatVi
 }
 
 // decorate adds to a pending damage what its event knows and the row does not:
-// the concentration DC (for the master and the target's own player) and the
-// death save failures a damage at 0 caused.
+// the concentration DC (for the master and the target's own player), the
+// death save failures a damage at 0 caused and what the temporary hit points took.
 func decorate(p *playv1.PendingDamage, ev actionEvent, v combatViewer, owner func(targetID string) (playdb.Combatant, bool)) {
 	if p == nil {
 		return
@@ -175,7 +175,7 @@ func decorate(p *playv1.PendingDamage, ev actionEvent, v combatViewer, owner fun
 	var dc int32
 	if p.GetId() == ev.Pending {
 		dc = ev.ConcentrationDC
-		p.DeathFailuresAdded = ev.FailuresAdded
+		p.DeathFailuresAdded, p.TemporaryTaken = ev.FailuresAdded, ev.TemporaryTaken
 		if t, ok := owner(p.GetTargetId()); ok && v.hiddenFrom(ev.DeathHidden, t) { // RN-24: the owner's and the master's
 			p.DeathFailuresAdded = 0
 		}

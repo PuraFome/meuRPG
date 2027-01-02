@@ -1,3 +1,4 @@
+import { followWaits } from './combat-view-waits';
 import {
   afterNextRender,
   computed,
@@ -19,12 +20,14 @@ import {
   type PendingDamage,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
+import { waitingQuestion } from '../../../core/combat/waiting-question';
 import { endLossLine } from '../../../core/combat/end-loss';
 import { removeErrorWords } from '../../../core/combat/take-out-errors';
 import { focusOpenTab } from './area-turn-notice/area-turn-notice';
 import { CombatItems } from './combat-items';
 import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
 import { focusAfterRider, focusLost } from './hit-rider/rider-focus';
+import { followRefusals } from './follow-refusals';
 import { actionName } from './combat-take';
 import { creatureRefusal, creatureRefusalFor } from '../../../core/combat/commanded-words';
 import { textActionWarned, standUpWarned } from './commanded-warned';
@@ -49,9 +52,13 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     note: (text) => this.actionNote.set(text),
     onTurnPanel: () => !this.isMaster() && this.myTurn() && !this.ownDown() && !this.creatureTab(),
   });
+  /** A sheet with something unsent closed with its turn: said in the same notice. */
+  protected turnPassed(): void {
+    this.featureRiders.gone.turnPassed();
+  }
   /** "Entendi" on a rider's notice: its button leaves with it, and the focus goes on. */
-  protected dismissGone(id: string): void {
-    this.featureRiders.dismiss(id);
+  protected dismissGone(): void {
+    this.featureRiders.gone.clear();
     afterNextRender(
       () => {
         if (focusLost(document)) {
@@ -204,6 +211,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     offerMarks: this.offerMarks,
     acting: this.acting,
     sunPainting: this.sunPainting,
+    mapAim: this.mapAim,
     unplaced: this.unplaced,
     noRoom: this.placing.noRoom,
     onBattlePoint: this.onBattlePoint,
@@ -282,6 +290,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     initiative: this.initiative,
     refreshed: this.refreshed,
     sessionNumber: this.sessionNumber,
+    offline: this.offline,
     traps: this.traps,
     chat: this.chat,
     stickyTurn: this.stickyTurn,
@@ -365,12 +374,53 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');
 
+  /** "Responder" from another tab: opens again what waits, in the order of the strip's title (`pageQuestion`). */
+  answerAsked(): void {
+    if (waitingQuestion(this.encounter())) {
+      this.sheets.reactions.openAgain();
+      this.sheets.opportunities.openAgain();
+    } else if (this.contest.pending().length > 0) {
+      this.contest.answerPending();
+    } else {
+      this.openHeldRoll();
+    }
+  }
+
   constructor() {
     super();
+    followWaits({
+      isMaster: () => this.isMaster(),
+      encounter: this.encounter,
+      contests: this.contest.contests.contests,
+      state: () => this.state(),
+    });
     // What a use said is not carried into the next turn.
     effect(() => {
       this.turnOf();
       untracked(() => this.items.forgetNotice());
+    });
+    // A notice that leaves by itself with the focus in it sends it where "Entendi" does. This runs before the DOM drops it.
+    effect(() => {
+      const left = !this.featureRiders.gone.text();
+      if (left && document.activeElement?.closest('[data-testid="rider-gone"]')) {
+        untracked(() => this.dismissGone());
+      }
+    });
+    // A refusal of the past leaves the page, with the copies of it beside the initiative card and on the "Mover" page.
+    followRefusals({
+      calls: this.calls,
+      encounter: () => this.encounter(),
+      isMaster: () => this.isMaster(),
+      due: () => this.due(),
+      options: () => this.options(),
+      creatureOptions: () => this.creatureOptions.data(),
+      ownPendingRoll: () => this.ownPendingRoll(),
+      optionsRead: () =>
+        !!this.turn.data() &&
+        !this.turn.settling() &&
+        this.turn.revision() >= (this.encounter()?.revision ?? 0),
+      cardRefusal: this.initiative.refused,
+      moveError: this.moves.moveError,
     });
   }
 }

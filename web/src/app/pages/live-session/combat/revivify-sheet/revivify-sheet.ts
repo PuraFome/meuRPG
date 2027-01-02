@@ -55,6 +55,8 @@ import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
+import { waitStanding } from '../../../../shared/sheet/wait-standing';
 
 /** What the page hands the Revivificar sheet. */
 export interface RevivifySheetData {
@@ -218,6 +220,18 @@ export class RevivifySheet {
   private seq = 0;
 
   constructor() {
+    sheetStands(
+      () => {
+        if (this.busy()) {
+          return 'waits';
+        }
+        if (this.lines() || this.denied()) {
+          return 'result';
+        }
+        return waitStanding(this.wait) ?? (this.waiting() ? 'waits' : 'unsent');
+      },
+      () => this.close(),
+    );
     followCastWait(this.wait, {
       master: !!this.data.combat?.master,
       close: () => this.sheet.close(false),

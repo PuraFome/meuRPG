@@ -17,7 +17,7 @@ import { MatIconModule } from '@angular/material/icon';
 /** What a count says (C6-10): `wait`, amber, something waits for the person; `news`, grená, new messages; `count`, neutral, how many there are. */
 export type TabTone = 'wait' | 'news' | 'count';
 
-/** More tabs than this and a narrow list drops the icons (or, with `collapseInactive`, the words of the tabs not chosen), so each count stays whole. */
+/** More tabs than this and a narrow list drops the icons, so each count stays whole. */
 const MANY_TABS = 3;
 
 /** The edge fade of a list that scrolls sideways, and how near the edge the fade starts. */
@@ -34,6 +34,8 @@ export interface TabItem {
   readonly tone?: TabTone;
   /** The count in words, appended to the tab's name ("3 mensagens novas"): the name is "Conversa 3, 3 mensagens novas". */
   readonly words?: string;
+  /** The whole name, when label and count do not make it ("Ações, sua vez"). */
+  readonly name?: string;
 }
 
 /** The id of a tab's button, and of its panel, for a list named `prefix`: the panels wire `aria-labelledby` and `aria-controls` with these. */
@@ -52,7 +54,7 @@ export const tabPanelId = (prefix: string, id: string): string => `${prefix}-pan
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="tl-wrap" [class.tl-wrap--start]="fadeStart()" [class.tl-wrap--end]="fadeEnd()">
-    <div #list class="tl" role="tablist" [class.tl--compact]="compact()" [class.tl--collapse]="collapseInactive()" [class.tl--many]="tabs().length > MANY_TABS" [attr.aria-label]="label()" (scroll)="measure()">
+    <div #list class="tl" role="tablist" [class.tl--compact]="compact()" [class.tl--many]="tabs().length > MANY_TABS" [attr.aria-label]="label()" (scroll)="measure()">
       @for (t of tabs(); track t.id) {
         <button
           #tab
@@ -61,7 +63,6 @@ export const tabPanelId = (prefix: string, id: string): string => `${prefix}-pan
           class="tl__tab"
           [id]="idOf(t.id)"
           [class.tl__tab--on]="t.id === current()"
-          [class.tl__tab--icon]="!!t.icon"
           [attr.aria-selected]="t.id === current()"
           [attr.aria-controls]="panelOf(t.id)"
           [attr.aria-label]="nameOf(t)"
@@ -95,11 +96,6 @@ export class TabList {
   readonly selected = model('');
   /** The narrow look of a list that does not fit a phone: smaller type and padding, so more tabs show. */
   readonly compact = input(false);
-  /**
-   * With more than three tabs in a room under 480px, a tab that has an icon and is not the chosen one is its icon and its count (48 px
-   * high, the word in its accessible name), and the chosen one keeps its word. Off by default: a list of words stays words.
-   */
-  readonly collapseInactive = input(false);
 
   /** More tabs lie beyond the left or the right edge: the fade says so. */
   protected readonly MANY_TABS = MANY_TABS;
@@ -188,9 +184,8 @@ export class TabList {
 
   protected nameOf(tab: TabItem): string | null {
     // The name starts with what the eye reads, label and count ("Ataques 3"), so a voice command matches (WCAG 2.5.3).
-    return tab.words
-      ? `${tab.badge ? `${tab.label} ${tab.badge}` : tab.label}, ${tab.words}`
-      : null;
+    const counted = tab.badge ? `${tab.label} ${tab.badge}` : tab.label;
+    return tab.name ?? (tab.words ? `${counted}, ${tab.words}` : null);
   }
 
   protected select(id: string): void {

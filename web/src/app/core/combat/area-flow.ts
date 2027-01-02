@@ -84,6 +84,8 @@ export class AreaFlow {
   readonly error = signal('');
   /** The square the server refused because a creature holds it, until another is placed; `error` says so. */
   readonly refused = signal<Square | null>(null);
+  /** The refusal came from the cast's button, not from a tap on the map. */
+  readonly byCast = signal(false);
   /** The wall being laid (Wall of Fire: shape, direction, length, side), sent with every preview and with the cast; `null`
    * for any other area. It changes only while the map step is open. */
   readonly wall = signal<WallChoice | null>(null);
@@ -163,6 +165,7 @@ export class AreaFlow {
     this.preview.set(null);
     this.error.set('');
     this.refused.set(null);
+    this.byCast.set(false);
     if (pick) {
       void this.load();
     } else {
@@ -262,6 +265,7 @@ export class AreaFlow {
       return false;
     }
     this.seq++;
+    this.byCast.set(true);
     this.loading.set(false);
     this.step.set('place');
     return true;

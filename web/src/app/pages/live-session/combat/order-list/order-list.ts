@@ -56,7 +56,7 @@ import { InitiativeFocus } from './initiative-focus';
 import { canRemove, leaveQuestion } from './remove-words';
 import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
 import { holdsReadied } from '../../../../core/combat/ready-card';
-import { type Pool, combatPool } from '../../../../core/combat/form-pool';
+import { combatPool } from '../../../../core/combat/form-pool';
 import { coverMark, coverText } from '../../../../core/combat/cover';
 import { article } from '../../../../core/combat/combat-log';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
@@ -78,6 +78,7 @@ import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
 import { isDown, isDying, closedLine, rowFacts, sumShield } from './row-words';
 import { conditionsSaid, headName, rowTags } from './head-words';
+import { rowPool } from './row-hit-points';
 import { pageDown, rowsBelow } from './rows-below';
 import { TurnRow } from './turn-row';
 import { ShieldWatch } from './shield-watch';
@@ -403,9 +404,7 @@ export class OrderList {
   protected readonly article = article;
 
   /** The hit points the row shows: the beast's in a form, the character's otherwise; empty when the viewer has none (RN-20). */
-  protected pool(c: Combatant): Pool | null {
-    return combatPool(c);
-  }
+  protected readonly pool = rowPool;
 
   protected percent(c: Combatant): number {
     const pool = combatPool(c);

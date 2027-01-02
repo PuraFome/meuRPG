@@ -4,6 +4,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import {
   WatchGameSessionResponse_CharacterInfusionsChangedSchema,
   WatchGameSessionResponse_TableScreenChangedSchema,
+  WatchGameSessionResponse_VitalsChangedSchema,
 } from '../../../gen/meurpg/play/v1/play_pb';
 import { toLiveEvent } from './live-event-map';
 
@@ -47,5 +48,21 @@ describe('toLiveEvent: character_infusions_changed', () => {
       kind: 'characterChanged',
       characterId: 'c1',
     });
+  });
+});
+
+describe('toLiveEvent: vitals_changed', () => {
+  const map = (corrected: boolean) =>
+    toLiveEvent({
+      case: 'vitalsChanged',
+      value: create(WatchGameSessionResponse_VitalsChangedSchema, {
+        vitals: { characterId: 'c1' },
+        corrected,
+      }),
+    });
+
+  it("carries the master's correction, and nothing of one for any other change (#1920)", () => {
+    expect(map(true)).toMatchObject({ kind: 'vitals', corrected: true });
+    expect(map(false)).not.toHaveProperty('corrected', true);
   });
 });

@@ -3,8 +3,10 @@ import type { Attack } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { joinDots, tight } from '../format/text';
 import { listing } from './cover';
 import { damageText } from './combat-options';
+import { saidName } from './combat-view';
 import { cantripAddsLine } from './cantrip-line';
 import { type TargetRule, pickLimit } from './cast-flow';
+import type { Sided } from './target-side';
 
 /**
  * Choosing the target on the map (C7-04, C7-05): the pure part. The rows are the ones the server already offers for the
@@ -13,7 +15,7 @@ import { type TargetRule, pickLimit } from './cast-flow';
  */
 
 /** A creature the map offers as a target: why it cannot be one (`''` when it can), and a word about a valid one. */
-export interface PickRow {
+export interface PickRow extends Sided {
   readonly id: string;
   readonly label: string;
   /** Why the creature cannot be chosen, short ("cobertura total", "fora de alcance"); `''` when it can. */
@@ -74,7 +76,7 @@ export function attackPickRows(
   return targets.map((t) => {
     const reason = reasonOf(t, master);
     const warn = warnOf(t, master);
-    const label = t.combatantId === casterId ? `${t.label} (você)` : t.label;
+    const label = t.combatantId === casterId ? `${t.label} (você)` : saidName(t);
     const note = reason || t.tooFar ? '' : farNote(t, attack);
     return { id: t.combatantId, label, reason, note, ...(warn ? { warn } : {}) };
   });
@@ -91,7 +93,7 @@ export function castPickRows(
     .filter((t) => self || t.combatantId !== casterId)
     .map((t) => ({
       id: t.combatantId,
-      label: t.combatantId === casterId ? `${t.label} (você)` : t.label,
+      label: t.combatantId === casterId ? `${t.label} (você)` : saidName(t),
       reason: reasonOf(t, master),
       ...(warnOf(t, master) ? { warn: warnOf(t, master) } : {}),
       note: '',
@@ -136,10 +138,33 @@ export function enough(rule: TargetRule, picks: readonly string[]): boolean {
 export interface PickWords {
   readonly title: string;
   readonly hint: string;
+  /** The side of the one picked, said in bold before the hint. */
+  readonly lead?: string;
+}
+
+/** The second sentence of the ask, when one of the attacker's own side is offered. */
+function alliesWords(sides: ReadonlyMap<string, string> | undefined): string {
+  return sides?.size ? ' Aliados ficam sem anel.' : '';
+}
+
+/** Said before the numbers, of one picked from the attacker's own side. */
+function sideLead(
+  label: string,
+  sides: ReadonlyMap<string, string> | undefined,
+  id: string,
+): { lead?: string } {
+  const side = sides?.get(id);
+  return side ? { lead: `${label} está ${side}.` } : {};
+}
+
+/** What is tapped to change the pick: where allies have no ring, "anel" would leave them out. */
+function swapped(foe: boolean): string {
+  return foe ? 'alvo' : 'anel';
 }
 
 /** What the bar says for the action `name`: the ask, the darts placed, or the target named before the roll. `detail` is
- * the attack's numbers ("+5 para acertar · 1d10 de fogo"); `foe` says "inimigo" (an attack) rather than "criatura". */
+ * the attack's numbers ("+5 para acertar · 1d10 de fogo"); `foe` says "inimigo" (what harms) rather than "criatura", and
+ * `sides` what each creature of the attacker's own side is said to be. */
 export function pickWords(i: {
   readonly name: string;
   readonly rule: TargetRule;
@@ -147,13 +172,14 @@ export function pickWords(i: {
   readonly labels: ReadonlyMap<string, string>;
   readonly detail: string;
   readonly foe: boolean;
+  readonly sides?: ReadonlyMap<string, string>;
 }): PickWords {
   const { name, rule, picks } = i;
   if (rule.kind === 'darts') {
     const unit = rule.rays ? ['raio', 'raios'] : ['dardo', 'dardos'];
     return {
       title: `${name} · ${picks.length} de ${rule.max} ${rule.max === 1 ? unit[0] : unit[1]}`,
-      hint: `Cada toque põe um ${unit[0]}; um alvo pode levar vários.`,
+      hint: `Cada toque põe um ${unit[0]}; um alvo pode levar vários.${alliesWords(i.sides)}`,
     };
   }
   // A spell of one target that the master may go past reads as a choice of one until a second creature is tapped.
@@ -172,15 +198,19 @@ export function pickWords(i: {
   if (first === undefined) {
     return {
       title: `Escolha o alvo · ${name}`,
-      hint: `Toque ${i.foe ? 'num inimigo' : 'numa criatura'} com anel.`,
+      hint: `Toque ${i.foe ? 'num inimigo' : 'numa criatura'} com anel.${alliesWords(i.sides)}`,
     };
   }
+  const label = i.labels.get(first) ?? '';
   return {
-    title: `${name} em ${i.labels.get(first) ?? ''}`,
+    title: `${name} em ${label}`,
+    ...sideLead(label, i.sides, first),
     hint: tight(
       [
         i.detail,
-        rule.kind === 'multi' ? 'toque de novo para tirar' : 'toque em outro anel para trocar',
+        rule.kind === 'multi'
+          ? 'toque de novo para tirar'
+          : `toque em outro ${swapped(i.foe)} para trocar`,
       ]
         .filter(Boolean)
         .join(' · '),

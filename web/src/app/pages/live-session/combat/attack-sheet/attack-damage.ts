@@ -1,5 +1,6 @@
 import { type Signal, computed } from '@angular/core';
 
+import { saidWith } from '../../../../core/combat/said-with';
 import { damageFormula, extraDiceOf } from '../../../../core/combat/combat-dice';
 import { criticalSentence, criticalSum, brutalTyped } from '../../../../core/combat/critical';
 import { isTradePart } from '../../../../core/combat/power-attack-trade';
@@ -138,8 +139,10 @@ export class AttackDamage {
   readonly appLabel = computed(() =>
     this.brutal() ? 'Rolar dano no app' : `Rolar ${this.dice()?.name ?? ''} no app`,
   );
-  readonly after = computed(() =>
-    afterDamageText(this.s.damage(), this.s.data.state.encounter(), this.targetLabel()),
+  /** What the damage did, as it was told: what befalls the target later is not this attack's. */
+  readonly after = saidWith(
+    () => this.s.damage(),
+    () => afterDamageText(this.s.damage(), this.s.data.state.encounter(), this.targetLabel()),
   );
   readonly defeated = computed(() => this.s.damage()?.targetDefeated ?? false);
   readonly label = computed(() => damageLabelOf(this.brutal(), this.dice(), this.name));

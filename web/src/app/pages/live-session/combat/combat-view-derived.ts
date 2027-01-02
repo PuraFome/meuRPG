@@ -1,4 +1,5 @@
 import { noticeOpenedDoors } from './door-notice';
+import { actionsTab } from './combat-view-waits';
 import { TemplateRef, computed, effect, input, output, signal, Directive } from '@angular/core';
 import {
   CombatLogKind,
@@ -204,8 +205,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
       if (encounterBlocked(err)?.reason === EncounterBlockedReason.WILD_SHAPE_ENDED) {
         this.stayEnded.set(true);
       }
-      this.error.set(combatErrorMessage(err, 'permanecer na forma'));
-      await this.calls.refreshAfter(err);
+      await this.calls.say(combatErrorMessage(err, 'permanecer na forma'), err);
     } finally {
       this.busy.set(false);
     }
@@ -235,7 +235,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
   protected readonly railTabItems = computed<readonly TabItem[]>(() => {
     const n = this.chatUnread();
     return [
-      { id: 'actions', label: 'Ações', icon: 'swords' },
+      actionsTab(this.encounter(), this.state()),
       ...(this.chat() !== null
         ? [
             {
@@ -351,8 +351,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
         this.state().apply(res.encounter);
       }
     } catch (err) {
-      this.error.set(combatErrorMessage(err, 'voltar à forma normal'));
-      await this.calls.refreshAfter(err);
+      await this.calls.say(combatErrorMessage(err, 'voltar à forma normal'), err);
     } finally {
       this.busy.set(false);
     }

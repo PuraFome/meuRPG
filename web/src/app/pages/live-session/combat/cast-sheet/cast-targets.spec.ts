@@ -243,3 +243,22 @@ describe('CastTargets: a squeezed target (#973)', () => {
     expect(labels.map((l) => !!l.querySelector('.squeezed'))).toEqual([false, true]);
   });
 });
+
+describe("CastTargets: the caster's own side", () => {
+  it('heads it, and marks each of its rows with the handshake, said in words', () => {
+    const fixture = TestBed.createComponent(CastTargets);
+    fixture.componentRef.setInput('rows', [
+      row('a', 'Goblin 1'),
+      { ...row('b', 'Brisa'), head: 'Do seu lado', ofSide: 'do seu lado' },
+    ]);
+    fixture.componentRef.setInput('rule', { kind: 'single', max: 1, min: 1 });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.side').length).toBe(1);
+    expect(el.querySelector('.side')!.textContent).toContain('Do seu lado');
+    const labels = [...el.querySelectorAll('label.target')].map((l) => l.textContent);
+    expect(labels[1]).toContain('do seu lado');
+    expect(labels[1]).toContain('handshake');
+    expect(labels[0]).not.toContain('handshake');
+  });
+});

@@ -18,6 +18,7 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { damageIn, fakeLog, logEntry } from '../../../../core/combat/undone-testing';
 import { textOf } from '../../../../core/format/text-testing';
 import { CastSheet, type CastSheetData } from './cast-sheet';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 
 const pensantus = (over: object = {}) =>
   combatant({ id: 'p', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true, ...over });
@@ -46,16 +47,18 @@ const cast = (status: 'AWAITING_ROLL' | 'APPLIED') =>
 async function open(over: Partial<CastSheetData> = {}, turn = 'p', owed = pending) {
   const state = new CombatState();
   let revision = 0;
-  const fight = (self: object = {}) =>
+  const listed = { now: [owed] };
+  const fight = (self: object = {}, current = turn) =>
     state.apply(
       encounter({
-        currentCombatantId: turn,
+        currentCombatantId: current,
         combatants: [pensantus(self), goblin],
         revision: ++revision,
       }),
     );
   fight({ actionUsed: true, reactionUsed: true });
   const { log, tell } = fakeLog();
+  const turnOptions = vi.fn(async () => ({ pendingDamages: listed.now }));
   const rollDamage = vi.fn(async (...args: unknown[]) => ({
     encounter: state.encounter(),
     pending: { ...owed, id: args[2] as string, status: PendingDamageStatus.APPLIED },
@@ -93,7 +96,7 @@ async function open(over: Partial<CastSheetData> = {}, turn = 'p', owed = pendin
       {
         provide: CombatClient,
         useValue: fakeCombatClient({
-          turnOptions: async () => ({ pendingDamages: [owed] }),
+          turnOptions,
           rollDamage,
         }),
       },
@@ -114,7 +117,7 @@ async function open(over: Partial<CastSheetData> = {}, turn = 'p', owed = pendin
     await draw();
   };
   const notice = () => textOf(el.querySelector('[data-testid=sheet-undone]'));
-  return { el, draw, fight, tell, notice, rollDamage, rollInApp };
+  return { el, draw, fight, listed, tell, notice, rollDamage, rollInApp, turnOptions };
 }
 
 describe('CastSheet: the master undoes', () => {
@@ -123,6 +126,7 @@ describe('CastSheet: the master undoes', () => {
   });
 
   it('says the cast was undone, with the action and the slot back', async () => {
+    const standing = watchStanding();
     const s = await open();
     s.tell(cast('AWAITING_ROLL'));
     await s.draw();
@@ -132,6 +136,8 @@ describe('CastSheet: the master undoes', () => {
     expect(s.notice()).toContain(
       'O mestre desfez esta magia. Sua ação e o espaço de 3º nível voltaram.',
     );
+    // The words stay readable: no turn closes the sheet under them.
+    expect(standing()).toBe('apart');
   });
 
   it('names no slot for a release, whose slot was spent when the spell was readied', async () => {
@@ -189,5 +195,43 @@ describe('CastSheet: the master undoes', () => {
     s.tell();
     await s.draw();
     expect(textOf(s.el.querySelector('app-undone-button button')!)).toBe('Fechar');
+  });
+
+  it('reads no options for a caster that left the fight, and goes on waiting for its damage', async () => {
+    const standing = watchStanding();
+    const s = await open({ casterId: 'gone' }, 'g1', { ...pending, attackerId: 'gone' });
+    s.fight({}, 'g1');
+    await s.draw();
+
+    expect(s.turnOptions).not.toHaveBeenCalled();
+    expect(standing()).toBe('waits');
+  });
+
+  it.each([
+    ['rolled it', [{ ...pending, status: PendingDamageStatus.ROLLED }]],
+    ['applied or discarded it', []],
+  ])('waits past the turn for a damage only while it does: the master %s', async (_, after) => {
+    const standing = watchStanding();
+    const s = await open();
+    s.fight({}, 'g1');
+    await s.draw();
+    expect(standing()).toBe('waits');
+
+    s.listed.now = after;
+    s.fight({}, 'g1');
+    await s.draw();
+
+    expect(standing()).toBe('settled');
+  });
+  it('tells the turn where it stands: unsent, waiting for its damage, then with its result', async () => {
+    const standing = watchStanding();
+    await open({ resume: undefined });
+    expect(standing()).toBe('unsent');
+    TestBed.resetTestingModule();
+
+    const later = await open();
+    expect(standing()).toBe('waits');
+    await later.rollInApp();
+    expect(standing()).toBe('result');
   });
 });

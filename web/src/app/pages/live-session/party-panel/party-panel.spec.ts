@@ -210,3 +210,30 @@ describe("PartyPanel: everyone's passive Perception, for the master", () => {
     expect(render([pensantusVitals()]).querySelector('.mo-passive')).toBeNull();
   });
 });
+
+describe('PartyPanel: a character at 0 hit points after a fight', () => {
+  const flat = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim();
+
+  function tags(deathSuccesses: number, deathFailures: number) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({}).overrideComponent(PartyPanel, {
+      remove: { imports: [SessionXp] },
+      add: { imports: [SessionXpStub] },
+    });
+    const fixture = TestBed.createComponent(PartyPanel);
+    fixture.componentRef.setInput('campaignId', 'camp');
+    fixture.componentRef.setInput('party', [
+      pensantusVitals({ hitPointsCurrent: 0, deathSuccesses, deathFailures }),
+    ]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return Array.from(el.querySelectorAll('.member__tags .mr-tag'), flat);
+  }
+
+  it('tells the master the stable from the dying, and the counts of the others', () => {
+    expect(tags(3, 0)).toEqual(['Estável']);
+    expect(tags(1, 3)).toEqual(['Morrendo · 3 falhas']);
+    expect(tags(1, 2)).toEqual(['Inconsciente · 1 sucesso, 2 falhas']);
+    expect(tags(0, 0)).toEqual(['Inconsciente']);
+  });
+});

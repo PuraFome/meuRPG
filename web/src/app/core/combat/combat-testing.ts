@@ -62,6 +62,7 @@ export function combatant(over: Partial<Combatant> & { id: string; label: string
     limitedActions: [],
     concentrationSpell: '',
     effects: [],
+    concentrationTargetIds: [],
     effectLabels: [],
     armorClassBonus: 0,
     hitPointsMaxBonus: 0,

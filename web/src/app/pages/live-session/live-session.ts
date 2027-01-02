@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { tableWaits } from '../../core/combat/waiting-question';
+import { TableStrip } from './table-strip/table-strip';
 import { MapPointKind } from '../../../gen/meurpg/maps/v1/maps_pb';
 import { type Encounter, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
 import { STREAM_REPLACED_TEXT } from '../../core/play/game-session-blocked';
@@ -19,6 +21,7 @@ import { applyVitals } from '../../core/play/vitals';
 import { setPageSubject } from '../../core/title/page-title';
 import { PHONE_QUERY, mediaQuery } from '../../shared/map-view/media-query';
 import { CombatLaunch } from './combat/combat-launch';
+import { CombatView } from './combat/combat-view';
 import { ConversationPanel } from './conversation/conversation-panel';
 import { ConversationSlot } from './conversation/conversation-slot';
 import { pageVisible } from './conversation/page-visible';
@@ -40,6 +43,7 @@ import { LiveSessionView } from './live-session-view';
 import { Moving } from './moving/moving';
 import { MovingView } from './moving/moving-view';
 import { ShownImageBlock } from './shown-image-block/shown-image-block';
+import { RECONNECTING, offlineWords } from './session-header/session-header';
 
 export { CALLING_NOTICE_MS };
 
@@ -71,7 +75,7 @@ const BADGE_MAX = 99;
   selector: 'app-live-session',
   // The conversation panel is named here, not in the shared list, so the compiler can see that only the
   // `@defer` block uses it and gives it a chunk of its own.
-  imports: [...LIVE_SESSION_IMPORTS, ConversationPanel],
+  imports: [...LIVE_SESSION_IMPORTS, ConversationPanel, TableStrip],
   // Who has the Inspiração is the root `FavorState`: the order list, the Grupo tab, the band and the roll sheets (built from the root
   // injector) read one state.
   templateUrl: './live-session.html',
@@ -147,7 +151,13 @@ export class LiveSession {
   });
   protected readonly ownEffects = this.view.ownEffects;
   /** The sign-in ended with the game on screen: the page stays and says it, inside a phone's chat while that covers it. */
-  private readonly signedOut = computed(() => this.services.auth.state().status === 'signed-out');
+  protected readonly signedOut = computed(() => this.services.auth.state().status === 'signed-out');
+  /** The header's words for a lost stream, for the fight in full screen, which draws no header; '' when all is well. */
+  protected readonly offline = computed(() => {
+    const s = this.state;
+    const words = offlineWords(s.streamReplaced(), s.lastUpdate(), this.slot.phone());
+    return ['reconnecting', 'paused'].includes(s.connection()) ? `${RECONNECTING} ${words}` : '';
+  });
   protected readonly noticeOnTop = computed(() => this.signedOut() && !this.slot.chatOpen());
   protected readonly noticeInChat = computed(() => this.signedOut() && this.slot.chatOpen());
   /** A line typed and not sent: signing in loads the page again and loses it. */
@@ -234,6 +244,20 @@ export class LiveSession {
     return !!this.combat.encounter()?.combatants.some((c) => c.characterId === characterId);
   }
 
+  /** What the table waits of the player (the pill of the first tab, the strip); nothing for the master. */
+  protected readonly waits = computed(() =>
+    this.state.isMaster()
+      ? null
+      : tableWaits(this.combat.encounter(), this.combat.asked(), this.combat.questions.onScreen()),
+  );
+  private readonly combatView = viewChild(CombatView);
+  /** "Jogar" and "Responder": the first tab, and the sheet of a question. */
+  protected goToTable(answer: boolean): void {
+    this.slot.choose('scene');
+    if (answer) {
+      this.combatView()?.answerAsked();
+    }
+  }
   /** The master's phone in a combat: "Grupo" is open (the party's panel shows, the combat waits behind it). */
   protected readonly combatGroup = signal(false);
   protected readonly combatGroupEnds = effect(() => {
@@ -324,7 +348,8 @@ export class LiveSession {
   });
   /** The player's rail says whether its "Conversa" tab is the open one (the slot counts the lines only while it is). */
   protected readonly railShownFollows = effect(() => {
-    const shown = this.playerRail() && this.slot.railTab() === 'chat';
+    // Until the fight is read, the rail may be about to become the combat's: the chat in it is not yet read.
+    const shown = this.playerRail() && this.combat.known() && this.slot.railTab() === 'chat';
     if (this.playerRail()) {
       this.slot.railShown.set(shown);
     }

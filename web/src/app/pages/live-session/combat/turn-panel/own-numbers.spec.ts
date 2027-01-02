@@ -25,6 +25,31 @@ describe('OwnNumbers', () => {
     expect(text).toContain('CA 17');
   });
 
+  it('says the temporary hit points apart, after the hit points, only while there are some', () => {
+    const { text, el } = render({ hitPoints: { current: 24, max: 24, temporary: 8 } }, {});
+    expect(text).toMatch(/PV 19 de 28 ?\+8 temporários/);
+    expect(el.querySelector('.num--temp')).not.toBeNull();
+    const none = render({ hitPoints: { current: 24, max: 24, temporary: 0 } });
+    expect(none.text).not.toContain('temporários');
+    // The combatant's number is the master's: it is read from nowhere else.
+    expect(render({}, { hitPointsTemporary: 5 }).text).not.toContain('temporários');
+  });
+
+  it('keeps a tag it has shown on the one row, as "+0", and drops it from the block', () => {
+    for (const block of [false, true]) {
+      const fixture = TestBed.createComponent(OwnNumbers);
+      const set = (name: string, value: unknown) => fixture.componentRef.setInput(name, value);
+      const tag = () => (fixture.nativeElement as HTMLElement).querySelector('.num--temp');
+      set('own', create(CombatantSchema, { hitPointsCurrent: 19, hitPointsMax: 28 }));
+      set('block', block);
+      set('hitPoints', { current: 19, max: 28, temporary: 3 });
+      fixture.detectChanges();
+      set('hitPoints', { current: 17, max: 28, temporary: 0 });
+      fixture.detectChanges();
+      expect(tag()?.textContent?.trim() ?? null).toBe(block ? null : '+0 temporários');
+    }
+  });
+
   it('shows the floor, and the shield added only above it', () => {
     const floor = { armorClassMin: 16, armorClassBonus: 5 };
     expect(render({ armorClass: 10 }, floor).text).toContain('CA 16');
@@ -86,5 +111,33 @@ describe('OwnNumbers', () => {
     expect(text).toContain('PV 7 de 11');
     expect(text).not.toContain('19 de 28');
     expect(text).toContain('CA 13');
+  });
+
+  // #1920: the player's card. The master's card uses the same line and takes nothing of it.
+  it("is no live region on the master's card, and has neither a hit nor the block", () => {
+    const { el } = render({ armorClass: 12 });
+    expect(el.getAttribute('role')).toBeNull();
+    expect(el.getAttribute('aria-atomic')).toBeNull();
+    expect(el.className).not.toMatch(/block|hurt|player/);
+    expect(el.querySelector('.num--hit')).toBeNull();
+  });
+
+  const full = 'O Lobo Sombrio acertou você: 7 de dano cortante.';
+  const short = '7 de dano do Lobo Sombrio';
+  const hurt = { id: '1', text: full, short };
+
+  it('shows the short form on the line, and gives a screen reader the whole sentence, once', () => {
+    const { el } = render({ armorClass: 12, hurt });
+    const seen = el.querySelector('.num--hit [aria-hidden=true]');
+    expect(seen?.textContent?.trim()).toBe(short);
+    expect(el.querySelector('.num--hit .mr-visually-hidden')?.textContent?.trim()).toBe(full);
+    expect(el.classList).toContain('hurt');
+  });
+
+  it('shows the whole sentence in the block', () => {
+    const { el, text } = render({ block: true, hurt });
+    expect(text).toContain(full);
+    expect(text).not.toContain(short);
+    expect(el.querySelector('.num--hit [aria-hidden=true]')).toBeNull();
   });
 });

@@ -18,18 +18,13 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { holdSecondTap } from '../attack-sheet/hold-second-tap';
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { LastRoll, resultOf } from './npc-card-view';
-import {
-  type AttackLine,
-  type DamageOutcome,
-  hitPointsText,
-  pendingCard,
-} from './pending-damage-card';
+import { type AttackLine, type DamageOutcome, pendingCard } from './pending-damage-card';
 import { NPC_RESULT } from './npc-result';
 import { PendingDamages } from './pending-damages';
 
 /** The line of a damage that was done with; `own` is the result of the roll that opened it, when it is the last one here. */
 function lineOf(
-  { pending, done, after }: DamageOutcome,
+  { pending, done, hp = '', after }: DamageOutcome,
   own: ReturnType<typeof resultOf>,
   now: Encounter,
   attackNamePt = '',
@@ -38,7 +33,7 @@ function lineOf(
   return {
     head: own?.head || `${names.weapon || attackNamePt} em ${names.target}`,
     said: own ? `${own.said} ${done}` : done,
-    hp: hitPointsText(after?.combatants.find((c) => c.id === pending.targetId)),
+    hp,
   };
 }
 

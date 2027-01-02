@@ -9,7 +9,7 @@ INSERT INTO spell_zones (
 RETURNING *;
 
 -- name: ListSpellZones :many
--- The zones of a combat, oldest first. A zone that ended (with its concentration, or out of time) stays for the undo (ended_at) and is not
+-- The zones of a combat, oldest first. A zone that ended (with its concentration, out of time or by the master's hand) stays for the undo (ended_at) and is not
 -- read here, nor by any other read of the live zones.
 SELECT * FROM spell_zones
 WHERE encounter_id = $1 AND ended_at IS NULL
@@ -31,7 +31,7 @@ SET hit_marks = $2
 WHERE id = $1 AND ended_at IS NULL;
 
 -- name: EndSpellZone :exec
--- A zone whose time ran out is kept, marked, for the undo.
+-- A zone whose time ran out, or that the master ended, is kept, marked, for the undo.
 UPDATE spell_zones SET ended_at = $2 WHERE id = $1 AND ended_at IS NULL;
 
 -- name: DeleteSpellZone :exec

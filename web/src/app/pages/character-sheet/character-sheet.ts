@@ -69,7 +69,7 @@ import { StoryPanel } from './story-panel/story-panel';
 import { XpWatcher } from '../../core/play/xp-watcher';
 import { NewestRead } from '../../core/system/newest-read';
 import { injectWaitingRead } from './waiting-strip/waiting-read';
-import { WaitingStrip } from './waiting-strip/waiting-strip';
+import { WaitingStrip } from '../../shared/waiting-strip/waiting-strip';
 import { ResourceCounters } from './resource-counters/resource-counters';
 import type { VitalsVm } from '../../core/play/live-session.types';
 import { askOnSignOut } from '../../shared/leave-question/ask-on-sign-out';

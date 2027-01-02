@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, viewChild } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { type Encounter, EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { SessionRail, RailPanel } from '../../../shared/session-rail/session-rail';
 import { TrapDamages } from '../traps/trap-damages/trap-damages';
@@ -52,6 +53,7 @@ export type CombatMasterPageReads = Pick<
   | 'actingSettling'
   | 'actingStillToMake'
   | 'offers'
+  | 'offline'
   | 'otherOwed'
   | 'endLoss'
   | 'owed'
@@ -95,13 +97,14 @@ export type CombatMasterPageReads = Pick<
     CoverPanel,
     InitiativeSetup,
     InitiativeSide,
-    UnplacedNotice,
+    MatIconModule,
     MovePage,
     NgTemplateOutlet,
     RailPanel,
     SessionRail,
     SurpriseCard,
     TrapDamages,
+    UnplacedNotice,
   ],
   templateUrl: './combat-master-page.html',
   styleUrl: './combat-master-page.scss',

@@ -249,6 +249,19 @@ describe('CastSheet: a readied spell released on the map (#857, boards 857-02 an
     expect(plain(el.textContent)).not.toContain('Sua ação foi usada.');
   });
 
+  it('keeps the reaction it spent once the turn is the caster’s', async () => {
+    const answer = preview([{ id: 'g1', label: 'Goblin 1' }]);
+    const { el, button, placeAt, settle, enc } = await open({ answer });
+    await placeAt(6, 4);
+    button('Confirmar local')!.click();
+    await settle();
+    button('Conjurar Bola de Fogo')!.click();
+    await settle();
+    enc.update((e) => ({ ...e, currentCombatantId: 'p' }));
+    await settle();
+    expect(plain(el.textContent)).toContain('Sua reação foi usada.');
+  });
+
   it('on "Voltar" takes the mark off with the same call and clear, then closes without a cast', async () => {
     const { button, settle, markReactionRolling, close } = await open();
     button('Voltar')!.click();

@@ -13,6 +13,7 @@ import {
   settledLine,
 } from '../../../../core/combat/damage-cards';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { temporaryTakenWords } from '../../../../core/combat/own-hit';
 import { goneError } from '../../../../core/combat/gone-errors';
 import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { newKey } from '../../../../core/connect/idempotency';
@@ -59,6 +60,8 @@ export class DamageCalls {
   readonly focusedLine = signal('');
   /** What became of the damages settled here or applied by the roll. */
   readonly done = signal<ReadonlyMap<string, Done>>(new Map());
+  /** What the temporary hit points took of each applied damage: "8 nos PV temporários". */
+  readonly taken = signal<ReadonlyMap<string, string>>(new Map());
   private listed: ReadonlySet<string> = new Set();
 
   constructor(private readonly h: DamageCallsHost) {}
@@ -93,7 +96,9 @@ export class DamageCalls {
     );
   }
 
-  record(id: string, what: Done): void {
+  record(id: string, what: Done, taken = 0): void {
+    const words = what === 'skipped' ? '' : temporaryTakenWords(what, taken).slice(2);
+    this.taken.update((all) => new Map(all).set(id, words));
     this.done.update((all) => new Map(all).set(id, what));
   }
 
@@ -119,10 +124,11 @@ export class DamageCalls {
       const done = amount ?? landedAmount(res.pending) ?? total;
       this.took(p, name, res, done);
       const target = res.encounter.combatants.find((c) => c.id === p.targetId);
-      const said = appliedText(p.healing, done, total, amount);
-      const hp = hitPointsText(target);
+      const taken = res.pending.temporaryTaken;
+      const said = appliedText(p.healing, done, total, taken, amount);
+      const hp = hitPointsText(target, taken > 0);
       this.h.settled.set(hp ? `${said} ${hp}.` : said);
-      this.h.outcome({ pending: p, done: said, after: res.encounter });
+      this.h.outcome({ pending: p, done: said, hp, after: res.encounter });
     });
   }
 
@@ -148,14 +154,18 @@ export class DamageCalls {
     const all = [res.pending, ...(res.cast ?? [])];
     const landed = all.filter((q) => q.status === PendingDamageStatus.APPLIED);
     for (const q of landed) {
-      this.record(q.id, landedAmount(q) ?? 0);
+      this.record(q.id, landedAmount(q) ?? 0, q.temporaryTaken);
     }
     this.h.state().apply(res.encounter);
     if (group) {
       this.finish(group);
     } else if (landed.includes(res.pending)) {
-      const done = appliedText(p.healing, landedAmount(res.pending) ?? 0, totalOf(res.pending));
-      this.h.outcome({ pending: p, done, after: res.encounter });
+      const taken = res.pending.temporaryTaken;
+      const total = totalOf(res.pending);
+      const done = appliedText(p.healing, landedAmount(res.pending) ?? 0, total, taken);
+      const target = res.encounter.combatants.find((c) => c.id === p.targetId);
+      const hp = hitPointsText(target, taken > 0);
+      this.h.outcome({ pending: p, done, hp, after: res.encounter });
     }
     // No character to wait for: the master's card stays for what the roll did.
     if (landed.length === all.length) {
@@ -215,7 +225,7 @@ export class DamageCalls {
     landed: number,
   ): void {
     this.renewKey(name);
-    this.record(p.id, landed);
+    this.record(p.id, landed, res.pending.temporaryTaken);
     this.h.state().apply(res.encounter);
     this.h.other.set(null);
     const target = res.encounter.combatants.find((c) => c.id === p.targetId);

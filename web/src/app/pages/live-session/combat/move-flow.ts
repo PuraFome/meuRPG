@@ -52,7 +52,7 @@ export type { MoveFlowContext };
 export class MoveFlow {
   /** The creature whose "Mover" page is open (`''`: the character's own). */
   readonly moverId = signal('');
-  /** Where the player dropped their token on the main map: the "Mover" page starts there (the drop never moves). */
+  /** Where the player dropped their token on the main map: the "Mover" page starts there (the drop never moves). `null` on a square not seen: the page starts with none. */
   readonly dropStart = signal<Square | null>(null);
   /** A refusal of the move on the "Mover" page (TOO_FAR, SQUARE_OCCUPIED). */
   readonly moveError = signal('');
@@ -205,10 +205,10 @@ export class MoveFlow {
       return;
     }
     // A player's drop picks the square on the "Mover" page: the same warnings, the same
-    // question about a trap, the same confirm. It never moves by itself.
+    // question about a trap, the same confirm. It never moves by itself. On a square not seen it picks none.
     if (!this.ctx.isMaster()) {
       this.moveError.set('');
-      this.dropStart.set({ col: drop.col, row: drop.row });
+      this.dropStart.set(drop.unseen ? null : { col: drop.col, row: drop.row });
       this.ctx.state().moving.set(true);
       return;
     }
@@ -269,10 +269,7 @@ export class MoveFlow {
           if (forced && !this.space.squeezed()) {
             this.forcedNote.set(forcedText(c.label));
           }
-          const said = stoppedText(res);
-          if (said) {
-            calls.error.set(said);
-          }
+          void calls.say(stoppedText(res));
         },
         failed: (saved, err) => {
           if (legendary) {
@@ -285,14 +282,14 @@ export class MoveFlow {
           if (!forced && !legendary && this.over.offer(c, drop, err)) {
             return;
           }
-          if (!this.space.refuse(e, c, drop, err)) {
-            calls.error.set(
-              fearRefusal(err, e) ||
-                creatureRefusal(err, c) ||
-                combatErrorMessage(err, 'mover o token'),
-            );
-          }
-          void calls.refreshAfter(err);
+          void calls.say(
+            this.space.refuse(e, c, drop, err)
+              ? ''
+              : fearRefusal(err, e) ||
+                  creatureRefusal(err, c) ||
+                  combatErrorMessage(err, 'mover o token'),
+            err,
+          );
         },
       },
     );
@@ -420,8 +417,8 @@ export class MoveFlow {
       }
       return true;
     } catch (err) {
-      calls.error.set(this.release.refusedAsClosed(err) ? '' : this.release.refusal(err, from));
-      await calls.refreshAfter(err);
+      const words = this.release.refusedAsClosed(err) ? '' : this.release.refusal(err, from);
+      await calls.say(words, err);
       return false;
     } finally {
       calls.busy.set(false);

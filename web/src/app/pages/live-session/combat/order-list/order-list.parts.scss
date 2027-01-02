@@ -65,6 +65,16 @@
   line-height: 1;
 }
 
+.row__temp {
+  margin-right: 6px;
+  font: 400 14px var(--mr-font-sans);
+  color: var(--mr-ink-muted);
+}
+
+.row__temp:empty {
+  display: none;
+}
+
 .row__hp-of {
   font: 400 14px var(--mr-font-sans);
   color: var(--mr-ink-muted);

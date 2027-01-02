@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { textOf as text } from '../../core/format/text-testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,9 @@ import {
 } from '../../core/play/familiar-eyes';
 import { FamiliarBand } from './familiar-band';
 import { type FamiliarEyesData, FamiliarEyesSheet } from './familiar-eyes-sheet';
+import { FamiliarEyesButton } from './familiar-eyes-button';
+import { FightSheets } from '../sheet/fight-sheets';
+import { watchStanding } from '../sheet/turn-standing-testing';
 
 function blocked(reason: FamiliarSightBlockedReason): ConnectError {
   return new ConnectError('blocked', Code.FailedPrecondition, undefined, [
@@ -97,6 +100,18 @@ describe('"Ver pelos olhos do Nanquim?" (E9-04 state 3)', () => {
     api.start.mockReset();
     close.mockReset();
     ref.disableClose = false;
+  });
+
+  it('tells the turn where it stands: unsent, and waiting while the request is in the air', async () => {
+    const standing = watchStanding();
+    api.start.mockReturnValue(new Promise(() => undefined));
+    const { el, fixture } = setup({ inCombat: true });
+    expect(standing()).toBe('unsent');
+
+    buttons(el)[1].click();
+    fixture.detectChanges();
+
+    expect(standing()).toBe('waits');
   });
 
   it('asks the question with its cost: the character is blind and deaf, and what it takes in and out of a combat', () => {
@@ -256,5 +271,30 @@ describe('the band "Pensantus está cego e surdo" (E9-04)', () => {
     expect(text((fixture.nativeElement as HTMLElement).querySelector('strong'))).toBe(
       'Você está vendo pelos olhos do familiar.',
     );
+  });
+});
+
+describe('"Ver pelos olhos" asked outside a fight (#1879)', () => {
+  it("opens in Angular's own dialog, which no turn closes", async () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: FamiliarEyesClient, useValue: {} }],
+    });
+    const fixture = TestBed.createComponent(FamiliarEyesButton);
+    fixture.componentRef.setInput('campaignId', 'c1');
+    fixture.componentRef.setInput('characterId', 'p');
+    fixture.componentRef.setInput('characterName', 'Pensantus');
+    fixture.componentRef.setInput('familiarName', 'Nanquim');
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement).querySelector('button')!.click();
+    await fixture.whenStable();
+    const turn = { round: 1, currentId: 'p', mine: true, back: () => false };
+    const fights = TestBed.inject(FightSheets);
+
+    fights.show('f', turn as never);
+    fights.show('f', { ...turn, currentId: 'g', mine: false } as never);
+    await fixture.whenStable();
+
+    expect(document.querySelector('app-familiar-eyes-sheet')).not.toBeNull();
+    TestBed.inject(MatDialog).closeAll();
   });
 });

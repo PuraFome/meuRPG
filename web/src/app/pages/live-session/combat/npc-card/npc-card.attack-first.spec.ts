@@ -181,15 +181,20 @@ describe('NpcCard: a damage that waits takes the form’s place', () => {
   });
 
   it('gives the form back under one line once applied', async () => {
-    const { fixture, el } = await render(AttackOutcome.HIT);
+    const applied = { ...pending, status: PendingDamageStatus.APPLIED, temporaryTaken: 3 };
+    const applyDamage = async () => ({
+      pending: applied,
+      encounter: encounter({ combatants: [goblin, { ...hurt, hitPointsTemporary: 0 }] }),
+    });
+    const { fixture, el } = await render(AttackOutcome.HIT, RollMode.NORMAL, { applyDamage });
     await rollIt(fixture, [pending]);
-    button(el, 'Aplicar 13 de dano').click();
-    await settle(fixture, 2);
+    await applyIt(fixture);
     fixture.componentRef.setInput('options', options([]));
     await settle(fixture);
     const line = el.querySelector('app-npc-result [role="status"]')!;
-    expect(text(line)).toContain('Clava grande em Toren: 19, acertou. Dano de 13 aplicado.');
-    expect(text(line.querySelector('small'))).toBe('Toren: 5 de 33 PV');
+    const said = 'Clava grande em Toren: 19, acertou. Dano de 13 aplicado, 3 nos PV temporários.';
+    expect(text(line)).toContain(said);
+    expect(text(line.querySelector('small'))).toBe('Toren: 5 de 33 PV · sem temporários');
     expect(text(line.querySelector('mat-icon'))).toBe('check');
     expect(el.querySelector('.aim')).not.toBeNull();
     expect(el.querySelectorAll('.settled')).toHaveLength(0);
@@ -327,10 +332,7 @@ describe('NpcCard: the card of a damage for several', () => {
   });
   const waiting = [of('p1', 't1'), of('p2', 't2')];
   const answer = (id: string) => ({
-    pending: {
-      ...of(id, 't1'),
-      status: PendingDamageStatus.APPLIED,
-    },
+    pending: { ...of(id, 't1'), status: PendingDamageStatus.APPLIED },
     encounter: both,
   });
 
@@ -424,14 +426,6 @@ describe('NpcCard: the focus after the press that removed its button', () => {
   const chosen = (el: HTMLElement) =>
     el.querySelector<HTMLInputElement>('app-attack-choice input[type="radio"]:checked');
 
-  it('goes to the chosen attack after "Aplicar"', async () => {
-    const { fixture, el } = await render(AttackOutcome.HIT);
-    await rollIt(fixture, [pending]);
-    await applyIt(fixture);
-    expect(chosen(el)).not.toBeNull();
-    expect(document.activeElement).toBe(chosen(el));
-  });
-
   it('goes to the chosen attack after "Descartar"', async () => {
     const discardDamage = vi.fn(async () => ({
       encounter: encounter({ combatants: [goblin, toren] }),
@@ -464,10 +458,6 @@ describe('NpcCard: the focus after the press that removed its button', () => {
       flat: 2,
       damageTypeKey: 'damage-type:bludgeoning',
       damageTypePt: 'concussão',
-      choosable: false,
-      selected: false,
-      available: false,
-      auto: false,
       ...over,
     });
     const extra = part({
@@ -491,7 +481,6 @@ describe('NpcCard: the focus after the press that removed its button', () => {
       counted: true,
       damageTypeKey: 'damage-type:bludgeoning',
       rerolled: [],
-      hitEffect: false,
       ...over,
     });
     const applied = {

@@ -8,6 +8,11 @@ import { combatant, encounter, reactionWindow } from '../../../../core/combat/co
 import { nextTurn } from '../../../../../test-settle';
 import { ReactionQueue } from './reaction-queue';
 import { MasterReleases } from './master-releases';
+import { lastingEffect } from '../../../../core/effects/effects-testing';
+import {
+  EffectModifierKind,
+  EffectRollKind,
+} from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
@@ -587,6 +592,129 @@ describe("ReactionQueue, the master's side of the reaction windows", () => {
     expect(api.answerReaction.mock.lastCall?.[3]).toEqual({
       use: true,
       confirmedRules: [MasterRule.REACTION_USED],
+    });
+  });
+
+  describe("the concentration save of the master's creature", () => {
+    it('names the flat bonus and asks for the d4 as soon as the master types', async () => {
+      const window = reactionWindow({
+        id: 'w',
+        kind: ReactionKind.CONCENTRATION_SAVE,
+        reactorId: 'hob',
+        reactorLabel: 'Hobgoblin',
+        trigger: { damageTaken: 9, slotEffects: [] } as never,
+        prompt: {
+          case: 'concentrationSave',
+          value: { spellNamePt: 'Voo', dc: 10, saveBonus: 5, bonusKnown: true },
+        } as never,
+      } as never);
+      const { fixture, el } = setup([window]);
+      const effects = [
+        lastingEffect({
+          id: 'bless',
+          modifiers: [
+            {
+              kind: EffectModifierKind.ROLL_DIE,
+              die: 4,
+              sign: 1,
+              appliesTo: [EffectRollKind.SAVE],
+            },
+            { kind: EffectModifierKind.ROLL_BONUS, value: 3, appliesTo: [EffectRollKind.SAVE] },
+          ],
+        }),
+      ];
+      fixture.componentRef.setInput(
+        'encounter',
+        encounter({
+          combatants: [combatant({ id: 'hob', label: 'Hobgoblin', effects })],
+          reactionWindows: [window],
+        } as never),
+      );
+      fixture.detectChanges();
+      expect(plain(el.textContent)).toContain('+5 (inclui Bênção +3)');
+      button(el, 'Digitar o resultado').click();
+      await flush(fixture);
+      expect(plain(el.querySelector('app-extra-dice')?.textContent)).toContain(
+        'Resultado do d4 (Bênção)',
+      );
+    });
+  });
+
+  describe("the dice of the master's concentration saves", () => {
+    const save = (id: string, reactorId: string, reactorLabel: string) =>
+      reactionWindow({
+        id,
+        kind: ReactionKind.CONCENTRATION_SAVE,
+        reactorId,
+        reactorLabel,
+        trigger: { damageTaken: 9, slotEffects: [] } as never,
+        prompt: {
+          case: 'concentrationSave',
+          value: { spellNamePt: 'Voo', dc: 10, saveBonus: 5, bonusKnown: true },
+        } as never,
+      } as never);
+    const blessed = (id: string, label: string) =>
+      combatant({
+        id,
+        label,
+        effects: [
+          lastingEffect({
+            id: `bless-${id}`,
+            modifiers: [
+              {
+                kind: EffectModifierKind.ROLL_DIE,
+                die: 4,
+                sign: 1,
+                appliesTo: [EffectRollKind.SAVE],
+              },
+            ],
+          }),
+        ],
+      });
+
+    async function open() {
+      const windows = [save('a', 'hob', 'Hobgoblin'), save('b', 'orc', 'Orc')];
+      const built = setup(windows);
+      const read = (revision: number, combatants: ReturnType<typeof combatant>[]) => {
+        built.fixture.componentRef.setInput(
+          'encounter',
+          encounter({ revision, combatants, reactionWindows: windows } as never),
+        );
+        built.fixture.detectChanges();
+      };
+      read(2, [blessed('hob', 'Hobgoblin'), blessed('orc', 'Orc')]);
+      const cards = () => Array.from(built.el.querySelectorAll<HTMLElement>('section.card'));
+      const fields = (at: number) =>
+        Array.from(cards()[at].querySelectorAll<HTMLInputElement>('input[type="text"]'));
+      const write = async (card: number, at: number, face: string) => {
+        fields(card)[at].value = face;
+        fields(card)[at].dispatchEvent(new Event('input'));
+        await flush(built.fixture);
+      };
+      for (const at of [0, 1]) {
+        button(cards()[at], 'Digitar o resultado').click();
+        await flush(built.fixture);
+      }
+      return { ...built, read, cards, fields, write };
+    }
+
+    it('counts the d4 in the live total, and waits for it', async () => {
+      const s = await open();
+      await s.write(0, 1, '12');
+      expect(s.cards()[0].querySelector('.type__num')).toBeNull();
+      await s.write(0, 0, '3');
+      expect(plain(s.cards()[0].querySelector('.type__num')?.textContent)).toBe('20');
+    });
+
+    it('keeps the dice of one card while the other is typed, and drops a d4 that ended', async () => {
+      const s = await open();
+      await s.write(0, 0, '3');
+      await s.write(1, 0, '2');
+      expect(s.fields(0).map((f) => f.value)).toEqual(['3', '']);
+      s.read(3, [combatant({ id: 'hob', label: 'Hobgoblin' }), blessed('orc', 'Orc')]);
+      await flush(s.fixture);
+      expect(s.fields(0)).toHaveLength(1);
+      expect(s.fields(1).map((f) => f.value)).toEqual(['2', '']);
     });
   });
 });

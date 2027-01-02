@@ -24,6 +24,8 @@ export function toVitalsVm(v: CharacterVitals): VitalsVm {
     name: v.name,
     playerUserId: v.playerUserId,
     hitPointsCurrent: v.hitPointsCurrent,
+    deathSuccesses: v.deathSuccesses,
+    deathFailures: v.deathFailures,
     hitPointsMax: v.hitPointsMax,
     hitPointsTemporary: v.hitPointsTemporary,
     hitPointsMaxBonus: v.hitPointsMaxBonus,
