@@ -504,6 +504,7 @@ for (const width of [390, 320]) {
       const t = await movingTable(browser, `Aviso ${width}x640`, faces, {
         viewport: { width, height: 640 },
         at: {
+          Pensantus: [5, 7],
           "Capitão Goblin": [15, 3],
           "Goblin 1": [6, 7],
           "Goblin 2": [15, 11],

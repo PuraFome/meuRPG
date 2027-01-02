@@ -358,8 +358,8 @@
     margin: 0;
   }
 
-  .move__talk ::ng-deep .mr-notice {
-    padding-block: 2px;
+  .move:not(.move--solo) .move__talk ::ng-deep :is(.mr-notice, .status) {
+    padding-block: 0;
   }
 
   .move__foot {
