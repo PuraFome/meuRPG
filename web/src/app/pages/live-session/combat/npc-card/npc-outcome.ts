@@ -18,23 +18,14 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { holdSecondTap } from '../attack-sheet/hold-second-tap';
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { LastRoll, resultOf } from './npc-card-view';
-import { hitPointsText, pendingCard } from './pending-damage-card';
+import {
+  type AttackLine,
+  type DamageOutcome,
+  hitPointsText,
+  pendingCard,
+} from './pending-damage-card';
 import { NPC_RESULT } from './npc-result';
 import { PendingDamages } from './pending-damages';
-
-/** What was done with a damage: the words ("Dano de 13 aplicado.") and the combat after it, when the server sent it. */
-export interface DamageOutcome {
-  readonly pending: PendingDamage;
-  readonly done: string;
-  readonly after?: Encounter;
-}
-
-/** The one line over the form that came back: whom, what the roll gave and what was done, and the hit points left. */
-export interface AttackLine {
-  readonly head: string;
-  readonly said: string;
-  readonly hp: string;
-}
 
 /** The line of a damage that was done with; `own` is the result of the roll that opened it, when it is the last one here. */
 function lineOf(

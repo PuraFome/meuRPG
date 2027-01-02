@@ -18,7 +18,7 @@ import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { newKey } from '../../../../core/connect/idempotency';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 import { Reminders } from './concentration-reminders';
-import type { DamageOutcome } from './npc-outcome';
+import type { DamageOutcome } from './pending-damage-card';
 import { appliedText, hitPointsText, landedAmount, totalOf } from './pending-damage-card';
 
 /** What the calls read and write of the card that makes them. */

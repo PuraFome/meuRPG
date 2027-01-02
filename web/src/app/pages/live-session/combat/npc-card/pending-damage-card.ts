@@ -89,6 +89,20 @@ function plainLine(
   );
 }
 
+/** What was done with a damage: the words ("Dano de 13 aplicado.") and the combat after it, when the server sent it. */
+export interface DamageOutcome {
+  readonly pending: PendingDamage;
+  readonly done: string;
+  readonly after?: Encounter;
+}
+
+/** The one line over the form that came back: whom, what the roll gave and what was done, and the hit points left. */
+export interface AttackLine {
+  readonly head: string;
+  readonly said: string;
+  readonly hp: string;
+}
+
 /** "Toren: 5 de 33 PV", or `''` when the reader has no hit points of the target. */
 export function hitPointsText(target: Combatant | undefined): string {
   return target?.hitPointsMax === undefined

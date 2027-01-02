@@ -37,7 +37,7 @@ import { FlatDamage } from '../attack-figure/flat-damage';
 import { figureLine, isFlatDamage } from '../../../../core/combat/attack-figures';
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { pendingCard, totalOf, headlineOf } from './pending-damage-card';
-import type { DamageOutcome } from './npc-outcome';
+import type { DamageOutcome } from './pending-damage-card';
 import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
 import { secondGone, secondLeftText } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';

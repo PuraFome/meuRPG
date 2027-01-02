@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { DuplicatesLine } from '../duplicates/duplicates-line';
 import { HiddenReminder } from '../hidden-reminder/hidden-reminder';
 import { BesideNote } from '../theatre/beside-note';
-import type { AttackLine } from './npc-outcome';
+import type { AttackLine } from './pending-damage-card';
 import type { resultOf } from './npc-card-view';
 
 /**

@@ -200,7 +200,8 @@ describe('HiddenReminder (#1916)', () => {
     const f = await draw(fight('Goblin 2'));
     const host = f.nativeElement as HTMLElement;
     const card = document.createElement('div');
-    card.innerHTML = '<app-npc-result><p class="last">Arco curto em Toren: 9, errou.</p></app-npc-result>';
+    card.innerHTML =
+      '<app-npc-result><p class="last">Arco curto em Toren: 9, errou.</p></app-npc-result>';
     document.body.append(card);
     card.append(host);
     button(f, 'Manter escondido').focus();
