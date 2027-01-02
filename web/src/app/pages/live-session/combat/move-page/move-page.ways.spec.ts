@@ -260,7 +260,13 @@ describe('MovePage: "A pé" or "Voando"', () => {
           ],
         }),
       },
-      owl({ airborne: false, crawling: true, movementLeftDft: 300, movementLeftFt: 30 }),
+      owl({
+        airborne: false,
+        conditions: ['condition:prone'],
+        crawling: true,
+        movementLeftDft: 300,
+        movementLeftFt: 30,
+      }),
     );
     choose(9, 7);
     expect(textOf(el.querySelector('.status__parts')!)).toContain('rastejando');
