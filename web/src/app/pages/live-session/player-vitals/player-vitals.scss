@@ -70,7 +70,12 @@
   align-self: flex-start;
   margin: 0;
 
+  // In a fight its room is kept while there are no temporary points, so the card never changes height.
   &:empty {
+    visibility: hidden;
+  }
+
+  .top:not(.top--compact) & {
     display: none;
   }
 }
@@ -211,12 +216,6 @@
   grid-template-columns: minmax(0, 1fr) 96px;
   align-items: center;
   gap: 12px;
-
-  // The tag's room is kept while there are no temporary points, so the card never changes height.
-  .temp:empty {
-    display: inline-flex;
-    visibility: hidden;
-  }
 
   .stats {
     grid-template-columns: 96px;
