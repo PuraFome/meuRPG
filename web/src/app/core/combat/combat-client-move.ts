@@ -91,8 +91,8 @@ export class CombatMoveCalls {
     };
   }
 
-  /** "Colocar no mapa": the server picks the square of a combatant that has none
-   * (free floor, away from the players), so the screen never guesses one. */
+  /** "Colocar no mapa": the server picks the square of a combatant that has none, by its side (an enemy away from the
+   * players' characters, one of the party beside them), so the screen never guesses one. */
   async place(campaignId: string, encounterId: string, combatantId: string): Promise<Encounter> {
     const res = await this.base.keyed(
       ['placeCombatant', campaignId, encounterId, combatantId],

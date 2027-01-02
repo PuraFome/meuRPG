@@ -5142,10 +5142,12 @@ type Encounter struct {
 	// The shared turns of this round that hold the party (a player's character or
 	// one of its creatures), as lists of ids in the order, so that a player's screen
 	// shows them before they are on turn (RN-20). The groups come from the whole
-	// order, so a hidden or defeated combatant in between never makes two of one;
-	// then each is filtered for the caller: only the members they see, never a
-	// defeated one nor a creature that acts with its owner's bonus action, and
-	// only a group that keeps a party member and two or more members. Only a
+	// order, so what a hidden or defeated combatant in between makes of them is
+	// what the turns do (one of the same total splits nothing, one of another
+	// total parts them); then each is filtered for the caller: only the members
+	// they see, never a defeated one nor a creature that acts with its owner's
+	// bonus action, and only a group that keeps a party member and two or more
+	// members. Only a
 	// player gets it; the master works the groups out from the totals. It tells
 	// this round's order: the totals that wait for the next one (next_round_ids)
 	// are not in these groups, so where the next round's order differs they do not

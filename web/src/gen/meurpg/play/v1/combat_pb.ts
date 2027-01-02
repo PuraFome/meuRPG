@@ -463,10 +463,12 @@ export type Encounter = Message<"meurpg.play.v1.Encounter"> & {
    * The shared turns of this round that hold the party (a player's character or
    * one of its creatures), as lists of ids in the order, so that a player's screen
    * shows them before they are on turn (RN-20). The groups come from the whole
-   * order, so a hidden or defeated combatant in between never makes two of one;
-   * then each is filtered for the caller: only the members they see, never a
-   * defeated one nor a creature that acts with its owner's bonus action, and
-   * only a group that keeps a party member and two or more members. Only a
+   * order, so what a hidden or defeated combatant in between makes of them is
+   * what the turns do (one of the same total splits nothing, one of another
+   * total parts them); then each is filtered for the caller: only the members
+   * they see, never a defeated one nor a creature that acts with its owner's
+   * bonus action, and only a group that keeps a party member and two or more
+   * members. Only a
    * player gets it; the master works the groups out from the totals. It tells
    * this round's order: the totals that wait for the next one (next_round_ids)
    * are not in these groups, so where the next round's order differs they do not
@@ -23760,10 +23762,10 @@ export const CombatService: GenService<{
    * once for each copy, with the creature's Dexterity modifier), the players'
    * state words, the attacks and the XP by enemies work as for any NPC. They
    * are named "<name> 1" to "<name> N" (a single one keeps the plain name when
-   * no other has it) and start hidden unless the request says otherwise. On a
-   * grid, before the start they come without a square and the start places
-   * them; in a running fight they get one at once; with no room, none. The hit
-   * points are
+   * no other has it). Unless the request says otherwise, an enemy starts hidden
+   * and an ally (`side` PARTY) starts shown. On a grid, before the start they
+   * come without a square and the start places them; in a running fight they get
+   * one at once; with no room, none. The hit points are
    * the creature's average, or rolled from its hit dice, for each monster; the
    * master's log line says what was rolled. The idempotency key covers the
    * whole add: a retry with the same parameters answers with the same ids,

@@ -72,7 +72,7 @@ export const RESERVED_WHY = 'Reservado: ainda sem jogador';
  * NPCs): the master names the combat, sees the map it is on
  * (a map without a grid cannot start one: "Definir a grade"), checks who of
  * the party joins and how each rolls, and says how many copies of each NPC
- * fight. An NPC starts hidden unless the master says otherwise (question 31).
+ * fight. An enemy starts hidden and an ally shown, unless the master says otherwise.
  * A phone gets it full screen, with the footer pinned so "Iniciar combate"
  * is always in reach. It calls `CombatService` itself and closes with the
  * combat, so a refusal shows here with its reason.

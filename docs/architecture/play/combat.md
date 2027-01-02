@@ -323,7 +323,7 @@ stateDiagram-v2
   An NPC-only group reaches the player as the ids they see, with no chosen `current_combatant_id` or total, plus `npc_only_groups` for the plural "os Goblins".
   A player's economy reaches them, the master and the other players of the same group.
 - **Shared turns before they run (RN-20).** `Encounter.shared_turn_groups` is the player's alone: the runs of `groupRuns` that keep a party member (`inParty`) and two or more members the reader sees, without the defeated and the commanded creatures (`playerGroups`, which also makes `npc_only_groups`).
-  The runs come from the whole order, so a hidden combatant in between never splits one.
+  The runs come from the whole order and are filtered for the reader only then: a hidden combatant of the same total in between leaves one group, and one with another total leaves two, as the turns run.
   The web boxes them (`orderItems`) and reads them in who plays before and next (`turnsFrom`), but not for the next round while `next_round_ids` has a waiting order.
   The table screen has no field for it.
 - **Events.** `turn_part_ended` (a part ended, the turn still standing) and `turn_ended` (the turn passed), plus the log line "Brisa encerrou a parte dela".

@@ -6,7 +6,7 @@ import { CheckBox } from '../check-box/check-box';
 import { CombatantToken } from '../combatant-token/combatant-token';
 
 /** An NPC's row in "Iniciar combate", and a kind of monster's: how many copies fight (0 is "Fora do
- * combate") and whether they start hidden (question 31: yes, by default). */
+ * combate"), whether they are allies and whether they start hidden (by default an enemy does and an ally does not). */
 @Component({
   selector: 'app-npc-row',
   imports: [CheckBox, CombatantToken, MatIconModule],

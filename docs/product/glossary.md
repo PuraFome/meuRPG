@@ -275,7 +275,7 @@ Where a spell level could be confused with the character's level, the text says 
 | Surpresa | Surprise | A creature that cannot move, act or react until its first turn ends (RN-34). |
 | Teste contra a morte | Death saving throw | The roll of a character at 0 HP: 10 or more succeeds, a natural 1 counts two failures, a natural 20 returns them with 1 HP. On the third failure they die only when the master confirms (RN-03). |
 | Reviver | Revive | The master's power to bring a dead player character back with 1 HP, refused while the player has another living character (RN-03). Not a spell. |
-| Turno conjunto | Joint turn | Combatants with the same initiative total who play a single turn, each with their own economy (MR-013, RN-19). A player sees only the group that has a player character (RN-20). |
+| Turno conjunto | Joint turn | Combatants with the same initiative total who play a single turn, each with their own economy (MR-013, RN-19). A player sees only the group that has a player character or one of its creatures (RN-20). |
 | Vez do mestre | Master's turn | What a player sees when the combatant acting is hidden from them (RN-10, RN-20). |
 | Lado | Side | Party or enemies. It decides who can pass through whom and who provokes. The master marks an NPC "Aliado" to put it on the party's side (MR-034). |
 | Salto | Jump | Distance by Strength with a run-up of at least 3 m; it costs its length in movement. It works with and without a map (MR-034). |

@@ -19,7 +19,7 @@ import type { Square } from './combat-grid';
 import type { WallChoice } from './spell-wall';
 
 /** Who joins a combat: a character, how many copies (NPCs) and whether the
- * copies start hidden (unset: the server's default, hidden for an NPC). */
+ * copies start hidden (unset: the server's default, an enemy hidden and an ally shown). */
 export interface JoinSpec {
   readonly characterId: string;
   readonly count?: number;
