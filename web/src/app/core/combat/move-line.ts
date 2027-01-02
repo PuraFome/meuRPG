@@ -2,6 +2,7 @@ import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import { tight } from '../format/text';
 import { metersFixed, reachSquares, squaresText } from '../units';
 import { grappledWord } from './contest-view';
+import { crawlReachDft } from './stand-up';
 import { SURPRISED_UNAVAILABLE } from './surprise';
 
 /** The line of the movement row under the map ("Restam 9,0 m · 6 quadrados"), its bar, and whether there is a move to make. */
@@ -39,7 +40,9 @@ export function moveLine(own: Combatant, grappled: boolean, surprised = false): 
   if (own.movementLeftFt <= 0) {
     return { lead: 'Sem movimento', rest: '', left, percent, canMove: false };
   }
-  const squares = squaresText(reachSquares(own.movementLeftFt));
+  const squares = own.crawling
+    ? tight(`rastejando, até ${metersFixed(crawlReachDft(own.movementLeftDft) / 10)}`)
+    : squaresText(reachSquares(own.movementLeftFt));
   return {
     lead: tight(`Restam ${left}`),
     rest: own.disengaged ? `${squares} · sem provocar` : squares,

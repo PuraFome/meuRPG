@@ -1,42 +1,34 @@
 <div class="bar">
-  <button type="button" class="bar__back" aria-label="Voltar à sessão" (click)="back.emit()">
+  <button type="button" class="bar__back" aria-label="Voltar ao combate" (click)="back.emit()">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
   </button>
-  <span class="bar__title">{{ sessionLabel() }}</span>
-  <app-live-pill />
-  <span class="bar__round">{{ round() }}</span>
+  <h1 #heading class="mr-page-title bar__title" tabindex="-1">{{ readOnly() ? mapName() : title() }}</h1>
+  <span class="bar__sub">
+    <b>{{ mine() ? 'Sua vez' : '' }}</b>{{ mine() ? ' · ' : '' }}{{ round() }}
+  </span>
+  @if (!readOnly() && !goneView() && !ways_.unread()) {
+    <span class="bar__left">Restam {{ leftText() }}</span>
+  }
 </div>
 
-<div class="move" [class.move--solo]="soloHeight()">
+<div class="move" [class.move--solo]="soloHeight()" [class.move--stuck]="crawl.on() && standUpFirst() && !ways_.choice()">
   <div class="move__main">
     @if (readOnly()) {
-      <h1 class="mr-page-title move__title">{{ mapName() }}</h1>
       <p class="move__lead">Quadrados de 1,5 m. Role de lado para ver o resto do mapa.</p>
     } @else {
-      <h1 class="mr-page-title move__title">{{ title() }}</h1>
-      @if (!goneView()) {
-        <!-- The player reads the band, then the budget (857-06); the master the budget, then the band (857-07). -->
-        @if (release(); as r) {
-          @if (r.foot) {
-            <p class="move__lead">{{ lead() }}</p>
-            <app-release-band [band]="r.band" />
-          } @else {
-            <app-release-band [band]="r.band" />
-            <p class="move__lead">{{ lead() }}</p>
-          }
-        } @else {
-          <p class="move__lead">{{ lead() }}</p>
-        }
+      @if (goneView() ? null : release(); as r) {
+        <app-release-band [band]="r.band" />
       }
       <app-move-choices [choice]="ways_.choice()" [jumps]="!!jumps() && !release()" [standUpFirst]="!release() && standUpFirst()" [jumping]="jumping()" [kind]="kind()" (wayChange)="setWay($event)" (modeChange)="setMode($event)" (kindChange)="setKind($event)" />
+      <app-move-crawl [crawl]="crawl" [off]="!!goneView() || ways_.unread()" [release]="!!release()" [busy]="busy()" [locked]="locked()" (standUp)="standUp.emit()" (stood)="chosen.set(null); heading.focus()" />
     }
 
     @if (!soloHeight() && !goneView()) {
-      <div class="move__map" [class.move__map--release]="!!release()" [style.--move-ratio]="encounter().gridColumns / encounter().gridRows">
+      <div class="move__map" [style.--move-ratio]="map.frame().cols / map.frame().rows">
         <div #scroller class="move__scroll">
           <app-combat-map
             [fog]="fog()"
-            [windowed]="readOnly()"
+            [view]="map.view()"
             [image]="image()"
             [mapName]="mapName()"
             [columns]="encounter().gridColumns"
@@ -51,7 +43,7 @@
             [pickSquares]="!readOnly()"
             [showTurn]="readOnly()"
             [ownMoveId]="readOnly() ? null : (own()?.id ?? null)"
-            [cellPx]="wide() ? null : cell()"
+            [cellPx]="map.cellPx()"
             (choose)="choose($event)"
             (confirm)="go()"
           >
@@ -76,10 +68,10 @@
           <!-- The master's release page names the mover (857-07); a name agrees with no gender. -->
           <li><span class="mr-swatch mr-swatch--reach" aria-hidden="true"></span>{{ jumping() ? 'Alcance do salto' : (release()?.master ? (own()?.label ?? 'Quem se move') + ' alcança' : (who() || 'Você') + ' alcança') }}</li>
           @if (jumping() || !ways_.unread()) {
-            <li><span class="mr-swatch mr-swatch--ring" aria-hidden="true"></span>Alcance de {{ jumping() ? limitText() : leftText() }}</li>
+            <li><span class="mr-swatch mr-swatch--ring" aria-hidden="true"></span>Alcance de {{ jumping() ? limitText() : crawl.ring() }}</li>
           }
-          @if (chosen()) {
-            <li><span class="mr-swatch mr-swatch--chosen" aria-hidden="true"></span>{{ frame()?.space ? 'Espaço escolhido' : 'Quadrado escolhido' }}</li>
+          @if (chosen() || !wide()) {
+            <li [style.visibility]="chosen() ? null : 'hidden'"><span class="mr-swatch mr-swatch--chosen" aria-hidden="true"></span>{{ (own()?.spaceSquares ?? 0) > 1 ? 'Espaço escolhido' : 'Quadrado escolhido' }}</li>
           }
           @if (drag.legend()) {
             <li><span class="mr-swatch mr-swatch--dragged" aria-hidden="true"></span>{{ drag.legend() }}</li>
@@ -87,23 +79,20 @@
         </app-map-layers-legend>
         @if (!wide()) {
           <div class="move__zoom" role="group" aria-label="Zoom do mapa">
-            <button type="button" aria-label="Afastar o mapa" [attr.aria-disabled]="zoom() === 0 ? 'true' : null" (click)="zoomBy(-1)">
+            <button type="button" aria-label="Afastar o mapa" [attr.aria-disabled]="map.atMin() ? 'true' : null" (click)="map.zoomBy(-1)">
               <mat-icon aria-hidden="true">remove</mat-icon>
             </button>
-            <button type="button" aria-label="Aproximar o mapa" [attr.aria-disabled]="zoom() === 3 ? 'true' : null" (click)="zoomBy(1)">
+            <button type="button" aria-label="Aproximar o mapa" [attr.aria-disabled]="map.atMax() ? 'true' : null" (click)="map.zoomBy(1)">
               <mat-icon aria-hidden="true">add</mat-icon>
             </button>
           </div>
         }
         </div>
-        @if (!jumping()) {
+        @if (!jumping() && !crawl.on()) {
           <p class="move__rule">
             <mat-icon aria-hidden="true">info</mat-icon>
             Dentro do círculo, o que fica sem cor não dá para alcançar: parede, inimigo ou custo a mais.
           </p>
-        }
-        @if (!wide()) {
-          <app-move-adjust (nudge)="nudge($event)" />
         }
       }
     }
@@ -125,56 +114,59 @@
             <p><b>{{ g.lead }}</b> {{ g.rest }}</p>
           </div>
           }
-        }
-        @if (!goneView()) {
+        } @else {
         @if (jumping() && jumps(); as limits) {
           <app-jump-panel [who]="who()" [limits]="limits" [kind]="kind()" [height]="height()" [atMin]="atMin()" [atMax]="atMax()" (step)="step($event)" />
         }
-        <!-- A live region that is on the page before the text arrives, so a screen reader reads the notice when a locked door stops the move. -->
-        <div role="status" aria-live="polite" class="move__live">
-          @if (lockedDoor() && !visibleError()) {
-            <div class="mr-notice mr-notice--warning">
-              <mat-icon aria-hidden="true">lock</mat-icon>
-              <p><strong class="move__strong">A porta está trancada.</strong>O movimento para antes dela. Só o mestre a destranca.</p>
+        <!-- Under 1024px, but on a high jump, the box keeps the height of two lines (one line on a short screen), so a tap moves no square; what is longer grows up from it and scrolls. -->
+        <div class="move__said">
+          <div class="move__talk" [attr.role]="wide() || soloHeight() ? null : 'group'" [attr.aria-label]="wide() || soloHeight() ? null : 'Sobre o movimento'" [attr.tabindex]="wide() || soloHeight() ? null : 0">
+            <!-- A live region that is on the page before the text arrives, so a screen reader reads the notice when a locked door stops the move. -->
+            <div role="status" aria-live="polite" class="move__live">
+              @if (lockedDoor() && !visibleError()) {
+                <div class="mr-notice mr-notice--warning">
+                  <mat-icon aria-hidden="true">lock</mat-icon>
+                  <p><strong class="move__strong">A porta está trancada.</strong>O movimento para antes dela. Só o mestre a destranca.</p>
+                </div>
+              }
             </div>
-          }
+            @if (visibleError()) {
+              <div class="mr-notice mr-notice--danger" role="alert">
+                <mat-icon aria-hidden="true">block</mat-icon>
+                <p>{{ serverError() }}</p>
+              </div>
+            } @else {
+              <app-move-status
+                [layers]="isMaster() || jumping() || lockedDoor() ? null : layers()"
+                [options]="options()"
+                [summary]="summary()"
+                [canDisengage]="canDisengage()"
+                [busy]="busy()"
+                [note]="release()?.note ?? ''"
+                [chosen]="disengaging()"
+                [idle]="idle()"
+                (disengage)="chooseDisengage()"
+                (undo)="disengageChoice.set(false)"
+              />
+            }
+            @if (drag.line()) {
+              <p class="move__drag" data-testid="drag-line">{{ drag.line() }}</p>
+            }
+            @if (drag.text() && !visibleError()) {
+              <p class="move__drag-text" role="status" data-testid="drag-text">{{ drag.text() }}</p>
+            }
+            @if (summary().kind !== 'ok' && release(); as r) {
+              <p class="move__release-note" data-testid="release-note">{{ r.note }}</p>
+            }
+            @if (optionsFailed()) {
+              <div class="mr-notice mr-notice--warning" role="status">
+                <mat-icon aria-hidden="true">warning</mat-icon>
+                <p>Não deu para ler o alcance. Escolha um quadrado e tente.</p>
+              </div>
+            }
+          </div>
         </div>
-        @if (drag.line()) {
-          <p class="move__drag" data-testid="drag-line">{{ drag.line() }}</p>
-        }
-        @if (drag.text() && !visibleError()) {
-          <p class="move__drag-text" role="status" data-testid="drag-text">{{ drag.text() }}</p>
-        }
-        @if (visibleError()) {
-          <div class="mr-notice mr-notice--danger" role="alert">
-            <mat-icon aria-hidden="true">block</mat-icon>
-            <p>{{ serverError() }}</p>
-          </div>
-        } @else {
-          <app-move-status
-            [layers]="isMaster() || jumping() || lockedDoor() ? null : layers()"
-            [options]="options()"
-            [summary]="summary()"
-            [canDisengage]="canDisengage()"
-            [busy]="busy()"
-            [note]="release()?.note ?? ''"
-            [chosen]="disengaging()"
-            (disengage)="chooseDisengage()"
-            (undo)="takeBackDisengage()"
-          />
-        }
-        @if (release(); as r) {
-          @if (summary().kind !== 'ok') {
-            <p class="move__release-note" data-testid="release-note">{{ r.note }}</p>
-          }
-        }
-        @if (optionsFailed()) {
-          <div class="mr-notice mr-notice--warning" role="status">
-            <mat-icon aria-hidden="true">warning</mat-icon>
-            <p>Não deu para ler o alcance. Dá para tentar um quadrado: o servidor diz se vale.</p>
-          </div>
-        }
-        @if (wide() && !soloHeight()) {
+        @if (!soloHeight()) {
           <app-move-adjust (nudge)="nudge($event)" />
         }
         }
@@ -189,7 +181,7 @@
       </div>
     </div>
   } @else if (!readOnly()) {
-    <div class="move__foot">
+    <div class="move__foot" [class.move__foot--beside]="!release() && !trapAsk() && !soloHeight()">
       @if (release()?.foot; as foot) {
         <p class="move__release-foot" role="status" data-testid="release-foot">{{ foot }}</p>
       } @else if (release()?.wait; as wait) {
@@ -197,7 +189,7 @@
       }
       @if (trapAsk()) {
         <p class="move__ask" role="alert">{{ trapText() }}</p>
-        <div class="move__buttons">
+        <div class="move__buttons" [class.move__buttons--stack]="!!release()">
           <button #safe matButton="outlined" type="button" class="move__cancel" (click)="closeTrapAsk()">Voltar</button>
           <button matButton="filled" type="button" class="move__go" [disabled]="busy()" disabledInteractive (click)="commit()">
             <mat-icon aria-hidden="true">{{ jumping() ? 'north_east' : 'arrow_forward' }}</mat-icon>{{ jumping() ? 'Saltar assim mesmo' : 'Mover assim mesmo' }}
@@ -205,6 +197,9 @@
         </div>
       } @else {
         <div class="move__buttons" [class.move__buttons--stack]="!!release()">
+          @if (!release()) {
+            <button matButton="outlined" type="button" class="move__cancel" (click)="back.emit()">Cancelar</button>
+          }
           <button
             #goButton
             matButton="filled"
@@ -217,12 +212,12 @@
           >
             <mat-icon aria-hidden="true">{{ goIcon() }}</mat-icon>{{ goLabel() }}
           </button>
-          <button matButton="outlined" type="button" class="move__cancel" (click)="back.emit()">
-            @if (release()) {
+          @if (release()) {
+            <button matButton="outlined" type="button" class="move__cancel" (click)="back.emit()">
               <mat-icon aria-hidden="true">arrow_back</mat-icon>
-            }
-            {{ release() ? 'Voltar' : 'Cancelar' }}
-          </button>
+              Voltar
+            </button>
+          }
         </div>
       }
     </div>

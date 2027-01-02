@@ -25,7 +25,7 @@ import type { DoorSquare, MapLayers } from '../../core/maps/layers';
 import { combatantInitial, isPlayer } from '../../core/combat/combat-view';
 import { isCreature } from '../../core/combat/creature-names';
 import { CombatantToken } from '../combatant-token/combatant-token';
-import { fightWindow, type SquareWindow, type Vision } from '../../core/maps/vision';
+import { type SquareWindow, type Vision } from '../../core/maps/vision';
 import { FogBase } from '../fog-map/fog-base';
 import { DoorPicks } from '../map-layers/door-picks';
 import { MapLayersOverlay } from '../map-layers/map-layers';
@@ -72,8 +72,6 @@ export interface DraggedMark {
 
 export interface TokenDrop extends Square {
   readonly id: string;
-  /** In a window: a square of the space is not seen, in the grid or past it. */
-  readonly unseen?: true;
 }
 
 /**
@@ -133,8 +131,6 @@ export class CombatMap {
   /** A window of squares that is the map's frame in place of the grid, past its edge too (a player on a map with fog:
    * `fightWindow`). Squares outside the grid are black, like the ones not seen. */
   readonly view = input<SquareWindow | null>(null);
-  /** The map works the window out itself, from its fog and combatants ("Ver mapa"). */
-  readonly windowed = input(false);
   readonly offers = input<readonly OfferMark[]>([]);
   readonly chosen = input<Chosen | null>(null);
   /** Where the creature the mover drags ends up if the mover goes to the chosen square: a dashed token (W7-X). */
@@ -187,12 +183,9 @@ export class CombatMap {
   /** Whether the first load of the fog map is still going (a tile that arrives later is not a load). */
   readonly fogLoadingChange = output<boolean>();
 
-  readonly shownView = computed(() =>
-    this.windowed() ? fightWindow(this.fog(), this.combatants(), this.isMaster()) : this.view(),
-  );
   /** The squares the frame shows, and where the grid's drawing lies in a window. */
-  protected readonly win = computed(() => frameOf(this.shownView(), this.columns(), this.rows()));
-  protected readonly board = computed(() => boardOf(this.shownView(), this.columns(), this.rows()));
+  protected readonly win = computed(() => frameOf(this.view(), this.columns(), this.rows()));
+  protected readonly board = computed(() => boardOf(this.view(), this.columns(), this.rows()));
 
   private readonly surface = viewChild<ElementRef<HTMLElement>>('surface');
 
@@ -214,7 +207,6 @@ export class CombatMap {
     combatants: () => this.combatants(),
     grid: () => ({ columns: this.columns(), rows: this.rows() }),
     frame: () => this.win(),
-    windowFog: () => (this.shownView() ? this.fog() : null),
     layers: () => this.layers(),
     drag: () => this.drag(),
     cursor: () => this.cursor(),
@@ -235,7 +227,7 @@ export class CombatMap {
     (c) => this.box(c),
   );
   protected readonly aspect = computed(() => {
-    const v = this.shownView();
+    const v = this.view();
     return v ? `${v.cols} / ${v.rows}` : `${this.image().width} / ${this.image().height}`;
   });
   protected readonly widthPx = computed(() => {
@@ -304,7 +296,7 @@ export class CombatMap {
   });
 
   protected readonly listed = computed(() =>
-    this.shown().map((c) => ({ id: c.id, text: listedText(c, this.shownView()) })),
+    this.shown().map((c) => ({ id: c.id, text: listedText(c, this.view()) })),
   );
 
   protected readonly canMove = computed(
@@ -455,7 +447,7 @@ export class CombatMap {
 
   private letGo(at: TokenDrop): void {
     if (!this.space.inPlace(at)) {
-      this.tokenDrop.emit(this.space.unseen(at) ? { ...at, unseen: true } : at);
+      this.tokenDrop.emit(at);
     }
   }
 

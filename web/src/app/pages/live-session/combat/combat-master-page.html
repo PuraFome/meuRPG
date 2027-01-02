@@ -71,7 +71,6 @@
         [encounter]="e"
         [image]="fullMap"
         [mapName]="r.mapName()"
-        [sessionNumber]="r.sessionNumber()"
         [release]="r.moves.release.view()"
         [isMaster]="true"
         [layers]="r.layers()"
@@ -90,6 +89,7 @@
         (jump)="r.moves.confirmJump($event)"
         (readJump)="r.moves.jump.set($event)"
         (disengage)="r.moves.disengage()"
+        (standUp)="r.moves.stoodUp(r.standUpCreature(r.moves.moverId()))"
         (back)="r.moves.closeFullPage()"
       />
     } @else {

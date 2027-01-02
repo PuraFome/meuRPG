@@ -1297,7 +1297,7 @@
   },
   "src/app/pages/live-session/combat/move-page/move-page.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 10
+      "count": 7
     }
   },
   "src/app/pages/live-session/combat/npc-card/attack-choice.ts": {
@@ -1421,7 +1421,7 @@
   },
   "src/app/pages/live-session/combat/turn-panel/turn-panel.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 20
+      "count": 19
     }
   },
   "src/app/pages/live-session/combat/turn-panel/turn-panel.ts": {

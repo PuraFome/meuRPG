@@ -22,12 +22,12 @@ import {
 import type { MineTab } from '../../../core/combat/mine';
 import { waitingQuestion } from '../../../core/combat/waiting-question';
 import { endLossLine } from '../../../core/combat/end-loss';
-import { removeErrorWords } from '../../../core/combat/take-out-errors';
 import { focusOpenTab } from './area-turn-notice/area-turn-notice';
 import { CombatItems } from './combat-items';
 import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
 import { focusAfterRider, focusLost } from './hit-rider/rider-focus';
 import { followRefusals } from './follow-refusals';
+import { turnHolds } from './turn-holds';
 import { actionName } from './combat-take';
 import { creatureRefusal, creatureRefusalFor } from '../../../core/combat/commanded-words';
 import { textActionWarned, standUpWarned } from './commanded-warned';
@@ -166,12 +166,6 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract reveal(change: Reveal): Promise<boolean>;
   protected abstract loseConcentration(id: string): Promise<boolean>;
   protected abstract endAid(id: string): Promise<boolean>;
-  protected remove(id: string): Promise<boolean> {
-    return this.calls.run(
-      (e) => this.api.moves.remove(this.campaignId(), e.id, id),
-      removeErrorWords,
-    );
-  }
   protected abstract adjustFor(characterId: string): void;
   protected abstract addCombatants(): void;
   protected abstract undoMove(): Promise<boolean>;
@@ -180,6 +174,19 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract place(ids: readonly string[]): Promise<void>;
   protected abstract askFamiliarEyes(): void;
   protected abstract leave(): void;
+
+  private readonly endHold = turnHolds({
+    encounter: () => this.encounter(),
+    isMaster: () => this.isMaster(),
+    own: () => (this.myTurn() && !this.ownDown() ? this.own() : null),
+    creatureTab: () => this.creatureTab(),
+    options: () => this.options(),
+    creatureOptions: () => this.creatureOptions.data(),
+    waiting: () => this.waiting(),
+    over: () => this.featureRiders.over(),
+    contest: () => this.contest.pending().length > 0,
+    calls: this.calls,
+  });
 
   /** What the children read of the view, the very same instances, and the actions they trigger: one object, so an OnPush child sees the same input until the view is gone. */
   protected readonly childReads = {
@@ -217,6 +224,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     onBattlePoint: this.onBattlePoint,
     creatureTab: this.creatureTab,
     creatureLocked: this.creatureLocked,
+    hold: this.endHold,
     creaturePending: (id: string) => this.creaturePending(id),
     creatureTrapNotes: this.creatureTrapNotes,
     myTurn: this.myTurn,
@@ -415,6 +423,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
       options: () => this.options(),
       creatureOptions: () => this.creatureOptions.data(),
       ownPendingRoll: () => this.ownPendingRoll(),
+      reasonStands: () => !!this.endHold(),
       optionsRead: () =>
         !!this.turn.data() &&
         !this.turn.settling() &&

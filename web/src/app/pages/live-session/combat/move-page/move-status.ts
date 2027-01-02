@@ -14,6 +14,8 @@ export interface MoveSummary {
   readonly title: string;
   /** "Depois restam 6,9 m.", or the way out of a refusal. */
   readonly detail: string;
+  /** A crawl's cost in its parts ("3,0 m do caminho + 3,0 m rastejando."), on a line under the detail. */
+  readonly parts?: string;
   /** "Sair do alcance do Goblin 2 pode provocar um ataque de oportunidade." (or ''). */
   readonly warning: string;
   /** The known trap this square is inside ("Fosso escondido"), or ''. */
@@ -24,21 +26,13 @@ export interface MoveSummary {
   readonly extra?: { readonly parts: readonly ExtraPart[]; readonly note: string };
 }
 
-/**
- * The line under the map on the "Mover" page (E6-10, E9-05, E9-13): the move
- * in words (a live region, so it works without seeing the map), a refusal as an
- * alert with the way out, the warning that leaving a reach may provoke an
- * opportunity attack (a warning: the server says "pode"), the known trap the
- * square is in, and "Desengajar", the text action that stops the warning.
- */
+/** The line under the map on "Mover" (E6-10, E9-05, E9-13): the move in words (a live region), a refusal as an alert with the way out,
+ * the warning of a possible opportunity attack (the server says "pode"), the known trap, and "Desengajar", which stops the warning. */
 @Component({
   selector: 'app-move-status',
   imports: [MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div role="status" data-testid="door-hint" [class]="door() ? 'status' : 'mr-visually-hidden'">
-      <p [class.status__text]="door()">{{ door() ? hint : '' }}</p>
-    </div>
     @switch (summary().kind) {
       @case ('ok') {
         <div class="status" role="status">
@@ -57,6 +51,9 @@ export interface MoveSummary {
             </p>
           }
           <p class="status__text">{{ note() || summary().detail }}</p>
+          @if (summary().parts; as parts) {
+            <p class="status__text status__parts">{{ parts }}</p>
+          }
         </div>
       }
       @case ('refused') {
@@ -66,10 +63,15 @@ export interface MoveSummary {
         </div>
       }
       @default {
-        <!-- Nothing chosen: the page's lead says what to do; the live region is here for what comes. -->
-        <p class="mr-visually-hidden" role="status"></p>
+        <!-- Nothing chosen: the box says what to do, and stays as the live region for what comes. -->
+        <div role="status" [class]="idle() ? 'status' : 'mr-visually-hidden'">
+          <p class="status__text">{{ idle() }}</p>
+        </div>
       }
     }
+    <div role="status" data-testid="door-hint" [class]="door() ? 'status' : 'mr-visually-hidden'">
+      <p [class.status__text]="door()">{{ door() ? hint : '' }}</p>
+    </div>
     @if (summary().kind === 'ok' && summary().squeeze) {
       <div role="status" class="mr-notice mr-notice--warning" data-testid="squeeze-warning">
         <mat-icon aria-hidden="true">compress</mat-icon>
@@ -131,6 +133,8 @@ export class MoveStatus {
     closedDoorAmong(this.layers(), this.options()?.reachable ?? []),
   );
   readonly summary = input.required<MoveSummary>();
+  /** What the box says while nothing is chosen. */
+  readonly idle = input('');
   readonly canDisengage = input(false);
   readonly busy = input(false);
   /** A readied move spends no travel: its note ("É o movimento preparado…") stands in the card for "Depois restam…" (board 857-06). */

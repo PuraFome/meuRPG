@@ -18,7 +18,6 @@ import {
   jumpRequestOf,
   jumpSummary,
   keepInViewScroll,
-  leadOf,
   reachOf,
   trapNameOf,
   walkSummary,
@@ -72,11 +71,9 @@ describe('move page view', () => {
     expect(jumpSummary(scene({ chosen: origin })).title).toBe('Você já está aqui');
   });
 
-  it('refuses a wall, an occupied square, a creature standing there and a landing too far', () => {
+  it('refuses a wall, a creature standing there and a landing too far', () => {
     const wall = { kind: 'refused', reason: MoveRefusal.WALL } as const;
-    const taken = { kind: 'refused', reason: MoveRefusal.OCCUPIED } as const;
     expect(jumpSummary(scene({ verdict: wall })).title).toBe('Sem caminho');
-    expect(jumpSummary(scene({ verdict: taken })).title).toBe('Ocupado');
     const standing = combatant({ id: 'g', col: 4, row: 2, placed: true } as never);
     expect(jumpSummary(scene({ combatants: [standing] })).title).toBe('Ocupado');
     expect(jumpSummary(scene({ cost: 200 })).detail).toContain('Seu salto vai até');
@@ -135,8 +132,9 @@ describe('move page view', () => {
     });
     const both = walkSummary(origin, { kind: 'ok', square: crawling }, 300, []);
     expect(both.extra?.parts.map((p) => p.kind)).toEqual(['swim', 'crawl']);
-    expect(both.detail.replace(/\u00a0/g, ' ')).toBe(
-      '1,5 m do caminho + 1,5 m nadando + 1,5 m rastejando. Depois restam 4,5 m.',
+    expect(both.detail.replace(/\u00a0/g, ' ')).toBe('Depois restam 4,5 m.');
+    expect(both.parts?.replace(/\u00a0/g, ' ')).toBe(
+      '1,5 m do caminho + 1,5 m nadando + 1,5 m rastejando.',
     );
     const plain = create(ReachableSquareSchema, { col: 3, row: 2, costDft: 71 });
     expect(walkSummary(origin, { kind: 'ok', square: plain }, 300, []).extra).toBeUndefined();
@@ -172,10 +170,7 @@ describe('move page view', () => {
     });
   });
 
-  it('words the lead, the button and its icon', () => {
-    expect(leadOf(true, 'high', 300, 300, 0)).not.toContain('Toque');
-    expect(leadOf(true, 'long', 300, 300, 0)).toContain('onde quer cair');
-    expect(leadOf(false, 'long', 300, 300, 30)).toContain('Você já se moveu');
+  it('words the button and its icon', () => {
     expect(goLabelOf(false, 'long', false, 0)).toBe('Mover para cá');
     expect(goLabelOf(true, 'long', true, 0)).toBe('Saltar e desengajar');
     expect(goLabelOf(true, 'high', false, 30)).toBe('Saltar 0,9\u00a0m para cima');
@@ -230,7 +225,7 @@ describe('move page view', () => {
         false,
         'long',
         origin,
-        { reachable: new Map(), refused: new Map(), known: true },
+        { reachable: new Map(), refused: new Map(), known: true, reachDft: 300, jumping: false },
         null,
       ),
     ).toBe('');
@@ -239,7 +234,7 @@ describe('move page view', () => {
         true,
         'high',
         origin,
-        { reachable: new Map(), refused: new Map(), known: true },
+        { reachable: new Map(), refused: new Map(), known: true, reachDft: 300, jumping: false },
         null,
       ),
     ).toBe('');

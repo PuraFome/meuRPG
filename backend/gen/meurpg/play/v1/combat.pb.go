@@ -5080,7 +5080,9 @@ type Encounter struct {
 	// that the caller does not see, and "Esperando a reação de Sálvia" only for a
 	// player's character the caller sees; never which NPC, and never why. A saving
 	// throw of an effect or of a concentration is in the line only of a caller who
-	// sees who makes it, or when a player's combatant makes it.
+	// sees who makes it, or when a player's combatant makes it. Who owns the mover
+	// reads, on its turn, "Esperando o mestre" until that damage is applied or
+	// discarded, whoever reacted.
 	ReactionWait *ReactionWait `protobuf:"bytes,23,opt,name=reaction_wait,json=reactionWait,proto3" json:"reaction_wait,omitempty"`
 	// True when the turn waits for the master to answer something the caller is not
 	// told (the master reads `pending_hidden_reveals`): the app says "Esperando o
@@ -29841,8 +29843,10 @@ func (x *TrapDamageDone) GetTargetDefeated() bool {
 	return false
 }
 
-// ReactionWait is the line "Esperando ..." the combat shows while a window is
-// open, written for the caller (PM-04a).
+// ReactionWait is the line "Esperando ..." the combat shows while a window or an
+// opportunity offer is open, and, for who owns the mover on its turn, until the
+// damage of the offer's attack is applied or discarded, written for the caller
+// (PM-04a).
 type ReactionWait struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "Esperando o mestre", "Esperando a reação de Sálvia" or both ("Esperando o

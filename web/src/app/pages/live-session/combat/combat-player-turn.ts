@@ -22,7 +22,7 @@ export type CombatPlayerTurnReads = Pick<
   | 'busy'
   | 'campaignId'
   | 'contestFacts'
-  | 'creatureLocked'
+  | 'hold'
   | 'creaturePending'
   | 'creatureOptions'
   | 'creatureTab'
@@ -59,13 +59,14 @@ export type CombatPlayerTurnReads = Pick<
   | 'trapNote'
   | 'turn'
   | 'turnAlert'
+  | 'targeting'
   | 'waiting'
   | 'turnKey'
   | 'creatureAttacksLeft'
   | 'surprisedCreatures'
 >;
 
-/** The player's turn: the rage question, the hit riders, and the card (the tabs, a creature's page or the turn panel). */
+/** The player's turn: the rage question, the card (the tabs, a creature's page or the turn panel), and the hit riders. */
 @Component({
   selector: 'app-combat-player-turn',
   imports: [CreatureHero, HitRiderCard, MineTabs, OwedDamages, OwnNumbers, RageQuestion, TurnPanel],

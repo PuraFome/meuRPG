@@ -8,6 +8,9 @@ const PRONE = 'condition:prone';
 /** Tenths of a foot in a foot: the server keeps the movement in tenths. */
 const TENTHS = 10;
 
+/** How far a crawl goes (a foot costs one more), in whole feet; tenths in and out. */
+export const crawlReachDft = (dft: number) => Math.floor(dft / (2 * TENTHS)) * TENTHS;
+
 /** "Levantar-se" as the Movimento group offers it: what it costs and, when it cannot be done, why. */
 export interface StandUpRow {
   readonly detail: string;

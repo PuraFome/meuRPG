@@ -28,7 +28,7 @@ import { textSource } from '../../../../core/creatures/creature-format';
 import { AttackText } from '../../../../shared/attack-text/attack-text';
 import { CreatureRiderFacts } from './creature-rider-facts';
 import { RiderFocus } from './rider-focus';
-import { creatureName, decidedBy } from '../../../../core/combat/feature-rider-text';
+import { creatureName, decidedBy, riderName } from '../../../../core/combat/feature-rider-text';
 import { FeatureRiderCard } from './feature-rider-card';
 import type { FeatureRiderFlow } from './feature-rider-flow';
 
@@ -166,11 +166,11 @@ interface DrawnCard {
           </div>
         </div>
       } @else {
-      <div class="mr-notice mr-notice--neutral rider" role="group" [attr.aria-label]="title(o)" data-testid="hit-rider">
+      <div class="mr-notice mr-notice--neutral rider" role="group" [attr.aria-label]="nameOf(o, combatants())" data-testid="hit-rider">
         <mat-icon aria-hidden="true">sports_martial_arts</mat-icon>
         <div class="rider__body">
           <p class="rider__text">
-            <strong>{{ title(o) }}</strong>
+            <strong>{{ nameOf(o, combatants()) }}</strong>
             em {{ label(o.targetId) }}
           </p>
           <div class="rider__btns">
@@ -406,9 +406,7 @@ export class HitRiderCard {
     return o.kind === HitRiderKind.OPEN_HAND;
   }
 
-  protected title(o: HitRiderOffer): string {
-    return this.isOpenHand(o) ? 'Técnica da Mão Aberta' : 'Golpe Atordoante';
-  }
+  protected readonly nameOf = riderName;
 
   protected readonly noReactionsHint =
     'Sem teste de resistência: o alvo não pode usar reações até o fim do seu próximo turno.';

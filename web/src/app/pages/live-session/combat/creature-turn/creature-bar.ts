@@ -1,9 +1,11 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { TurnHold } from '../../../../core/combat/turn-hold';
 import { endLabel, partLeftSentence } from '../../../../core/combat/creature-names';
 import { type MineTab } from '../../../../core/combat/mine';
 import { partLeftOf } from '../../../../core/combat/joint-turn';
+import { keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
 import { EndPart } from '../joint-turn/end-part';
 import { MineTabs } from '../mine-tabs/mine-tabs';
 import { EndTurn } from '../turn-panel/end-turn';
@@ -24,7 +26,7 @@ import { EndTurn } from '../turn-panel/end-turn';
     @if (tab().command) {
       @if (ownerTurn(); as own) {
         @if (joint()) {
-          <app-end-part [left]="partLeft()" [own]="own" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="settling()" [turn]="turn()" [busy]="busy()" (asked)="asking.set($event)" (endPart)="endOwnTurn.emit()" />
+          <app-end-part [left]="partLeft()" [own]="own" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="settling()" [turn]="turn()" [busy]="busy()" (asked)="asking.set($event)" [hold]="hold()" (endPart)="endOwnTurn.emit()" />
         } @else {
         <app-end-turn
           [own]="own"
@@ -35,7 +37,7 @@ import { EndTurn } from '../turn-panel/end-turn';
           [settling]="settling()"
           [unread]="unread()"
           [busy]="busy()"
-          [waiting]="waiting()"
+          [hold]="hold()"
           [block]="true"
           (endTurn)="endOwnTurn.emit()"
         />
@@ -50,11 +52,12 @@ import { EndTurn } from '../turn-panel/end-turn';
           warning="Não dá para reabrir esta parte depois."
           [detail]="left()"
           [busy]="busy()"
+          [hold]="hold()"
           (asked)="asking.set($event)"
           (endPart)="endPart.emit()"
         />
       } @else {
-        <app-end-turn [own]="tab().members[0]" [surprised]="surprisedIds().includes(tab().members[0].id)" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [unread]="creatureUnread()" [label]="label()" [busy]="busy()" [waiting]="waiting()" [block]="true" (endTurn)="endPart.emit()" />
+        <app-end-turn [own]="tab().members[0]" [surprised]="surprisedIds().includes(tab().members[0].id)" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [unread]="creatureUnread()" [label]="label()" [busy]="busy()" [hold]="hold()" [block]="true" (endTurn)="endPart.emit()" />
       }
     }
   `,
@@ -78,10 +81,13 @@ import { EndTurn } from '../turn-panel/end-turn';
   `,
 })
 export class CreatureBar {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   readonly tabs = input.required<readonly MineTab[]>();
   readonly tab = input.required<MineTab>();
   readonly busy = input(false);
-  readonly waiting = input('');
+  /** Why the drawn button cannot end the part, or `null`. */
+  readonly hold = input<TurnHold | null>(null);
 
   /** The owner, while their turn may be ended from a commanded creature's page (#874). */
   readonly ownerTurn = input<Combatant | null>(null);
@@ -107,6 +113,11 @@ export class CreatureBar {
     const own = this.ownerTurn();
     return own ? partLeftOf(own, this.surprised()) : '';
   });
+
+  constructor() {
+    // The bar covers the foot of the page: what is focused or scrolled into view stops above it.
+    keepClear(() => this.host.nativeElement, 'bottom');
+  }
 
   readonly select = output<string>();
   readonly endPart = output<void>();

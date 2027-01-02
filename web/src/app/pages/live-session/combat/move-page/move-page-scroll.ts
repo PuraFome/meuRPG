@@ -12,6 +12,9 @@ export class MapScroll {
     private readonly wide: Signal<boolean>,
     /** The side of the mover's space, in squares: a square stands for the whole space it is the top left of. */
     private readonly side: Signal<number>,
+    /** The first square of the window the map shows: the scroll counts from it. */
+    private readonly from: Signal<Square>,
+    private readonly room: Signal<unknown>,
   ) {}
 
   /** Scrolls the map so the mover's space there is in the middle of the visible part. */
@@ -27,6 +30,7 @@ export class MapScroll {
     const still = mediaQuery('(prefers-reduced-motion: reduce)');
     effect(() => {
       const to = chosen();
+      this.room();
       if (to) {
         untracked(() => this.keepInView(to));
       }
@@ -52,11 +56,14 @@ export class MapScroll {
     if (!el || !dock || this.wide()) {
       return;
     }
-    const top = el.getBoundingClientRect().top + sq.row * this.cell() - el.scrollTop;
+    const row = sq.row - this.from().row;
+    const top = el.getBoundingClientRect().top + row * this.cell() - el.scrollTop;
     const bar = getComputedStyle(el).getPropertyValue('--mr-app-bar-height');
+    const said = dock.querySelector('.move__talk') ?? dock;
+    const tops = [said, dock].map((e) => e.getBoundingClientRect().top);
     const by = pageScrollBy(
       { top, bottom: top + this.side() * this.cell() },
-      { top: Number.parseFloat(bar) || 0, bottom: dock.getBoundingClientRect().top },
+      { top: Number.parseFloat(bar) || 0, bottom: Math.min(...tops) },
     );
     if (by !== 0) {
       // A fight in full screen scrolls in itself.
@@ -73,10 +80,8 @@ export class MapScroll {
     if (!el || this.wide()) {
       return;
     }
-    // In a window the grid's drawing is set off from the frame's start; otherwise its box is the frame's.
-    const board = el.querySelector<HTMLElement>('.cm__board');
-    const col = sq.col + (board?.offsetLeft ?? 0) / this.cell();
-    const row = sq.row + (board?.offsetTop ?? 0) / this.cell();
+    const col = sq.col - this.from().col;
+    const row = sq.row - this.from().row;
     const { scrollLeft: left, scrollTop: top, clientWidth: width, clientHeight: height } = el;
     const to = target({ col, row }, { left, top, width, height });
     el.scrollLeft = to.left;

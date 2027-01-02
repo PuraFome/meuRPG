@@ -32,6 +32,7 @@ import { hitSentence } from '../../../../core/combat/own-hit';
 import { contestNotes } from '../../../../core/combat/contest-view';
 import { noteParts } from '../../../../core/effects/effects';
 import { attackerLeft, owedDamages } from '../../../../core/combat/owed-damage';
+import type { TurnHold } from '../../../../core/combat/turn-hold';
 import { article } from '../../../../core/combat/combat-log';
 import {
   combatantInitial,
@@ -85,8 +86,8 @@ import { CuttingWordsRow } from '../cutting-words/cutting-words-row';
  * a live region, so a turn change is heard once. When the turn is a hidden
  * combatant's it says "Vez do mestre", with no name and no highlighted chip.
  * On the player's own turn ("Sua vez") the banner is the hero, with the
- * character's own numbers under 1024px and "Encerrar turno" from there
- * (`EndTurn`). A character at 0 hit points gets the same hero in the danger
+ * character's own numbers under 1024px (where "Encerrar turno" is in the
+ * pinned bar, `TurnBar`) and "Encerrar turno" from there (`EndTurn`). A character at 0 hit points gets the same hero in the danger
  * frame instead ("Brisa está caída", E6-13; the death saves are the page's `DeathSaves`). Off turn it
  * offers the opportunity attack under "Sua reação" (E6-28). The groups
  * of actions (`ActionGroups`) come right after it, with "Mover" in their
@@ -129,6 +130,8 @@ export class TurnPanel {
   /** A Cutting Words window of the player's own bard is open (the view works it out once), for the bard's row. */
   readonly cuttingWindow = input(false);
   readonly busy = input(false);
+  /** A target is being chosen on the map: the bar scrolls away with the page. */
+  readonly choosing = input(false);
   /** The master put the turn back to who was before this player (`TurnLeft`). */
   readonly turnLeft = input<TurnLeftLine | null>(null);
   /** Extra Attack: how many attacks remain after the first spent the action
@@ -151,6 +154,11 @@ export class TurnPanel {
   readonly waiting = input<{ readonly title: string; readonly detail: string } | null>(null);
   /** The wait is the master's: the neutral card reads it, and a player's own reaction keeps the plain notice. */
   protected readonly masterWait = (w: { title: string }): boolean => isMasterWait(w.title);
+  /** The wait's card, unless the end button is the one saying that wait (`hold`). */
+  protected readonly cardWait = computed(() => {
+    const wait = this.waiting();
+    return wait && this.hold()?.lead === `${wait.title}.` ? null : wait;
+  });
   /** What the last move said when it stopped short ("Você parou antes: algo bloqueou o caminho."). */
   readonly moveNote = input('');
   /** What a trap did to this player's character this round (E9-08 E), or `null`. */
@@ -184,12 +192,14 @@ export class TurnPanel {
   /** The turn's options and each creature's of the player's: the damages that wait for them, on their turn and off it. */
   readonly options = input<GetTurnOptionsResponse | null>(null);
   readonly creatureOptions = input<ReadonlyMap<string, GetTurnOptionsResponse>>(new Map());
+  /** Why the player's part cannot end, or `null`. */
+  readonly hold = input<TurnHold | null>(null);
   /** "Rolar o dano" of one of those damages. */
   readonly rollOwed = output<PendingDamage>();
   protected readonly owed = computed(() =>
     owedDamages(this.encounter(), this.options(), this.creatureOptions()),
   );
-  /** Up on their own turn the actions say the character's damage; on the character's tab a creature's is said only here. */
+  /** Up on their own turn the end button says the character's damage; on the character's tab a creature's is said only here. */
   protected readonly onTurnOwed = computed(() =>
     this.owed().filter((n) => n.creature || attackerLeft(this.encounter(), n.damage)),
   );
@@ -229,8 +239,6 @@ export class TurnPanel {
   protected readonly gone = computed(() => leftCard(this.encounter(), this.own()));
   /** The joint turn's pill in the card: a character that left has none. */
   protected readonly cardPill = computed(() => (this.gone() ? '' : this.pill()));
-  /** The wait's title, for the buttons that end the turn. */
-  protected readonly waitingTitle = computed(() => this.waiting()?.title ?? '');
   /** The own numbers have their block: off the turn, and on it while the character is down. */
   protected readonly blockOwn = computed(() =>
     this.gone() || (this.banner().mine && !this.down()) ? null : this.own(),

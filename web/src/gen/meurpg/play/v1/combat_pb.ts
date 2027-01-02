@@ -331,7 +331,9 @@ export type Encounter = Message<"meurpg.play.v1.Encounter"> & {
    * that the caller does not see, and "Esperando a reação de Sálvia" only for a
    * player's character the caller sees; never which NPC, and never why. A saving
    * throw of an effect or of a concentration is in the line only of a caller who
-   * sees who makes it, or when a player's combatant makes it.
+   * sees who makes it, or when a player's combatant makes it. Who owns the mover
+   * reads, on its turn, "Esperando o mestre" until that damage is applied or
+   * discarded, whoever reacted.
    *
    * @generated from field: meurpg.play.v1.ReactionWait reaction_wait = 23;
    */
@@ -15436,8 +15438,10 @@ export const TrapDamageDoneSchema: GenMessage<TrapDamageDone> = /*@__PURE__*/
   messageDesc(file_meurpg_play_v1_combat, 240);
 
 /**
- * ReactionWait is the line "Esperando ..." the combat shows while a window is
- * open, written for the caller (PM-04a).
+ * ReactionWait is the line "Esperando ..." the combat shows while a window or an
+ * opportunity offer is open, and, for who owns the mover on its turn, until the
+ * damage of the offer's attack is applied or discarded, written for the caller
+ * (PM-04a).
  *
  * @generated from message meurpg.play.v1.ReactionWait
  */

@@ -52,7 +52,7 @@ export type { MoveFlowContext };
 export class MoveFlow {
   /** The creature whose "Mover" page is open (`''`: the character's own). */
   readonly moverId = signal('');
-  /** Where the player dropped their token on the main map: the "Mover" page starts there (the drop never moves). `null` on a square not seen: the page starts with none. */
+  /** Where the player dropped their token on the main map: the "Mover" page starts there (the drop never moves). */
   readonly dropStart = signal<Square | null>(null);
   /** A refusal of the move on the "Mover" page (TOO_FAR, SQUARE_OCCUPIED). */
   readonly moveError = signal('');
@@ -205,10 +205,10 @@ export class MoveFlow {
       return;
     }
     // A player's drop picks the square on the "Mover" page: the same warnings, the same
-    // question about a trap, the same confirm. It never moves by itself. On a square not seen it picks none.
+    // question about a trap, the same confirm. It never moves by itself.
     if (!this.ctx.isMaster()) {
       this.moveError.set('');
-      this.dropStart.set(drop.unseen ? null : { col: drop.col, row: drop.row });
+      this.dropStart.set({ col: drop.col, row: drop.row });
       this.ctx.state().moving.set(true);
       return;
     }
@@ -422,6 +422,15 @@ export class MoveFlow {
       return false;
     } finally {
       calls.busy.set(false);
+    }
+  }
+
+  /** "Levantar-se" on the "Mover" page, the call of "Movimento": the page stays, and says a refusal. */
+  async stoodUp(call: Promise<boolean>): Promise<void> {
+    this.moveError.set('');
+    if (!(await call)) {
+      this.moveError.set(this.ctx.calls.error());
+      this.ctx.calls.error.set('');
     }
   }
 

@@ -99,13 +99,13 @@
   @if (r.targeting.mode.active() && !r.laptop()) {
     <!-- Choosing a target on the map (C7-04): the bar takes the place of the turn's bar until the choice is made or cancelled. -->
     <app-target-bar class="player__bar" variant="bar" [mode]="r.targeting.mode" />
-  } @else if (r.creatureTab(); as ct) {
+  } @else if (r.laptop() ? null : r.creatureTab(); as ct) {
     <app-creature-bar
       class="player__bar"
       [tabs]="r.tabs()"
       [tab]="ct"
       [busy]="r.busy()"
-      [waiting]="r.creatureLocked()"
+      [hold]="r.hold()"
       [ownerTurn]="r.myTurn() && !r.ownDown() ? r.own() : null"
       [surprisedIds]="r.surprisedCreatures()"
       [creatureAttacksLeft]="r.creatureAttacksLeft(ct)"
@@ -122,7 +122,7 @@
       (select)="r.tabId.set($event)"
       (endPart)="r.endTab(ct)"
     />
-  } @else if (r.showTabs() || (r.myTurn() && r.own() && !r.ownDown())) {
+  } @else if (!r.laptop() && (r.showTabs() || (r.myTurn() && r.own() && !r.ownDown()))) {
     <app-turn-bar
       class="player__bar"
       [own]="r.myTurn() && !r.ownDown() ? r.own() : null"
@@ -134,7 +134,8 @@
       [optionsUnread]="r.turn.unread()"
       [turn]="r.turnKey()"
       [busy]="r.busy()"
-      [waiting]="r.waiting()?.title ?? ''"
+      [hold]="r.hold()"
+      (roll)="r.rollOwed($event)"
       [surprised]="r.contestFacts()?.surprised === true"
       [joint]="r.jointOthers()"
       (endTurn)="r.nextTurn()"

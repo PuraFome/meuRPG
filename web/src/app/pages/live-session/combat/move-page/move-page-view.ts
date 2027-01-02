@@ -6,6 +6,8 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from '../../../../core/combat/combat-grid';
 import type { JumpMode } from '../../../../core/combat/jump-plan';
+import { blockSquares, heldSquares } from '../../../../core/combat/space';
+import { rangeFromSpace, sameSquare } from '../../../../core/combat/spell-area';
 import {
   LANDS_OUT_OF_REACH,
   type MoveIndex,
@@ -16,12 +18,11 @@ import {
   extrasOf,
   jumpCardText,
   knownTrapAt,
-  leftLine,
   provokeWarning,
   provokedBy,
   refusalText,
 } from '../../../../core/combat/move-plan';
-import { metersFixed, reachSquares } from '../../../../core/units';
+import { metersFixed } from '../../../../core/units';
 import type { Segment } from '../../../../shared/segmented/segmented';
 import type { Reach } from '../../../../shared/combat-map/combat-map';
 import type { MoveSummary } from './move-status';
@@ -39,11 +40,10 @@ export const IDLE_SUMMARY: MoveSummary = {
 };
 
 const refused = (title: string, detail: string): MoveSummary => ({
+  ...IDLE_SUMMARY,
   kind: 'refused',
   title,
   detail,
-  warning: '',
-  trap: '',
 });
 
 /** The warning of a move that ends squeezed or pays for squeezing. */
@@ -63,6 +63,8 @@ export interface JumpScene {
   readonly height: number;
   readonly chosen: Square | null;
   readonly origin: Square;
+  /** The side of the jumper's space, in squares. */
+  readonly side?: number;
   readonly verdict: SquareVerdict | null;
   /** What a jump can really do: the server's limit and no more than the movement left. */
   readonly cap: number;
@@ -86,16 +88,15 @@ function highJumpSummary(scene: JumpScene): MoveSummary {
     );
   }
   return {
+    ...IDLE_SUMMARY,
     kind: 'ok',
     title: `Saltar ${metersFixed(h / DFT_PER_FT)}`,
     detail: `${scene.who || 'Você'} sobe sem mudar de quadrado, para agarrar uma borda. ${afterLeftText(Math.max(scene.leftHere - h, 0))}`,
-    warning: '',
-    trap: '',
   };
 }
 
-/** A jump cannot cross a wall or land on a creature: what the reads show (a wall in the options' refusals, a creature
- * on the square) is refused here, so the button never promises what the server refuses. */
+/** A jump cannot cross a wall or land on a creature: what the verdict and the creatures seen show is refused here, so the button
+ * never promises what the server refuses. */
 function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
   const read = scene.verdict;
   if (read?.kind === 'refused' && read.reason === MoveRefusal.NO_ROOM_TO_DRAG) {
@@ -104,12 +105,16 @@ function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
       return refused(text.title, text.detail);
     }
   }
+  const { col, row } = scene.origin;
+  const land = blockSquares(to, scene.side ?? 1);
+  const holds = (c: Combatant) => c.placed && !c.defeated && (c.col !== col || c.row !== row);
+  const lands = (c: Combatant) => heldSquares(c).some((s) => rangeFromSpace(land, s) === 0);
+  const judged = read?.kind === 'ok' || (read?.kind === 'refused' && read.unseen);
+  if (!judged && scene.combatants.some((c) => holds(c) && lands(c))) {
+    return refused('Ocupado', 'Há alguém nesse quadrado. Escolha onde cair.');
+  }
   if (read?.kind === 'refused' && read.reason === MoveRefusal.WALL) {
     return refused('Sem caminho', 'Um salto não atravessa parede. Escolha outro quadrado.');
-  }
-  const occupied = read?.kind === 'refused' && read.reason === MoveRefusal.OCCUPIED;
-  if (occupied || scene.combatants.some((c) => c.placed && c.col === to.col && c.row === to.row)) {
-    return refused('Ocupado', 'Há alguém nesse quadrado. Escolha onde cair.');
   }
   return null;
 }
@@ -177,20 +182,23 @@ export function walkSummary(
   if (v.kind === 'ok') {
     const names = provokedBy(v.square, combatants);
     const extra = extrasOf(v.square);
+    // A crawl's parts go on a line of their own; the bold line goes when it is the only extra.
+    const parts = v.square.crawlExtraDft > 0 ? extraBreakdown(v.square) : '';
     return {
       kind: 'ok',
+      parts,
       title: costTitle(v.square.costDft),
-      detail: [extraBreakdown(v.square) || way, afterLeftText(v.square.leftAfterDft)]
+      detail: [parts ? '' : extraBreakdown(v.square) || way, afterLeftText(v.square.leftAfterDft)]
         .filter(Boolean)
         .join(' '),
       warning: names.length > 0 ? provokeWarning(names) : '',
       trap: v.square.knownTrapName,
       ...squeezeOf(v.square),
-      ...(extra.parts.length > 0 ? { extra } : {}),
+      ...(extra.parts.some((x) => !parts || x.kind !== 'crawl') ? { extra } : {}),
     };
   }
   const text = refusalText(v, left, who);
-  return text ? { kind: 'refused', ...text, warning: '', trap: '' } : IDLE_SUMMARY;
+  return text ? refused(text.title, text.detail) : IDLE_SUMMARY;
 }
 
 /** The frame on the chosen square: the cost beside it when the move can be made, the refusal's title ("Sem caminho")
@@ -226,21 +234,10 @@ export function frameOf(
   };
 }
 
-/** The line under the title: what is left to move, and what to tap. */
-export function leadOf(
-  jumping: boolean,
-  kind: JumpMode,
-  left: number,
-  total: number,
-  used: number,
-  who = '',
-): string {
-  let ask = 'Toque num quadrado destacado.';
-  if (jumping) {
-    ask = kind === 'long' ? 'Toque no quadrado onde quer cair.' : '';
-  }
-  const squares = jumping ? null : reachSquares(left / DFT_PER_FT);
-  return [leftLine(left, total, used, squares, who), ask].filter(Boolean).join(' ');
+/** What the box says while nothing is chosen. */
+export function idleLine(jumping: boolean, kind: JumpMode): string {
+  const landing = kind === 'long' ? 'Toque no quadrado onde quer cair' : '';
+  return jumping ? landing : 'Toque num quadrado destacado';
 }
 
 /** The footer button's words. */
@@ -372,10 +369,7 @@ export function canMoveOf(
 
 /** A refusal belongs to the square it came for. */
 export function errorShown(serverError: string, at: Square | null, to: Square | null): boolean {
-  if (serverError === '') {
-    return false;
-  }
-  return (!at && !to) || (!!at && !!to && at.col === to.col && at.row === to.row);
+  return serverError !== '' && ((!at && !to) || sameSquare(at, to));
 }
 
 /** The two ways to move, and the two kinds of jump, as the segmented controls list them. */

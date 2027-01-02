@@ -43,7 +43,12 @@ test(
     }
 
     // The phone: after choosing a swum square, the cost card and both buttons are in view with the page at its top, and nothing covers them.
-    for (const viewport of [{ width: 390, height: 844 }, { width: 375, height: 667 }, { width: 320, height: 568 }]) {
+    // Under 700 px of height the arrow at the top is the way back: "Cancelar" is not there.
+    for (const { viewport, back } of [
+      { viewport: { width: 390, height: 844 }, back: 'Cancelar' },
+      { viewport: { width: 375, height: 667 }, back: 'Voltar ao combate' },
+      { viewport: { width: 320, height: 568 }, back: 'Voltar ao combate' },
+    ]) {
       const t = await movingTable(browser, 'Custo à vista', torenFirst, {
         character: { build: toren, sheet: torenSheet },
         viewport,
@@ -63,7 +68,7 @@ test(
           t.p.getByText('+3,0 m nadando: cada metro na água conta dobrado.'),
           t.p.getByText('Depois restam 3,0 m.'),
           t.p.getByRole('button', { name: 'Mover para cá' }),
-          t.p.getByRole('button', { name: 'Cancelar' }),
+          t.p.getByRole('button', { name: back }),
         ]) {
           const where = `${viewport.width}x${viewport.height}`;
           await expect(target, `in view at ${where}`).toBeInViewport({ ratio: 1 });
@@ -152,7 +157,8 @@ test(
       await expect(p.getByRole('heading', { name: 'Sua vez, Toren' })).toBeVisible();
       await p.getByRole('button', { name: 'Mover', exact: true }).click();
       await expect(p.getByRole('heading', { name: 'Mover Toren' })).toBeVisible();
-      await expect(p.getByText('Restam 9,0 m de 9,0 m (6 quadrados de 1,5 m). Toque num quadrado destacado.')).toBeVisible();
+      await expect(p.getByText('Restam 9,0 m', { exact: true })).toBeVisible();
+      await expect(p.getByText('Toque num quadrado destacado', { exact: true })).toBeVisible();
 
       // The legend names what the map has, never an object: the layers the server sent, then the reach.
       const legend = p.getByRole('list', { name: 'Legenda do mapa' });
@@ -236,8 +242,9 @@ test(
       await openSessionPage(t.p, t.campaignId);
       await t.p.getByRole('button', { name: 'Mover', exact: true }).click();
       await expect(t.p.getByRole('heading', { name: 'Mover Toren' })).toBeVisible();
-      // On the floor the lead is the walking speed.
-      await expect(t.p.getByText('Restam 9,0 m de 9,0 m (6 quadrados de 1,5 m). Toque num quadrado destacado.')).toBeVisible();
+      // On the floor the head reads the walking speed.
+      await expect(t.p.getByText('Restam 9,0 m', { exact: true })).toBeVisible();
+      await expect(t.p.getByText('Toque num quadrado destacado', { exact: true })).toBeVisible();
       // Six squares of water: 9,0 m of line, no extra (it swims), and what is left is the swim speed's, 12,0 m less 9,0 m.
       await tapSquare(t.p, 11, 7);
       await expect(t.p.getByText('Mover 9,0 m', { exact: true })).toBeVisible();

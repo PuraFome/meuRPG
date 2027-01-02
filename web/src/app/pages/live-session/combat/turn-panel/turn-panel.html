@@ -1,5 +1,5 @@
 @if (compact() && own(); as me) {
-  <section #bar class="banner" aria-label="Vez no combate">
+  <section #bar class="banner" [class.banner--still]="choosing()" aria-label="Vez no combate">
     <!-- The same band as the master's: where we are on the left, a rule, whose turn it is, and the one filled button at the right (584-02). -->
     <div class="banner__round">
       <span class="mr-label">Combate · {{ encounter().name }}</span>
@@ -31,9 +31,9 @@
     </div>
     <div class="banner__end">
       @if (banner().joint) {
-        <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" />
+        <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" [hold]="hold()" (roll)="rollOwed.emit($event)" (endPart)="endTurn.emit()" />
       } @else {
-        <app-end-turn class="banner__endturn" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waitingTitle()" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+        <app-end-turn class="banner__endturn" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [hold]="hold()" [label]="endLabel()" [surprised]="surprised()" (roll)="rollOwed.emit($event)" (endTurn)="endTurn.emit()" />
       }
     </div>
   </section>
@@ -123,19 +123,12 @@
   } @else if (banner().mine && own(); as me) {
     @if (down()) {
       <p class="turn__next">{{ downText() }}</p>
-      <!-- No action banner while down, so a damage that waits is said here. -->
+      <!-- No end button says it while down, so a damage that waits is said here. -->
       <app-owed-damages [notices]="owed()" [joined]="own()" [busy]="busy()" (roll)="rollOwed.emit($event)" />
     } @else {
     <ng-container *ngTemplateOutlet="notes" />
     <app-rage-status class="turn__rage" [subject]="me" [busy]="busy()" (endRage)="endRage.emit(me.id)" />
     <app-own-numbers class="turn__numbers" role="status" aria-atomic="false" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" [hurt]="hurt()" />
-    @if (banner().joint) {
-      <div class="turn__end">
-        <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" />
-      </div>
-    } @else {
-      <app-end-turn class="turn__end" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waitingTitle()" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
-    }
     @if (banner().joint) {
       <app-joint-others mode="others" [encounter]="encounter()" />
     }
@@ -239,7 +232,7 @@
   }
 </ng-template>
 <ng-template #waitNote>
-  @if (waiting(); as w) {
+  @if (cardWait(); as w) {
     @if (masterWait(w)) {
       <app-master-wait id="master-wait-note" class="turn__notice" data-testid="reaction-wait" [title]="w.title" [detail]="w.detail" />
     } @else {

@@ -93,5 +93,5 @@ export async function refusedEnd(p: Page): Promise<void> {
   await p.getByRole('button', { name: 'Encerrar turno' }).click();
   // Her action is unused, so the button asks first.
   await p.locator('.ask__go').click();
-  await expect(p.getByText('Falta rolar o dano: Lobo atroz 1, Mordida em Goblin 1.')).toBeVisible();
+  await expect(p.getByText('Falta rolar o dano: Lobo atroz 1, Mordida em Goblin 1.').filter({ visible: true })).toBeVisible();
 }

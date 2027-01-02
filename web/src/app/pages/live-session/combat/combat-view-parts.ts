@@ -220,15 +220,12 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
   protected endTurn(discard: boolean): Promise<boolean> {
     // In a joint turn a player ends their own part; the master ends the part of
     // the first member who still acts (the others have their own button).
-    return this.calls.run(
-      (e) => {
-        // The player ends their own part; so does the master for the character he acts for (`own` is that one).
-        const own = this.own();
-        const who = own && acts(e, own) ? own.id : e.currentCombatantId;
-        return this.api.turn.endTurn(this.campaignId(), e.id, who, discard, e.round);
-      },
-      (err) => this.endTurnWords(err),
-    );
+    return this.endingRun((e) => {
+      // The player ends their own part; so does the master for the character he acts for (`own` is that one).
+      const own = this.own();
+      const who = own && acts(e, own) ? own.id : e.currentCombatantId;
+      return this.api.turn.endTurn(this.campaignId(), e.id, who, discard, e.round);
+    });
   }
 
   /** "Revelar" or "Manter escondidas" on a question about hidden creatures (PM-02c state 9). */

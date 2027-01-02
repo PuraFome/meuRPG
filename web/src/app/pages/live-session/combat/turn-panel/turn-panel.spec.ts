@@ -80,6 +80,7 @@ describe('TurnPanel', () => {
   });
 
   it('in a joint turn says what is still to make before what is left of the part', () => {
+    vi.unstubAllGlobals();
     const fixture = TestBed.createComponent(TurnPanel);
     fixture.componentRef.setInput(
       'encounter',
@@ -99,13 +100,8 @@ describe('TurnPanel', () => {
     );
   });
 
-  it.each([
-    ['the banner', false],
-    ['the phone card', true],
-  ])('in a joint turn %s says the attack still to make', (_, phone) => {
-    if (phone) {
-      onPhone();
-    }
+  it('in a joint turn the banner says the attack still to make', () => {
+    vi.unstubAllGlobals();
     const fixture = TestBed.createComponent(TurnPanel);
     fixture.componentRef.setInput(
       'encounter',
@@ -123,33 +119,24 @@ describe('TurnPanel', () => {
     expect(textOf(el.querySelector('app-end-part .ask__text'))).toContain(
       'Ainda falta 1 ataque desta ação.',
     );
-    vi.unstubAllGlobals();
   });
 
   it.each([
-    ['the banner', false, 2, 1],
-    ['the banner', false, 1, 0],
-    ['the phone card', true, 2, 1],
-    ['the phone card', true, 1, 0],
-  ] as const)(
-    'the part on %s waits for the options (phone: %s, %i then %i)',
-    (_, phone, before, after) => {
-      if (phone) {
-        onPhone();
-      }
-      const fixture = TestBed.createComponent(TurnPanel);
-      fixture.componentRef.setInput(
-        'encounter',
-        encounter({
-          combatants: order.map((c) => (c.id === 'pen' ? { ...c, actionUsed: true } : c)),
-          currentCombatantId: 'brisa',
-          turnGroupIds: ['brisa', 'pen'],
-        }),
-      );
-      expectPartWaits(fixture, 'optionsSettling', [before, after]);
-      vi.unstubAllGlobals();
-    },
-  );
+    [2, 1],
+    [1, 0],
+  ] as const)('the part on the banner waits for the options (%i then %i)', (before, after) => {
+    vi.unstubAllGlobals();
+    const fixture = TestBed.createComponent(TurnPanel);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: order.map((c) => (c.id === 'pen' ? { ...c, actionUsed: true } : c)),
+        currentCombatantId: 'brisa',
+        turnGroupIds: ['brisa', 'pen'],
+      }),
+    );
+    expectPartWaits(fixture, 'optionsSettling', [before, after]);
+  });
 
   it('says a spent reaction stays spent until the start of the next turn', () => {
     const spent = order.map((c) => (c.id === 'pen' ? { ...c, reactionUsed: true } : c));
@@ -239,11 +226,18 @@ describe('TurnPanel', () => {
     // The movement is the row under the map, and "Mover" is not in the card: it is in "O que você pode fazer".
     const buttons = Array.from(el.querySelectorAll('button'), (b) => b.textContent?.trim());
     expect(buttons.some((b) => b?.endsWith('Mover'))).toBe(false);
-    expect(buttons.some((b) => b?.endsWith('Encerrar turno'))).toBe(true);
     expect(el.querySelector('.eco')).toBeNull();
+    // "Encerrar turno" is the pinned bar's under 1024 px, and the banner's from there.
+    vi.unstubAllGlobals();
+    const wide = Array.from(text({ currentCombatantId: 'pen' }).querySelectorAll('button'), (b) =>
+      b.textContent?.trim(),
+    );
+    expect(wide.some((b) => b?.endsWith('Encerrar turno'))).toBe(true);
+    expect(wide.some((b) => b?.endsWith('Mover'))).toBe(false);
   });
 
   it('asks about the beams still to fire', () => {
+    vi.unstubAllGlobals();
     const fixture = TestBed.createComponent(TurnPanel);
     fixture.componentRef.setInput(
       'encounter',
@@ -415,10 +409,11 @@ describe('TurnPanel, the wait line (PM-04)', () => {
   ];
   const wait = { title: 'Esperando o mestre', detail: 'O turno continua quando ele responder.' };
 
-  function panel(over: Parameters<typeof encounter>[0]) {
+  function panel(over: Parameters<typeof encounter>[0], hold: object | null = null) {
     const fixture = TestBed.createComponent(TurnPanel);
     fixture.componentRef.setInput('encounter', encounter({ combatants: order, ...over }));
     fixture.componentRef.setInput('waiting', wait);
+    fixture.componentRef.setInput('hold', hold);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -443,17 +438,21 @@ describe('TurnPanel, the wait line (PM-04)', () => {
     expect(waits(panel({ currentCombatantId: 'brisa' }))).toBe(1);
   });
 
-  it('says it in the player\'s own turn, and "Encerrar turno" stays reachable with the reason', () => {
-    const el = panel({ currentCombatantId: 'pen' });
-    const status = Array.from(el.querySelectorAll('[role="status"]')).find((s) =>
-      s.textContent?.includes('Esperando o mestre.'),
-    );
-    expect(status).toBeDefined();
+  it("leaves the master's wait to the end button on the player's own turn", () => {
+    const hold = {
+      lead: `${wait.title}.`,
+      rest: ` ${wait.detail}`,
+      owed: null,
+      master: false,
+      button: true,
+    };
+    vi.unstubAllGlobals();
+    const el = panel({ currentCombatantId: 'pen' }, hold);
+    expect(el.querySelector('[data-testid="reaction-wait"]')).toBeNull();
     const end = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
       b.textContent?.includes('Encerrar turno'),
     )!;
     expect(end.getAttribute('aria-disabled')).toBe('true');
-    expect(end.getAttribute('aria-describedby')).toBeTruthy();
   });
 
   it('draws nothing when nothing waits', () => {

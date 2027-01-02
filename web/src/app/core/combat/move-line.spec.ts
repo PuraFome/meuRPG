@@ -33,6 +33,15 @@ describe('moveLine', () => {
     expect(Math.round(line.percent)).toBe(76);
   });
 
+  it('says how far the crawl goes, half of what is left, in place of the squares', () => {
+    expect(plain(moveLine(own({ crawling: true }), false).rest)).toBe('rastejando, até 4,5 m');
+    const after = own({ crawling: true, movementLeftDft: 150, movementLeftFt: 15 });
+    expect(plain(moveLine(after, false).rest)).toBe('rastejando, até 2,1 m');
+    expect(plain(moveLine(own({ crawling: true, disengaged: true }), false).rest)).toBe(
+      'rastejando, até 4,5 m · sem provocar',
+    );
+  });
+
   it('says the squares do not provoke after Desengajar', () => {
     expect(plain(moveLine(own({ disengaged: true }), false).rest)).toBe(
       '6 quadrados · sem provocar',

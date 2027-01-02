@@ -91,9 +91,9 @@ describe('CombatView, the player waits for the master', () => {
   it("reads the same card in the player's own turn, with the end of the turn off", async () => {
     const { fixture, el } = player('t', 'O turno continua quando ele responder.');
     await settle(fixture);
-    const cards = el.querySelectorAll('app-turn-panel app-master-wait');
-    expect(cards.length).toBeGreaterThan(0);
-    expect(plain(cards[0].textContent)).toContain('Esperando o mestre. O turno continua');
+    const said = el.querySelector('.banner app-end-hold [role="status"]');
+    expect(plain(said?.textContent)).toContain('Esperando o mestre. O turno continua');
+    expect(el.querySelector('app-turn-panel app-master-wait')).toBeNull();
     const end = [...el.querySelectorAll<HTMLButtonElement>('app-end-turn button')].find((b) =>
       plain(b.textContent).includes('Encerrar turno'),
     );

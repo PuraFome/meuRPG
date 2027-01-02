@@ -112,7 +112,7 @@ export class ZoneLayer {
   private readonly map = inject(CombatMap, { optional: true });
   /** The squares the letters are kept inside: the map's window, else the grid. */
   private readonly frame = computed(() =>
-    frameOf(this.map?.shownView() ?? null, this.columns(), this.rows()),
+    frameOf(this.map?.view() ?? null, this.columns(), this.rows()),
   );
 
   constructor() {

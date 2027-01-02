@@ -1,6 +1,6 @@
-import { isMasterWait } from '../../../../core/combat/reactions';
+import type { TurnHold } from '../../../../core/combat/turn-hold';
 import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
-import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { Combatant, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { passNote, partLeftOf } from '../../../../core/combat/joint-turn';
 import type { MineTab } from '../../../../core/combat/mine';
 import { keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
@@ -10,11 +10,11 @@ import { EndTurn } from './end-turn';
 
 /**
  * The bar pinned to the bottom of a player's own turn on a phone and a tablet (C4-03, C4-04): "Encerrar turno" (the filled
- * button), the line of a wait that is not the master's, and the tabs above when there is more than one; in a joint turn, the
+ * button) with why the turn cannot end (`EndHold`), and the tabs above when there is more than one; in a joint turn, the
  * part's button and its note instead. It draws no shapes: they are in the economy row of "O que você pode fazer". It sits
  * at the end of the page's column so that it sticks to the bottom of the screen while the page scrolls, right above the phone's
  * pinned nav (`--mr-session-nav`).
- * From 1024px this bar is hidden, and "Encerrar turno" is in the turn bar at the top.
+ * From 1024px this bar is not on the page, and "Encerrar turno" is in the turn bar at the top.
  * "Mover" is in neither bar: it is the first row of "O que você pode fazer" at every width.
  */
 @Component({
@@ -29,13 +29,10 @@ import { EndTurn } from './end-turn';
         @if (!asking()) {
           <p class="what">{{ note(who) }}</p>
         }
-        <app-end-part [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" (asked)="asking.set($event)" />
+        <app-end-part [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" [hold]="hold()" (roll)="roll.emit($event)" (endPart)="endTurn.emit()" (asked)="asking.set($event)" />
       } @else {
         <div class="row">
-          @if (waiting() && !masterWait()) {
-            <p class="what">{{ waiting() }}: a vez continua quando responderem.</p>
-          }
-          <app-end-turn class="row__end" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waiting()" [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+          <app-end-turn class="row__end" [class.row__end--held]="!!hold()" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [hold]="hold()" [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'" [surprised]="surprised()" (roll)="roll.emit($event)" (endTurn)="endTurn.emit()" />
         </div>
       }
     }
@@ -64,22 +61,13 @@ import { EndTurn } from './end-turn';
       color: var(--mr-ink-muted);
     }
 
-    // One slim row: the line of a wait, when there is one, and "Encerrar turno" at the end. The
-    // question "Encerrar mesmo?" takes the whole row while it is open.
+    // One slim row: "Encerrar turno" at the end. The question "Encerrar mesmo?" and the reason the turn cannot end take
+    // the whole row.
     .row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px 12px;
-
-      .what {
-        flex: 1 1 0;
-        min-width: 0;
-      }
-
-      &:has([role='alertdialog']) .what {
-        display: none;
-      }
     }
 
     .row__end {
@@ -87,7 +75,8 @@ import { EndTurn } from './end-turn';
       max-width: 100%;
       margin-left: auto;
 
-      &:has([role='alertdialog']) {
+      &:has([role='alertdialog']),
+      &.row__end--held {
         flex: 1 1 100%;
       }
     }
@@ -109,10 +98,8 @@ export class TurnBar {
   readonly optionsUnread = input(false);
   /** The turn on screen: a confirmation that waits does not outlive it. */
   readonly turn = input('');
-  /** An opportunity attack waits for an answer: the list of what is left and the end button say so instead. */
-  readonly waiting = input('');
-  /** The wait is the master's: the turn card says it once, so the bar does not. */
-  protected readonly masterWait = computed(() => isMasterWait(this.waiting()));
+  /** Why the turn cannot end, or `null`. */
+  readonly hold = input<TurnHold | null>(null);
   /** The character is surprised (W7-X): the button only passes the turn. */
   readonly surprised = input(false);
 
@@ -120,6 +107,7 @@ export class TurnBar {
   readonly joint = input<readonly string[] | null>(null);
 
   readonly endTurn = output<void>();
+  readonly roll = output<PendingDamage>();
   readonly select = output<string>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

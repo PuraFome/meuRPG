@@ -6,15 +6,6 @@
   (back)="r.rage.answer($event, false)"
   (letEnd)="r.rage.answer($event, true)"
 />
-<app-hit-rider-card
-  [offers]="e.hitRiders"
-  [campaignId]="r.campaignId()"
-  [combatants]="e.combatants"
-  [busy]="r.busy()"
-  [noMap]="r.theatre()"
-  [feature]="r.featureRiders"
-  (answer)="r.answerRider($event)"
-/>
 <!-- The turn bar (the card on a phone, the sticky bar of 1280): first in the DOM, so the keyboard reads the card, the actions, the map, the bar; the map comes first on a phone by `order`. -->
 <div
   class="player__turn"
@@ -35,7 +26,7 @@
       [encounter]="e"
       [tab]="ct"
       [busy]="r.busy()"
-      [waiting]="r.creatureLocked()"
+      [hold]="r.hold()"
       [note]="r.moves.moveNote()"
       [ownerTurn]="r.myTurn() && !r.ownDown() ? r.own() : null"
       [surprisedIds]="r.surprisedCreatures()"
@@ -77,6 +68,7 @@
       [campaignId]="r.campaignId()"
       [cuttingWindow]="r.cuttingWindow()"
       [busy]="r.busy()"
+      [choosing]="r.targeting.mode.active()"
       [turnLeft]="r.state().turnLeft.line()"
       [attacksLeft]="r.attacksLeft()"
       [stillToMake]="r.stillToMake()"
@@ -87,6 +79,7 @@
       [hitPointsMax]="r.ownMaxHp()"
       [opportunities]="r.theatre() ? [] : r.opportunities()"
       [waiting]="r.waiting()"
+      [hold]="r.hold()"
       [moveNote]="r.moves.moveNote()"
       [trapNote]="r.trapNote()"
       [hurt]="r.state().hurt()"
@@ -109,4 +102,16 @@
       (endConcentration)="r.notices.endOwnConcentration()"
     />
   }
+</div>
+<!-- The offers of a hit stand between the turn card and the actions. -->
+<div class="player__riders">
+  <app-hit-rider-card
+    [offers]="e.hitRiders"
+    [campaignId]="r.campaignId()"
+    [combatants]="e.combatants"
+    [busy]="r.busy()"
+    [noMap]="r.theatre()"
+    [feature]="r.featureRiders"
+    (answer)="r.answerRider($event)"
+  />
 </div>

@@ -118,6 +118,8 @@ async function open(
   return { fixture, el, preview, line, pick, turn, revise, off, drawn };
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('ZoneMoveSheet on a phone', () => {
   it('keeps one line over the buttons: what is to be done, then how many are in the area', async () => {
     const t = await open();
