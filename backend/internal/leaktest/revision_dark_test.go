@@ -82,6 +82,10 @@ func TestRN10_TheRevisionStaysForWhatTheMasterDoesInTheDark(t *testing.T) {
 	ctx := t.Context()
 	m, campaign, enc := d.w.master, d.w.campaign, d.encounter
 	var added []string
+	undo := func(t *testing.T) {
+		log := must(m.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: campaign, EncounterId: enc})))
+		must(m.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{CampaignId: campaign, EncounterId: enc, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
+	}
 	rows := []struct {
 		name string
 		call func(t *testing.T)
@@ -128,10 +132,7 @@ func TestRN10_TheRevisionStaysForWhatTheMasterDoesInTheDark(t *testing.T) {
 				CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Change: &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: 1},
 			})))
 		}},
-		{"undo", func(t *testing.T) {
-			log := must(m.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: campaign, EncounterId: enc})))
-			must(m.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{CampaignId: campaign, EncounterId: enc, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
-		}},
+		{"undo hit points", undo},
 		{"cover", func(t *testing.T) {
 			must(m.combat.SetCombatantCover(ctx, rq(&playv1.SetCombatantCoverRequest{CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Cover: playv1.CoverDegree_COVER_DEGREE_HALF})))
 		}},

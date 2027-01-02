@@ -182,7 +182,7 @@ func (s *Service) monstersWrite(ctx context.Context, c *combatTx, call addMonste
 	for i, n := range news {
 		done.Items[i].ID = n.ID
 	}
-	return actionEvent{Round: c.enc.Round, Monsters: done}, nil
+	return c.stampList(ctx, map[string]any{"round": c.enc.Round, "monsters": done}, idsOf(news)...)
 }
 
 // retriedMonsters reads the answer of an add that was made already: the same parameters get
