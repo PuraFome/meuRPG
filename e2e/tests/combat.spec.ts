@@ -1057,7 +1057,9 @@ test('o mestre aplica outro valor de dano, e o lembrete da concentração mostra
     await card.getByRole('button', { name: 'Aplicar outro valor' }).click();
     await card.getByLabel('Dano a aplicar').fill('1');
     await card.getByRole('button', { name: 'Aplicar 1 de dano' }).click();
-    await expect(card.getByText(/1 de dano aplicado \(o dado deu \d+\)\. Pensantus: 22 de 23 PV\./).first()).toBeVisible();
+    const line = card.locator('app-npc-result .last');
+    await expect(line).toContainText(/1 de dano aplicado \(o dado deu \d+\)\./);
+    await expect(line.locator('small')).toHaveText('Pensantus: 22 de 23 PV');
     await expect(card.getByText('Pensantus está concentrado em Teia. Teste de Constituição, 1 de dano, CD 10.')).toBeVisible();
     expect((await vitalsOf(m, campaignId, 'Pensantus')).hitPointsCurrent).toBe(22);
     // The log keeps both numbers for the master, and the reminder.
