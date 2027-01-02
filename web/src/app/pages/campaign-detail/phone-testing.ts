@@ -1,3 +1,5 @@
+const jsdomMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia')!;
+
 /**
  * Specs of the campaign page's phone layout: makes the browser say that a `max-width` media
  * query matches (a phone), until `endPhone()`. The panels read it through `mediaQuery(PHONE_QUERY)`.
@@ -15,5 +17,5 @@ export function startPhone(): void {
 }
 
 export function endPhone(): void {
-  Reflect.deleteProperty(window, 'matchMedia');
+  Object.defineProperty(window, 'matchMedia', jsdomMatchMedia);
 }
