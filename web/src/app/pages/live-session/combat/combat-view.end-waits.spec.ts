@@ -286,6 +286,21 @@ describe('CombatView, a refused end of a part stands by the button pressed (#191
     expect(top(view.el)).toContain(SENTENCE);
   });
 
+  it('says it at the top while the question stands on a laptop, where no bar is on the page', async () => {
+    const view = await mount({
+      over: { turnGroupIds: ['p', 't'] },
+      api: { endTurn: refused() },
+      matches: ['(min-width: 1024px)'],
+    });
+    const go = () => view.el.querySelector<HTMLButtonElement>('app-end-part .btn--go')!;
+    await press(view, button(view.el, 'Encerrar a minha parte', 'app-end-part'));
+    await press(view, go());
+    expect(why(view.el, 'app-end-part')).toBe(SENTENCE);
+    await press(view, button(view.el, 'Encerrar a minha parte', 'app-end-part'));
+    expect(view.el.querySelector('app-turn-bar')).toBeNull();
+    expect(top(view.el)).toContain(SENTENCE);
+  });
+
   it('says it by the button of a stable character, not at the top', async () => {
     const stable = { ...pen, state: CombatantState.STABLE };
     const view = await mount({ combatants: [stable, toren, goblin], api: { endTurn: refused() } });

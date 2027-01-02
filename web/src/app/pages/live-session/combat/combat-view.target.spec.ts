@@ -170,7 +170,8 @@ describe('CombatView: choosing the target on the map, on a phone', () => {
     expect(m.opened[0].component).toBe(AttackSheet);
     expect(m.opened[0].config.data['target']).toBe('g1');
     expect(m.el.querySelector('app-target-bar')).toBeNull();
-    expect(m.el.querySelector('app-turn-bar')).not.toBeNull();
+    // The phone's bars are not on the page from 1024px: nothing takes the place of one.
+    expect(m.el.querySelector('.player__bar')).toBeNull();
   });
 
   it('says why a dimmed creature cannot be the target and keeps Confirmar off', async () => {
@@ -266,7 +267,8 @@ describe('CombatView: choosing the target on the map, at 1280', () => {
     expect(m.el.querySelector('app-combat-map-card .bar__pick')?.textContent).toContain(
       'Toque no alvo',
     );
-    expect(m.el.querySelector('app-turn-bar')).not.toBeNull();
+    // The phone's bars are not on the page from 1024px: nothing takes the place of one.
+    expect(m.el.querySelector('.player__bar')).toBeNull();
     await m.tap('g2');
     expect(groups.querySelector('app-target-bar')?.textContent).toContain('Adaga em Goblin 2');
     await m.press('Confirmar');
@@ -279,7 +281,7 @@ describe('CombatView: choosing the target on the map, at 1280', () => {
     const named = (name: string) =>
       [...m.el.querySelectorAll('button')].filter((b) => b.textContent?.trim().endsWith(name));
     expect(named('Mover')).toHaveLength(1);
-    // The turn bar of the phone is `display: none` from 1024px: the banner's is the one on the screen.
+    expect(named('Encerrar turno')).toHaveLength(1);
     expect(m.el.querySelectorAll('app-turn-panel .banner button.end')).toHaveLength(1);
   });
 
