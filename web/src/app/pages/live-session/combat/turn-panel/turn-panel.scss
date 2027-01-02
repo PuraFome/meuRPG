@@ -26,16 +26,10 @@
 // filled button belongs to a decision, not to a status).
 .turn--mine {
   border: 2px solid var(--mr-accent);
-
-  // A phone: the first action row stays above the bar for who casts too, whose slots are a second line of numbers.
+  // The first action row stays above a phone's bar for who casts too.
   @media (max-width: 767.98px) {
-    gap: 8px;
-    padding-block: 10px;
+    padding-block: 9px;
   }
-}
-
-.turn__rage:empty {
-  display: none;
 }
 
 .turn__kicker {
@@ -91,7 +85,8 @@
 }
 
 // Under the second line: the condition tags (Esquivando), which take no row of their own when there are none.
-.turn__states:empty {
+.turn__states:empty,
+.turn__rage:empty {
   display: none;
 }
 
