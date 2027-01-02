@@ -53,7 +53,7 @@ export function crawlOf(
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (crawl().on() && !off()) {
-      <p class="crawl__line" style="margin: 0 0 var(--mr-space-2)">Rastejando, cada metro conta dobrado: até <b>{{ crawl().ring() }}</b>.</p>
+      <p class="crawl__line" style="margin: 0 0 var(--mr-space-1)">Rastejando, cada metro conta dobrado: até <b>{{ crawl().ring() }}</b>.</p>
       @if (row(); as r) {
         <app-action-row name="Levantar-se" [detail]="r.detail" button="Levantar-se" buttonLabel="Levantar-se" [off]="r.off || !!locked()" [reason]="locked() || r.reason" [busy]="busy()" (press)="pressed.set(r.id); said.set(''); standUp.emit()" />
       }

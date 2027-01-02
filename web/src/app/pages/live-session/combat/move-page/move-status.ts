@@ -26,13 +26,8 @@ export interface MoveSummary {
   readonly extra?: { readonly parts: readonly ExtraPart[]; readonly note: string };
 }
 
-/**
- * The line under the map on the "Mover" page (E6-10, E9-05, E9-13): the move
- * in words (a live region, so it works without seeing the map), a refusal as an
- * alert with the way out, the warning that leaving a reach may provoke an
- * opportunity attack (a warning: the server says "pode"), the known trap the
- * square is in, and "Desengajar", the text action that stops the warning.
- */
+/** The line under the map on "Mover" (E6-10, E9-05, E9-13): the move in words (a live region), a refusal as an alert with the way out,
+ * the warning of a possible opportunity attack (the server says "pode"), the known trap, and "Desengajar", which stops the warning. */
 @Component({
   selector: 'app-move-status',
   imports: [MatButtonModule, MatIconModule],

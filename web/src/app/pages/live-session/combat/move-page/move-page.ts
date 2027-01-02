@@ -80,13 +80,10 @@ import { SpellAreas } from './spell-areas';
 
 export type { JumpRequest } from './move-page-view';
 
-/**
- * "Mover" and "Saltar" (E6-10, E9-05, E9-06, E9-13; RN-21, MR-034): a full page where the map is the control. The server
- * (`GetMoveOptions`) says which squares can be reached, their cost and why another is refused; the browser only draws and
- * words that, and never works out a cost, a wall or a cover. The player taps a square (or moves the choice with the arrows
- * or the arrow keys), reads the move in a live region and confirms. A move that may provoke an opportunity attack warns
- * first, as does one into a trap the character knows. "Saltar" is a long jump (a square) or a high one (a height).
- */
+/** "Mover" and "Saltar" (E6-10, E9-05, E9-06, E9-13; RN-21, MR-034): a full page where the map is the control. The server
+ * (`GetMoveOptions`) says which squares are reached, their cost and why one is refused; the browser draws and words that, and works
+ * out no cost, wall or cover. A tap or the arrows choose, a live region says the move, and a provoked attack or a known trap warns
+ * first. "Saltar" is a long jump (a square) or a high one (a height). */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-move-page',
