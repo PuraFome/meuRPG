@@ -221,7 +221,7 @@ for (const where of Object.keys(PLACES) as (keyof typeof PLACES)[]) {
         await passTurnsToAndWait(t.m, t.campaignId, 'Goblin 2', p);
       }
       const row = PLACES[where](p);
-      await expect(row).toContainText('CA 12');
+      await expect(row).toContainText('CA 13');
       // The row in its card, its height, and where the hit points stand in it.
       const place = async () => {
         const got: number[] = [];
