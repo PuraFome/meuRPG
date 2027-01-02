@@ -3,6 +3,8 @@ package play
 import (
 	"testing"
 
+	"connectrpc.com/connect"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -78,6 +80,80 @@ func TestOfferDamageWait_AMissLeavesNoWait(t *testing.T) {
 	t.Parallel()
 	a, _, _ := goblinStrikes(t, 1)
 	a.wantNoWaitFor(t, "after a miss", a.master, a.caio, a.ana, a.bia)
+}
+
+// ambushPensantus has the goblin, hidden or not, strike Pensantus for leaving its reach: the wizard's Shield is asked.
+func ambushPensantus(t *testing.T, hidden bool) (a *armed, e *playv1.Encounter, pendingID string) {
+	t.Helper()
+	a = newCasters(t)
+	e = a.passTo(t, a.threeAndAGoblin(t), "Pensantus")
+	if hidden {
+		if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(), Hidden: true,
+		})); err != nil {
+			t.Fatalf("SetCombatantHidden() error = %v", err)
+		}
+	}
+	offerID := a.mustOffer(t, e, "Pensantus", "Goblin").GetOpportunityOfferId()
+	offers := a.get(t, a.master).GetOpportunityOffers()
+	roll := d20(10)
+	if hidden {
+		roll = twoDice(10) // a hidden attacker has advantage
+	}
+	if _, err := a.attackWithOffer(t, a.master, e, "Goblin", offers[0].GetAttacks()[0].GetKey(), "Pensantus", offerID, roll); err != nil {
+		t.Fatalf("the opportunity attack error = %v", err)
+	}
+	return a, e, a.shieldWaits(t)
+}
+
+// The Shield stays the player's to answer with an attacker they do not see, and the master may answer it for them:
+// the wait comes once no answer of theirs is asked.
+func TestOfferDamageWait_NoneWhileTheMoversOwnShieldIsAsked(t *testing.T) {
+	t.Parallel()
+	for name, byMaster := range map[string]bool{"answered by the player": false, "a hidden attacker, answered by the master": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, id := ambushPensantus(t, byMaster)
+			got := a.get(t, a.ana)
+			if w := got.GetReactionWindows(); got.GetReactionWait() != nil || len(w) != 1 || !w[0].GetForYou() {
+				t.Errorf("with Shield asked: Pensantus's player reads the wait %v and the windows %v, want only their window", got.GetReactionWait(), w)
+			}
+			answers := a.ana
+			if byMaster {
+				answers = a.master
+			}
+			if _, err := a.declineReaction(t, answers, e, id); err != nil {
+				t.Fatalf("DeclineReaction() error = %v", err)
+			}
+			got = a.get(t, a.ana)
+			if w := got.GetReactionWait(); w.GetTitlePt() != "Esperando o mestre" || len(got.GetReactionWindows()) != 0 {
+				t.Errorf("with Shield passed: Pensantus's player reads the wait %v and the windows %v, want only \"Esperando o mestre\"", w, got.GetReactionWindows())
+			}
+		})
+	}
+}
+
+func TestOfferDamageWait_NoneOnceTheMasterEndedTheTurn(t *testing.T) {
+	t.Parallel()
+	a, e, _ := goblinStrikes(t, 19)
+	if _, err := a.endTurn(t, a.master, e, false); err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	a.wantNoWaitFor(t, "after the mover's turn ended", a.master, a.caio, a.ana, a.bia)
+}
+
+func TestOfferDamageWait_NoneAfterTheAttackIsUndone(t *testing.T) {
+	t.Parallel()
+	a, e, _ := goblinStrikes(t, 19)
+	a.mustUndo(t, e)
+	offers := a.get(t, a.master).GetOpportunityOffers()
+	if len(offers) != 1 {
+		t.Fatalf("offers after the undo = %v, want the one to answer again", offers)
+	}
+	if err := a.withdraw(t, a.master, e, offers[0].GetId()); err != nil {
+		t.Fatalf("WithdrawOpportunity() error = %v", err)
+	}
+	a.wantNoWaitFor(t, "with the attack taken back and the offer withdrawn", a.master, a.caio, a.ana, a.bia)
 }
 
 // The reactor's player is not told either: the goblin leaves Toren's reach and Toren's player strikes it.
