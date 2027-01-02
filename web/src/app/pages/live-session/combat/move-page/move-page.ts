@@ -237,7 +237,7 @@ export class MovePage {
     const at = this.origin();
     return (
       this.ways_.landingVerdict(to, at, this.leftDft(), this.jumping()) ??
-      verdictFor(this.index(), at, to, this.encounter())
+      verdictFor(this.index(), at, to, this.encounter(), sideOf(this.own()))
     );
   });
   /** The limit of the jump that is picked (the server's, running or standing). */

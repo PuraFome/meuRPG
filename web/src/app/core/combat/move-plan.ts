@@ -58,9 +58,11 @@ export function verdictFor(
   origin: Square,
   to: Square,
   grid: { readonly gridColumns: number; readonly gridRows: number },
+  side = 1,
 ): SquareVerdict {
-  // A square off the grid has no way to it, as one behind a wall.
-  if (to.col < 0 || to.row < 0 || to.col >= grid.gridColumns || to.row >= grid.gridRows) {
+  // A square off the grid has no way to it, as one behind a wall; a space that passes the edge is off it too.
+  const { gridColumns: cols, gridRows: rows } = grid;
+  if (to.col < 0 || to.row < 0 || to.col + side > cols || to.row + side > rows) {
     return { kind: 'refused', reason: MoveRefusal.WALL };
   }
   if (to.col === origin.col && to.row === origin.row) {
