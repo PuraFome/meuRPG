@@ -98,4 +98,19 @@ describe('SessionRail', () => {
       'rail-tab-actions',
     );
   });
+
+  it('leaves more room under itself while it starts lower than where it sticks', async () => {
+    const { fixture, el } = setup();
+    await fixture.whenStable();
+    const rail = el.querySelector<HTMLElement>('app-session-rail')!;
+    rail.style.top = '124px';
+    const startsAt = (top: number) => {
+      rail.getBoundingClientRect = () => ({ top }) as DOMRect;
+      window.dispatchEvent(new Event('resize'));
+      return rail.style.getPropertyValue('--mr-rail-tail');
+    };
+    expect(startsAt(300)).toBe('176px');
+    // Stuck under the bars: the stylesheet's own room is enough.
+    expect(startsAt(124)).toBe('');
+  });
 });

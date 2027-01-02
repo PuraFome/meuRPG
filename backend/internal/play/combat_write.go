@@ -306,11 +306,11 @@ type combatTx struct {
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
-	// endedConcentrations are the concentrations the change ended, on a line of their own (endOnItsLine)
-	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
+	// endedConcentrations are the concentrations the change ended, on a line of their own (endOnItsLine), by leaving their casting
+	// with nobody (releaseEmptyConcentration) or by the master's end of the whole (stopCasterOf), kept in its event with the effects.
 	endedConcentrations []endedConcentration
 	leftWindows         []string // the questions the change closed that its undo opens again
-	// endedZones are the areas that ended in the change (with a concentration, or out of time as a turn ends), kept in its event.
+	// endedZones are the areas that ended in the change (with a concentration, out of time as a turn ends, or by the master's hand), kept in its event.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
 	// the log (takeFall). holdFall is above 0 while a concentration ends (loseToIncapacity): no line takes them then.
@@ -357,6 +357,7 @@ type combatTx struct {
 	// cutCheck and cutCheckTotal are the group and total of a check a Cutting Words die came off in this change.
 	cutCheck      string
 	cutCheckTotal int32
+	ranHeld       bool // a held action or a waiting hit went on in this change: a removal then offers no undo
 	// spaceTerrain is the terrain the spaces are worked out on, once read (standingNow); nil again when a door opens.
 	spaceTerrain *grid.Terrain
 	// warn collects the rules a master's change breaks (combat_warning.go).
@@ -542,13 +543,13 @@ func stillOpenOr(ctx context.Context, q *playdb.Queries, campaignID, wantID stri
 	return session, nil
 }
 
-// tellChange collects what the committed change leaves to tell: the vitals and the
-// fog of a familiar's sight that ended, the fog of the zones that moved, and the reaction windows it opened and closed. The
+// tellChange collects what the committed change leaves to tell: the vitals kept in
+// `told` and the fog they change, the fog of the zones that moved, and the reaction windows it opened and closed. The
 // change wrote an event, so the session's number moves whatever else it tells.
 func (s *Service) tellChange(h *hints, campaignID string, c *combatTx) {
 	h.touch()
-	// A turn that started ended some familiar's sight (MR-036): the player's vitals
-	// and the fog's view change.
+	// The vitals to tell again, such as after a familiar's sight that a turn ended (MR-036),
+	// a beast form that fell or death save counts that moved.
 	for _, v := range c.told {
 		if v != nil {
 			h.tell(campaignID, vitalsHint(v))
@@ -1260,26 +1261,4 @@ func notEnded(e playdb.Encounter) error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ENDED, "the combat has ended")
 	}
 	return nil
-}
-
-// saveOrder puts the combatants in the order ordered says, writing the
-// places that changed, and returns the list with them set. before is the
-// list as stored.
-func saveOrder(ctx context.Context, q *playdb.Queries, before, ordered []playdb.Combatant) ([]playdb.Combatant, error) {
-	stored := make(map[string]playdb.Combatant, len(before))
-	for _, c := range before {
-		stored[c.ID] = c
-	}
-	out := make([]playdb.Combatant, len(ordered))
-	for i, c := range ordered {
-		was := stored[c.ID]
-		c.OrderIndex = int32(i) // at most 40
-		if was.OrderIndex != c.OrderIndex || was.TieOrdered != c.TieOrdered {
-			if err := q.SetCombatantOrder(ctx, playdb.SetCombatantOrderParams{ID: c.ID, OrderIndex: c.OrderIndex, TieOrdered: c.TieOrdered}); err != nil {
-				return nil, fmt.Errorf("save the turn order: %w", err)
-			}
-		}
-		out[i] = c
-	}
-	return out, nil
 }

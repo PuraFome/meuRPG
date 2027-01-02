@@ -405,10 +405,12 @@ async function scanHiddenAreaScreens(browser: Browser, colorScheme: 'light' | 'd
     const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Sono' });
     await expect(map).toBeFocused();
     if (!hiddenInArea) {
-      await expect(sheet.getByRole('group', { name: 'Zoom do mapa' })).toBeVisible();
-      await sheet.getByRole('button', { name: 'Aproximar o mapa' }).click();
+      // A phone opens the picker at its closest step.
+      await expect(sheet.getByRole('button', { name: 'Aproximar o mapa' })).toHaveAttribute('aria-disabled', 'true');
       await expectScreenPasses(p, `Conjurar Sono, o mapa de 40 colunas aproximado ${where}`);
       await sheet.getByRole('button', { name: 'Afastar o mapa' }).click();
+      await expect(sheet.getByRole('button', { name: 'Aproximar o mapa' })).not.toHaveAttribute('aria-disabled', 'true');
+      await expectScreenPasses(p, `Conjurar Sono, o mapa de 40 colunas afastado um passo ${where}`);
     }
     await map.press('c');
     await sheet.getByRole('listbox', { name: 'Centrar em…' }).getByRole('option', { name: /Goblin 1/ }).click();
@@ -2015,5 +2017,47 @@ for (const [colorScheme, width, place] of [
   test(`a ação marcada "Pela audição ou pelo olfato" passa no axe e nas conferências de layout ${place}`, { tag: ['@a11y', '@MR-036'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     await scanLight(browser, ['form'], colorScheme, width);
+  });
+}
+
+/** The master's "Ver mapa" on a computer and on a phone: the fight's page in full screen, as it opens. */
+async function scanFullFightScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: sizeOf(1280) });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: sizeOf(390) });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const table = await tableForCombat(m, p, `Acessibilidade luta inteira ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { 'Goblin 1': 20, Pensantus: 15, 'Capitão Goblin': 5, 'Goblin 2': 4 });
+    for (const width of [1280, 390]) {
+      const where = `(${colorScheme}, ${width}px)`;
+      await m.setViewportSize(sizeOf(width));
+      await openSessionPage(m, campaignId);
+      if (width < 1024) {
+        await m.getByRole('tab', { name: /^Mapa/ }).click();
+      }
+      await m.getByRole('button', { name: 'Ver mapa' }).click();
+      const leave = m.getByRole('button', { name: width < 1024 ? 'Fechar o mapa' : 'Sair da tela cheia' });
+      await expect(leave).toBeVisible();
+      await expectScreenPasses(m, `"Ver mapa" do mestre ${where}`);
+      await leave.click();
+      await expect(m.getByRole('button', { name: 'Ver mapa' })).toBeVisible();
+    }
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o "Ver mapa" do mestre passa no axe e nas conferências de layout no tema ${theme}, no desktop e no celular`, { tag: ['@a11y', '@MR-013'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanFullFightScreens(browser, colorScheme);
   });
 }

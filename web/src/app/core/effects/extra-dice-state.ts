@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { computed, signal } from '@angular/core';
+import { computed, signal, untracked } from '@angular/core';
 
 import type { RollDie } from '../../../gen/meurpg/rules/v1/rules_pb';
 
@@ -10,14 +10,16 @@ import { rollDieField } from './roll-die';
 const EXTRA_DIE_FACES = 4;
 
 /**
- * The d4 an effect adds to a roll that is typed from physical dice, outside the attack: the app does not know which
- * effects are on the character (the master may keep some from the players), so the roll is sent and, when the server
- * says it takes more dice ("the roll takes N more die(s)"), the sheet asks for them and the player sends it again with
- * the faces. Held by the sheet that rolls; `ExtraDice` draws the fields. With the app's dice nothing is asked or sent.
+ * The d4 an effect adds to a roll that is typed from physical dice, outside the attack. A sheet may ask at once for the
+ * dice of the effects it was sent (`seed`); the master may keep some from the players, so when the server says the roll
+ * takes more dice ("the roll takes N more die(s)") the sheet asks for those and the player sends it again with the
+ * faces. Held by the sheet that rolls; `ExtraDice` draws the fields. With the app's dice nothing is asked or sent.
  */
 export class ExtraDiceState {
-  /** The dice the server said the roll takes. */
+  /** The dice the roll takes: of the effects the reader was sent, or as the server said. */
   readonly asked = signal<readonly ExtraDieField[]>([]);
+  /** The server said how many: its count stands. */
+  private refused = false;
   /** The table die ticked on the roll (a maneuver): its face is the last of the extra dice. */
   readonly maneuver = signal<RollDie | null>(null);
   /** The dice to ask for: those the server said the roll takes, then the table die ticked (always the last). */
@@ -32,6 +34,14 @@ export class ExtraDiceState {
   /** The sentence about these dice (a die asked for, or missing), for a sheet that shows it only while its question lasts. */
   readonly alert = signal('');
 
+  /** The dice of the effects as they are now; nothing after a refusal, nor when they are the same. */
+  seed(fields: readonly ExtraDieField[]): void {
+    const same = JSON.stringify(fields) === JSON.stringify(untracked(this.asked));
+    if (!this.refused && !same) {
+      this.asked.set(fields);
+    }
+  }
+
   /** Reads a refusal; when it is "the roll takes N more dice" the fields appear and the sentence to show is returned, else `''`. */
   fromRefusal(err: unknown): string {
     const e = ConnectError.from(err, Code.Unavailable);
@@ -39,6 +49,7 @@ export class ExtraDiceState {
     if (more === 0) {
       return '';
     }
+    this.refused = true;
     this.asked.set(genericDieFields(more, EXTRA_DIE_FACES));
     return more === 1
       ? 'Esta rolagem leva mais um d4: role-o e digite o resultado.'

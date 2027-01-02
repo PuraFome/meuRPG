@@ -1,4 +1,6 @@
+import type { Hurt, SaidElsewhere } from './hit-news';
 import type { OwnHit } from './own-hit';
+import type { WaitingQuestion } from './waiting-question';
 import { computed, signal } from '@angular/core';
 
 import {
@@ -190,8 +192,16 @@ export class CombatState {
   /** Goes up on every `combat_log_changed` and every (re)connection: the log
    * panel reads the log again whenever it changes. */
   readonly logTick = signal(0);
-  /** The latest attack that hurt the player's own character, read from the combat log (the sheet says it as the attack's damage). */
+  /** The latest damage that landed on the player's own character, as the stream told it (`attack_hit`): an attack's, or one with no attack roll. */
   readonly ownHit = signal<OwnHit | null>(null);
+  /** What hurt that character in the last seconds of a visible page (`HitNews`). */
+  readonly hurt = signal<Hurt | null>(null);
+  /** The vitals' revision at the master's latest correction of that character's hit points; 0 while none. */
+  readonly corrected = signal(0);
+  /** What says the character's numbers on the fight page: the turn card tells it. */
+  readonly numbersSaid = signal<SaidElsewhere>(false);
+  /** The question a sheet of the player's page asks, as the fight page reads it (`pageQuestion`). */
+  readonly asked = signal<WaitingQuestion | null>(null);
   /** The parts the master took out of a damage, from the combat log (the master's and the attacker's reading carry the reason). */
   readonly logged = signal<readonly Removal[]>([]);
   /** The saves of spell hit effects the log names, newest first: what undoing a hit effect says. */
@@ -234,6 +244,9 @@ export class CombatState {
    * creature put back there (a refused drop) is squeezed again. Any copy from the server forgets them. */
   private readonly letGo = new Map<string, Pick<Combatant, 'col' | 'row' | 'squeezedSquares'>>();
 
+  /** Counts the calls that answered: a refusal said before one of them is of the past (`CombatCalls.follow`). */
+  readonly answers = signal(0);
+
   /** A fresh copy that is not a read: an answer to a call, or the combat
    * being started. Of two copies of the same combat the larger revision
    * wins, so an answer that began before another change and arrives after a
@@ -243,6 +256,7 @@ export class CombatState {
    * (`applyRead`) sets the number on screen whatever it is, so after the fog
    * turns on the answers compare against the player's own count. */
   apply(next: Encounter | null): void {
+    this.answers.update((n) => n + 1);
     const current = this.encounter();
     const older = next && current && next.id === current.id && next.revision < current.revision;
     if (older || (next && this.left.has(next.id))) {
@@ -266,7 +280,13 @@ export class CombatState {
     }
     if (current && current.id !== next?.id) {
       this.left.add(current.id);
+      this.forgetHit();
     }
+  }
+
+  private forgetHit(): void {
+    this.ownHit.set(null);
+    this.hurt.set(null);
   }
 
   /** Call just before asking the server for the combat; give the ticket to
@@ -383,6 +403,7 @@ export class CombatState {
     this.letGo.clear();
     this.reactionNotice.set(null);
     this.passedAloneIds.set(new Set());
+    this.forgetHit();
     this.known.set(false);
     this.encounter.set(null);
     this.turnLeft.follow(null);

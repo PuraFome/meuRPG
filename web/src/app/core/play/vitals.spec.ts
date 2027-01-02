@@ -62,6 +62,20 @@ describe('applyVitals', () => {
     ).toBe(true);
   });
 
+  it('takes other death save counts at the same revision, never from an older copy', () => {
+    const list = [pensantusVitals({ revision: 5, deathSuccesses: 1, deathFailures: 1 })];
+    const counts = (revision: number, deathSuccesses: number, deathFailures: number) => {
+      const next = applyVitals(
+        list,
+        pensantusVitals({ revision, deathSuccesses, deathFailures }),
+      )[0];
+      return [next.deathSuccesses, next.deathFailures];
+    };
+    expect(counts(5, 2, 1)).toEqual([2, 1]);
+    expect(counts(5, 1, 0)).toEqual([1, 0]);
+    expect(counts(4, 2, 2)).toEqual([1, 1]);
+  });
+
   it('takes the closing of the attunement window at the same revision, and never its reopening', () => {
     const open = [pensantusVitals({ revision: 5, attunementOpen: true })];
     expect(
@@ -106,14 +120,44 @@ describe('hit point words', () => {
   });
 
   it('says "Abaixo da metade" when current × 2 < max, and "Inconsciente" at 0', () => {
-    expect(hitPointsState({ hitPointsCurrent: 12, hitPointsMax: 24 })).toBeNull();
-    expect(hitPointsState({ hitPointsCurrent: 11, hitPointsMax: 24 })).toEqual({
-      label: 'Abaixo da metade',
-      tone: 'pending',
+    const state = (hitPointsCurrent: number) =>
+      hitPointsState({ hitPointsCurrent, hitPointsMax: 24 }, 'player');
+    expect(state(12)).toBeNull();
+    expect(state(11)).toEqual({ label: 'Abaixo da metade', tone: 'pending' });
+    expect(state(0)).toEqual({ label: 'Inconsciente', tone: 'danger' });
+  });
+
+  describe('at 0 hit points, with the death save counts', () => {
+    const at = (deathSuccesses: number, deathFailures: number, reader: 'master' | 'player') =>
+      hitPointsState(
+        { hitPointsCurrent: 0, hitPointsMax: 24, deathSuccesses, deathFailures },
+        reader,
+      );
+
+    it('says "Estável" to both readers at three successes', () => {
+      for (const reader of ['master', 'player'] as const) {
+        expect(at(3, 0, reader)).toEqual({ label: 'Estável', tone: 'neutral' });
+      }
     });
-    expect(hitPointsState({ hitPointsCurrent: 0, hitPointsMax: 24 })).toEqual({
-      label: 'Inconsciente',
-      tone: 'danger',
+
+    it('says "Morrendo · 3 falhas" to the master alone', () => {
+      expect(at(1, 3, 'master')).toEqual({ label: 'Morrendo · 3 falhas', tone: 'danger' });
+      expect(at(1, 3, 'player')).toEqual({
+        label: 'Inconsciente',
+        tone: 'danger',
+        counts: '1 sucesso, 3 falhas',
+      });
+    });
+
+    it('says "Inconsciente" with the counts beside it otherwise', () => {
+      for (const reader of ['master', 'player'] as const) {
+        expect(at(2, 1, reader)).toEqual({
+          label: 'Inconsciente',
+          tone: 'danger',
+          counts: '2 sucessos, 1 falha',
+        });
+        expect(at(0, 0, reader)).toEqual({ label: 'Inconsciente', tone: 'danger' });
+      }
     });
   });
 

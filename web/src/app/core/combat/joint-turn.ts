@@ -66,6 +66,12 @@ export function actingIds(e: Encounter): string[] {
     .map((c) => c.id);
 }
 
+/** Whether somebody the reader plays, their character or a creature, may act now. */
+export function playsTurn(e: Encounter): boolean {
+  const ids = actingIds(e);
+  return e.combatants.some((c) => (c.mine || c.controlledByMe) && ids.includes(c.id));
+}
+
 /** Whether the combatant may act now. */
 export function acts(e: Encounter, c: Combatant): boolean {
   return actingIds(e).includes(c.id);

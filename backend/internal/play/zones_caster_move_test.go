@@ -468,11 +468,11 @@ func TestAHiddenCastersMoveIsOfferedToTheMasterAlone(t *testing.T) {
 }
 
 // casterReads is what Toren's player reads of a move of the beam to (15,7), field by field, with the hidden
-// goblin on the given square of row 8: the answer of their own call, the encounter and the log.
-func casterReads(t *testing.T, goblinCol int32, actingFor bool) []string {
+// goblin on the given square: the preview and the answer of their own call, the encounter and the log.
+func casterReads(t *testing.T, goblinCol, goblinRow int32, actingFor bool) []string {
 	t.Helper()
 	c, z := nextBeam(t)
-	c.mustMove(t, c.master, "Goblin", goblinCol, 8)
+	c.mustMove(t, c.master, "Goblin", goblinCol, goblinRow)
 	c.hide(t, "Goblin")
 	w := newUndoWatch(t, c.armed)
 	c.h.roller.queue(5, 5, 5)
@@ -480,13 +480,17 @@ func casterReads(t *testing.T, goblinCol int32, actingFor bool) []string {
 	if actingFor {
 		c.mustMoveBeam(t, c.master, z.GetId(), 15, 7, byCaster())
 	} else {
+		preview, err := c.previewMove(t, c.caio, z.GetId(), 15, 7, false)
+		if err != nil {
+			t.Fatalf("PreviewSpellZoneMove() error = %v", err)
+		}
 		res, err := c.moveBeam(t, c.caio, z.GetId(), 15, 7)
 		if err != nil {
 			t.Fatalf("MoveSpellZone() error = %v", err)
 		}
 		answer := proto.CloneOf(res.GetEncounter())
 		answer.Revision = 0
-		lines = w.protoLines(t, "answer", answer)
+		lines = append(w.protoLines(t, "preview", preview), w.protoLines(t, "answer", answer)...)
 	}
 	e := c.get(t, c.caio)
 	read := proto.CloneOf(e)
@@ -501,10 +505,42 @@ func TestTheCastersMoveTellsNothingOfAHiddenCreature(t *testing.T) {
 	for name, actingFor := range map[string]bool{"the player's move": false, "acting for the caster": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			caught, away := casterReads(t, 15, actingFor), casterReads(t, 21, actingFor)
+			caught, away := casterReads(t, 15, 8, actingFor), casterReads(t, 21, 8, actingFor)
 			if d := undotest.Difference(unnumbered(away), unnumbered(caught)); len(d) != 0 {
 				t.Errorf("with the hidden goblin under the beam the caster's player reads another thing:\n%v", d)
 			}
 		})
+	}
+}
+
+// A creature stands on the square picked and the move takes it all the same: the beam lands on it, and the
+// sphere, by its own rule, stops beside it and hits it.
+func TestAMoveTakesAnOccupiedSquare(t *testing.T) {
+	t.Parallel()
+	t.Run("the beam", func(t *testing.T) {
+		t.Parallel()
+		c, z := nextBeam(t)
+		c.mustMove(t, c.master, "Goblin", 15, 7)
+		c.h.roller.queue(5, 5, 5)
+		c.mustMoveBeam(t, c.caio, z.GetId(), 15, 7)
+		c.wantBeamAt(t, 15, true)
+	})
+	t.Run("the sphere", func(t *testing.T) {
+		t.Parallel()
+		c := ramFight(t)
+		c.mustMove(t, c.master, "Goblin", 11, 7)
+		c.h.roller.queue(5, 2, 3)
+		c.mustMoveSphere(t, c.caio, 11, 7)
+		c.wantSphereAt(t, 12, 7, false, true)
+	})
+}
+
+// A hidden creature on the square picked reads, for the caster's player, as an empty square. The sphere's is
+// TestTheSphereMoveTellsNothingOfAHiddenCreature.
+func TestAHiddenCreatureOnThePickedSquareReadsAsNone(t *testing.T) {
+	t.Parallel()
+	on, away := casterReads(t, 15, 7, false), casterReads(t, 21, 8, false)
+	if d := undotest.Difference(unnumbered(away), unnumbered(on)); len(d) != 0 {
+		t.Errorf("with the hidden goblin on the square the caster's player reads another thing:\n%v", d)
 	}
 }

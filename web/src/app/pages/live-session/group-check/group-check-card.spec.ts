@@ -183,4 +183,30 @@ describe('GroupCheckCard', () => {
     await settle();
     expect(textOf(el.querySelector('button')!)).toBe('Abrir a folha');
   });
+
+  it('opens the sheet of the check that replaced the one on screen, once the old one is gone', async () => {
+    const { settle, fixture } = setup();
+    await settle();
+
+    api.group = groupCheck({ id: 'check-2', youRoll: true, members: [member()] });
+    fixture.componentRef.setInput('tick', 1);
+    await settle();
+    expect(opened).toHaveBeenCalledTimes(1);
+
+    (opened.mock.results[0].value.afterClosed() as Subject<boolean>).complete();
+    await settle();
+
+    expect(opened).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the master ended a check the player never answered', async () => {
+    const { el, settle, fixture } = setup();
+    await settle();
+
+    api.group = groupCheck({ youRoll: false, open: false, members: [member()] });
+    fixture.componentRef.setInput('tick', 1);
+    await settle();
+
+    expect(textOf(el)).toContain('O mestre encerrou o teste.');
+  });
 });

@@ -65,8 +65,14 @@ export class GroupCheckCard {
     if (c.open) {
       return c.youRoll ? ('roll' as const) : ('wait' as const);
     }
-    const shown = !!this.own()?.passedKnown || c.verdictKnown;
-    return shown && this.dismissed() !== c.id ? ('result' as const) : ('none' as const);
+    if (this.dismissed() === c.id) {
+      return 'none' as const;
+    }
+    if (this.own()?.passedKnown || c.verdictKnown) {
+      return 'result' as const;
+    }
+    // The check this page asked the player for is over with no roll of theirs: the card says why its sheet closed.
+    return this.opened.has(c.id) && !this.own()?.answered ? ('ended' as const) : ('none' as const);
   });
   /** "Teste em grupo" for a group check; "Teste" (or "Teste de resistência") for a request judged one by one. */
   protected readonly heading = computed(() => groupCheckHeading(this.check()));
@@ -94,10 +100,10 @@ export class GroupCheckCard {
       const waits = this.mode() === 'roll';
       untracked(() => this.needsRoll.emit(waits));
     });
-    // A new check that waits for this player's roll opens its sheet, once.
+    // A new check that waits for this player's roll opens its sheet, once: after the sheet on screen, when there is one.
     effect(() => {
       const c = this.check();
-      if (c?.open && c.youRoll && !this.opened.has(c.id) && !untracked(() => this.sheetOpen())) {
+      if (c?.open && c.youRoll && !this.opened.has(c.id) && !this.sheetOpen()) {
         this.opened.add(c.id);
         untracked(() => this.openSheet());
       }

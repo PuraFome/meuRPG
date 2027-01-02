@@ -13,8 +13,11 @@ import { joinDots } from '../format/text';
 
 export type JumpMode = 'long' | 'high';
 
-/** The limit that applies now: with a running start or standing, as the server says. */
-export function limitFor(limits: JumpLimits, kind: JumpMode): number {
+/** The limit that applies now: with a running start or standing, as the server says; 0 while nothing says it. */
+export function limitFor(limits: JumpLimits | null | undefined, kind: JumpMode): number {
+  if (!limits) {
+    return 0;
+  }
   if (kind === 'long') {
     return limits.runningStart ? limits.longRunningDft : limits.longStandingDft;
   }

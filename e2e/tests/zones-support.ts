@@ -270,11 +270,11 @@ export interface MoreCaster {
  * casters first. Nobody has cast yet: the spec casts with `cast` on the caster's turn (`passTurnsTo` moves the combat).
  * `fog` turns the fog of the map on with a bright base light, so Darkness is what hides a square.
  */
-export async function moreZonesTable(browser: Browser, name: string, casters: MoreCaster[], options: { width?: number; colorScheme?: 'light' | 'dark'; fog?: boolean; player?: { build?: CharacterBuild; sheet?: Record<string, unknown> }; playerFace?: number; join?: (master: Page, campaignId: string) => Promise<void>; faces?: Record<string, number> } = {}): Promise<ZoneTable> {
+export async function moreZonesTable(browser: Browser, name: string, casters: MoreCaster[], options: { width?: number; colorScheme?: 'light' | 'dark'; fog?: boolean; hasTouch?: boolean; player?: { build?: CharacterBuild; sheet?: Record<string, unknown> }; playerFace?: number; join?: (master: Page, campaignId: string) => Promise<void>; faces?: Record<string, number> } = {}): Promise<ZoneTable> {
   const width = options.width ?? 1280;
   const viewport = { width, height: width >= 768 ? 900 : 844 };
   const master: BrowserContext = await newSignedInContext(browser, 'Mestre Teste', { viewport, colorScheme: options.colorScheme ?? 'light' });
-  const player: BrowserContext = await newSignedInContext(browser, 'Jogador Teste', { viewport, colorScheme: options.colorScheme ?? 'light' });
+  const player: BrowserContext = await newSignedInContext(browser, 'Jogador Teste', { viewport, colorScheme: options.colorScheme ?? 'light', hasTouch: options.hasTouch });
   const m = await master.newPage();
   const p = await player.newPage();
   await m.goto('/');

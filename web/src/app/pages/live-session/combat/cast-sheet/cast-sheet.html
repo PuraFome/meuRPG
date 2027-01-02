@@ -1,4 +1,4 @@
-<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [reading]="opts.reading()" readingId="cast-reading" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [closable]="closable()" (closed)="close()">
+<app-sheet-frame [title]="heading()" [subtitle]="tx.subtitle()" [reading]="opts.reading()" readingId="cast-reading" [subtitleLead]="headLead()" [leadMark]="!!release" [icon]="headIcon()" [phone]="inSheet" [height]="s.teleportFt && ft.shown() && inSheet ? '86dvh' : ''" [closable]="closable()" (closed)="close()">
   @if (!s.done() && !gone()) {
     <app-spell-help head-action [class.cast__gone]="!!notice()" [name]="data.name" (press)="describe()" />
   }
@@ -114,7 +114,7 @@
             />
           }
           @if (f.wall(); as w) {
-            <app-wall-controls part="size" [wall]="w" [dice]="ar.dice()" (changed)="f.setWall($event)" />
+            <app-wall-controls part="size" [wall]="w" [dice]="ar.dice()" [loading]="f.loading()" [stops]="f.stops()" (changed)="f.setWall($event)" />
           }
           @if (ar.summary(); as sum) {
             <!-- The ring as the server laid it (board 640-04): its squares and who it names in them. -->
@@ -182,7 +182,7 @@
         </div>
         <app-area-cast-note [shown]="ar.noted()" [more]="ar.words.note" />
         @if (f.error()) {
-          <app-area-refusal [text]="f.error()" [held]="!!f.refused()" />
+          <app-area-refusal [text]="f.error()" [held]="!!f.refused()" [still]="!f.byCast()" />
         }
       } @else if (ch.rule().kind !== 'none') {
         <app-cast-targets
@@ -265,6 +265,7 @@
           [reachRows]="ch.reachRows()"
           [beyond]="s.beyond()"
           [candidates]="ch.metaCandidates()"
+          [names]="ch.saidNames()"
           [firstTarget]="s.chosen()[0]"
           [targetIds]="s.chosen()"
           [line]="ch.metaLine()"
@@ -428,13 +429,12 @@
         <p class="wait" role="status"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span data-testid="release-wait">{{ waitLine }}</span></p>
       }
       @if (f.step() === 'place') {
-        @if (ch.missing()) {
-          <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ch.missing() }}</p>
-        } @else if (!f.ready()) {
-          <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ar.notReady() }}</p>
-        }
+        <!-- One status line: why there is nothing to confirm yet, then (on a phone) how many are in the area. -->
+        <p class="missing" role="status" [class.missing--count]="!ch.missing() && f.ready()">
+          <mat-icon aria-hidden="true">{{ ch.missing() || !f.ready() ? 'block' : 'visibility' }}</mat-icon>{{ ch.missing() || (f.ready() ? ar.seenLine() : ar.notReady()) }}
+        </p>
         <!-- The wall's board has "Cancelar" and "Próximo" side by side; the other areas' buttons stack. -->
-        <div class="actions" [class.actions--stack]="!f.wall()" [class.actions--pair]="!!f.wall()">
+        <div class="actions actions--place" [class.actions--stack]="!f.wall()" [class.actions--pair]="!!f.wall()">
           <button
             matButton="filled"
             type="button"
@@ -501,8 +501,8 @@
         <p class="ends" role="status"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span><b>{{ ends.ends }}</b>@if (ends.goes) { {{ ends.goes }}}</span></p>
       }
       <app-weapon-line [asks]="ch.weapon.asks" [missing]="ch.missing()" [text]="ch.weapon.line()" />
-      @if (ch.blockLine()) {
-        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ch.blockLine() }}</p>
+      @if ((s.destination() && ch.blockLine()) || teleportLine() || ch.blockLine(); as line) {
+        <p class="missing" [attr.role]="teleportLine() ? null : 'status'"><mat-icon aria-hidden="true">{{ ch.ready() ? 'check_circle' : 'block' }}</mat-icon>{{ line }}</p>
       } @else if (ch.dartsLine()) {
         <p class="missing" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ ch.dartsLine() }}</p>
       }
@@ -516,7 +516,7 @@
         </div>
       } @else {
       <!-- Two real buttons of the same width side by side; stacked under 480px, "Conjurar" on top. -->
-      <div class="actions">
+      <div class="actions" [class.actions--place]="s.teleportFt > 0">
         <button
           matButton="filled"
           type="button"

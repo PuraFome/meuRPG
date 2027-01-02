@@ -4,6 +4,8 @@ import type { Encounter, ReactionWindow } from '../../../../../gen/meurpg/play/v
 import { autoPassText, rollingText } from '../../../../core/combat/reaction-autopass';
 import { zoneCasterLabel } from '../../../../core/effects/zone-save';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
+import { totalWithExtras } from '../attack-sheet/typed-extras';
+import { QueueExtraDice } from './queue-extra-dice';
 import {
   bonusWord,
   concentrationBonus,
@@ -36,6 +38,13 @@ import {
 export abstract class ReactionQueueWords {
   abstract readonly encounter: InputSignal<Encounter>;
 
+  /** The d4 an effect adds to a typed save: of the effects on the creature, or as the server's refusal said. */
+  protected readonly extra = new QueueExtraDice();
+  /** The live total of a typed concentration save, the dice of its effects counted. */
+  protected concentrationTotal(w: ReactionWindow) {
+    return totalWithExtras(this.extra.of(w.id), concentrationBonus(w));
+  }
+
   protected readonly autoText = autoPassText;
   protected readonly rollingText = rollingText;
 
@@ -65,7 +74,13 @@ export abstract class ReactionQueueWords {
   protected readonly rebukeModifier = rebukeModifier;
   protected readonly concentrationTitle = concentrationTitle;
   protected readonly concentrationMasterText = concentrationMasterText;
-  protected readonly concentrationRule = concentrationRule;
+  /** What the effects on a window's reactor put on it, as the master reads them. */
+  protected reactorEffects(w: ReactionWindow) {
+    return this.encounter().combatants.find((c) => c.id === w.reactorId)?.effects;
+  }
+  protected concentrationRule(w: ReactionWindow): string {
+    return concentrationRule(w, this.reactorEffects(w));
+  }
   protected readonly concentrationMode = concentrationMode;
   protected readonly concentrationDice = concentrationDice;
   protected readonly concentrationModeLine = concentrationModeLine;

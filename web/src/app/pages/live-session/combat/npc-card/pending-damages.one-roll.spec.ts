@@ -222,6 +222,26 @@ describe('PendingDamages: one card for one roll', () => {
     expect(document.activeElement).toBe(s.more('f'));
   });
 
+  it('says in the row what the temporary hit points took', async () => {
+    const s = setup([damage('b', 'brisa'), damage('f', 'folha')]);
+    s.answers(api.applyDamage);
+    const answer = api.applyDamage.getMockImplementation() as (...args: unknown[]) => Promise<{
+      pending: object;
+    }>;
+    api.applyDamage.mockImplementationOnce(async (...args: unknown[]) => {
+      const res = await answer(...args);
+      return { ...res, pending: { ...res.pending, temporaryTaken: 8 } };
+    });
+    s.more('b').click();
+    await s.settle();
+    s.button('Aplicar só em Brisa', s.overlay).click();
+    await s.settle();
+    await s.settle();
+    expect(s.rows()[0]).toContain('8 nos PV temporários');
+    expect(s.rows()[0]).toContain('39 aplicado');
+    expect(s.rows()[1]).not.toContain('temporários');
+  });
+
   it('asks in place before it applies the damage to nobody', async () => {
     const s = setup(cone());
     s.answers(api.discardDamage);

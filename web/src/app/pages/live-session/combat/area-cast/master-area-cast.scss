@@ -42,6 +42,24 @@
   }
 }
 
+// Placing the point on a phone: the two buttons side by side, and the map keeps the height.
+@media (max-width: 767.98px) {
+  .foot--pair {
+    flex-direction: row;
+
+    > button {
+      flex: 1;
+    }
+
+    // Over the buttons, each on a row of its own: the release's line, then the sentence.
+    .foot__row,
+    .footnote {
+      flex: 1 1 100%;
+      order: -1;
+    }
+  }
+}
+
 .btn,
 .quiet {
   --mat-button-filled-container-height: 48px;
@@ -61,22 +79,6 @@
   --mat-button-text-label-text-color: var(--mr-ink);
 }
 
-.missing {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--mr-font-14);
-  font-weight: 500;
-
-  .mat-icon {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    font-size: var(--mr-font-16);
-  }
-}
-
 /* "Pensantus ainda pode responder no próprio aparelho: vale a primeira resposta." above the buttons of a release. */
 .footnote {
   flex: 1 1 100%;
@@ -84,7 +86,7 @@
   font-size: var(--mr-font-14);
   color: var(--mr-ink-muted);
 
-  /* The footer's column is reversed on a phone, so the line that comes first reads last: it goes to the top. */
+  /* A stacked footer is a reversed column on a phone, where the line that comes first reads last: it goes to the top. */
   @media (max-width: 767.98px) {
     order: 1;
   }

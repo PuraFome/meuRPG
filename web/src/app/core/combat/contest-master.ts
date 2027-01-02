@@ -11,6 +11,7 @@ import {
   ContestPurpose,
   ContestSkill,
   ContestStatus,
+  ContestTargetReason,
   ContestWinner,
   ShoveBlockedReason,
   SurpriseSuggestionReason,
@@ -298,4 +299,12 @@ export function surpriseRows(
     detail: surpriseDetail(e, s),
     suggested: s.suggested,
   }));
+}
+
+/** Why a grapple does not reach a target, in the words of its option; empty when it does. */
+export function reasonWord(reason: ContestTargetReason | undefined): string {
+  if (reason === ContestTargetReason.TOO_BIG) {
+    return 'grande demais';
+  }
+  return reason === ContestTargetReason.OUT_OF_REACH ? 'fora do alcance' : '';
 }

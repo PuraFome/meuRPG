@@ -3,7 +3,10 @@ import { awaitsReaction } from '../../../../core/combat/attack-flow';
 import { ownDie } from '../../../../core/combat/die-first';
 import type { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import type { HeldVanishWatch } from '../../../../core/held-rolls/held-vanish';
-import { givesWayToDie, givesWayWhenSettled } from '../settled-sheet';
+import { damageLeft } from '../damage-left';
+import { givesWayToDie, givesWayWhenSettled, holdsQuestionWhile } from '../settled-sheet';
+import type { Standing } from '../../../../shared/sheet/fight-sheets';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 import type { AttackSheetData } from './attack-sheet-types';
 import type { AttackState } from './attack-state';
 
@@ -20,12 +23,46 @@ export interface AttackAsking {
  * Call it in the sheet's injection context. */
 export function attackGivesWay(sheet: AttackAsking): void {
   const { opportunity, catchWindowId, held, state } = sheet.data;
+  const { s, data } = sheet;
+  // A held roll asked here is on screen, so no pill says that it waits.
+  holdsQuestionWhile(state, () => !!sheet.question.offer());
+  const left = damageLeft({
+    ...data,
+    actorId: data.attackerId,
+    ids: () => (s.stage() === 'damage' ? [s.pending()?.id ?? ''] : []),
+  });
+  sheetStands(
+    () => standing(sheet, left),
+    () => sheet.close(),
+  );
   if (opportunity ? !opportunity.byMaster : !!catchWindowId || !!held) {
     givesWayWhenSettled(sheet, state, () => settled(sheet));
   }
   if (opportunity && !opportunity.byMaster) {
     givesWayToDie(sheet, state, (e) => behindDie(sheet, e));
   }
+}
+
+/** Where the attack stands when the turn passes (`Standing`). An offer and a caught missile are not of a turn. */
+function standing({ data, s, question, vanish }: AttackAsking, left: () => boolean): Standing {
+  // What the master undid, or a turn that went back, stays until the person closes it.
+  if (s.notice()) {
+    return 'apart';
+  }
+  if (s.asking()) {
+    return question.offer() || !vanish.notice() ? 'waits' : 'settled';
+  }
+  if (s.busy()) {
+    return 'waits';
+  }
+  if (s.stage() === 'damage') {
+    return left() ? 'settled' : 'waits';
+  }
+  if (s.stage() === 'done') {
+    return awaitsReaction(s.pending()) || s.roll()?.heldForReaction ? 'waits' : 'result';
+  }
+  const offered = (!!data.opportunity && !data.opportunity.byMaster) || !!data.catchWindowId;
+  return offered ? 'apart' : 'unsent';
 }
 
 /** The roll is still to make and a die of the character, which this sheet does not ask, comes before it. */

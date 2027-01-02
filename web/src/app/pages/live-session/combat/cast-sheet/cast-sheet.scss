@@ -17,12 +17,21 @@
   font-size: var(--mr-font-14);
   font-weight: 500;
   line-height: 19px;
+  // One height in every state, so that nothing under the map moves.
+  min-height: 21px;
 
   .mat-icon {
     flex: none;
     width: 16px;
     height: 16px;
     font-size: var(--mr-font-16);
+  }
+}
+
+// The count is the phone's: a wider screen's live region says it.
+@media (min-width: 768px) {
+  .missing--count {
+    display: none;
   }
 }
 
@@ -107,6 +116,18 @@
     padding-inline: 10px;
     line-height: 1.2;
     white-space: normal;
+  }
+}
+
+// On a phone the place's "Cancelar" and confirm are side by side, which leaves the map the height.
+@media (max-width: 767.98px) {
+  .actions--place {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .quiet,
+    .cancel {
+      order: -1;
+    }
   }
 }
 

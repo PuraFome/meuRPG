@@ -38,7 +38,6 @@ import {
   showOfReaction,
 } from '../../../../shared/roll-overlay/roll-animator';
 import { type EffectSaveAnswer, EffectsClient } from '../../../../core/effects/effects-client';
-import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import {
@@ -118,9 +117,6 @@ export class ReactionQueue extends ReactionQueueWords {
 
   protected readonly uid = `rq-${nextId++}-`;
   protected readonly busy = signal(false);
-  /** The d4 an effect adds to a typed concentration save, asked for the window whose roll the server refused. */
-  protected readonly extra = new ExtraDiceState();
-  protected readonly extraWindow = signal('');
   protected readonly error = signal('');
   /** The window whose "Pular o teste" waits for the master's confirmation. */
   protected readonly skipAsked = signal('');
@@ -203,6 +199,12 @@ export class ReactionQueue extends ReactionQueueWords {
   constructor() {
     super();
     effect(() => this.aim.readSpells());
+    effect(() =>
+      this.extra.follow((id) => {
+        const w = this.encounter().reactionWindows.find((x) => x.id === id);
+        return w && this.reactorEffects(w);
+      }),
+    );
     // The focus opens on the first button of the first window to answer, when it is a new one: the master's roll of a
     // save keeps the id of the window the player answered.
     let first = '';
@@ -353,9 +355,10 @@ export class ReactionQueue extends ReactionQueueWords {
     if (this.busy()) {
       return;
     }
-    const extra = this.extraWindow() === w.id ? this.extra.take(how.kind === 'typed') : [];
+    const dice = this.extra.of(w.id);
+    const extra = dice.take(how.kind === 'typed');
     if (extra === null) {
-      this.error.set(this.extra.missingText());
+      this.error.set(dice.missingText());
       return;
     }
     const sent: ConcentrationAnswer = this.withLr(
@@ -383,10 +386,7 @@ export class ReactionQueue extends ReactionQueueWords {
       this.play(() => showOfConcentration(r));
       this.said.set(concentrationSaid(w, how, r));
     } catch (err) {
-      const more = this.extra.fromRefusal(err);
-      if (more) {
-        this.extraWindow.set(w.id);
-      }
+      const more = dice.fromRefusal(err);
       this.error.set(more || goneError('question', err, 'resolver o teste de concentração'));
     } finally {
       this.busy.set(false);
@@ -398,9 +398,10 @@ export class ReactionQueue extends ReactionQueueWords {
     if (this.busy()) {
       return;
     }
-    const extra = this.extraWindow() === w.id ? this.extra.take(how.kind === 'typed') : [];
+    const dice = this.extra.of(w.id);
+    const extra = dice.take(how.kind === 'typed');
     if (extra === null) {
-      this.error.set(this.extra.missingText());
+      this.error.set(dice.missingText());
       return;
     }
     const sent: EffectSaveAnswer = this.withLr(w, how.kind === 'typed' ? { ...how, extra } : how);
@@ -426,10 +427,7 @@ export class ReactionQueue extends ReactionQueueWords {
       this.skipAsked.set('');
       this.said.set(effectSaveSaid(w, how));
     } catch (err) {
-      const more = this.extra.fromRefusal(err);
-      if (more) {
-        this.extraWindow.set(w.id);
-      }
+      const more = dice.fromRefusal(err);
       this.error.set(more || goneError('question', err, 'resolver o teste de resistência'));
     } finally {
       this.busy.set(false);

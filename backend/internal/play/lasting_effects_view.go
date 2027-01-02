@@ -52,11 +52,16 @@ func (g effectGroup) first() playdb.CombatantState {
 	return best
 }
 
+// usedUp says an effect's advantage on an attack was spent: its row is on no card.
+func usedUp(st playdb.CombatantState) bool {
+	return st.SpentAt != nil && combat.HasAttackedAdvantage(effectModifiers(st))
+}
+
 // groupsOf gathers the rows of the effects into castings, in the order they began.
 func groupsOf(rows []playdb.CombatantState) []effectGroup {
 	var out []effectGroup
 	for _, st := range rows {
-		if !isEffect(st) || (st.SpentAt != nil && combat.HasAttackedAdvantage(effectModifiers(st))) { // used up: on no card
+		if !isEffect(st) || usedUp(st) {
 			continue
 		}
 		i := slices.IndexFunc(out, func(g effectGroup) bool {
@@ -150,14 +155,12 @@ func (ev *effectViewer) decorate(p *playv1.Combatant, c playdb.Combatant) {
 			continue
 		}
 		// The form's clock is no tag: "Na forma de Lobo" (the beast's name) already says it, once (584-02, 584-04).
-		if conv.OrZero(own.SourceKey) == wildShapeEffect {
-			ev.decorateCard(p, c, own)
-			continue
-		}
-		if label := ev.labelFor(own); label != "" {
+		if label := ev.labelFor(own); label != "" && conv.OrZero(own.SourceKey) != wildShapeEffect {
 			p.EffectLabels = append(p.EffectLabels, &playv1.EffectLabel{EffectId: own.ID, TextPt: label})
 		}
-		ev.decorateCard(p, c, own)
+		if ev.readsCard(c, own) {
+			p.Effects = append(p.Effects, ev.card(effectGroup{rows: []playdb.CombatantState{own}}, c.ID))
+		}
 	}
 	if p.Squeezed {
 		p.EffectLabels = append(p.EffectLabels, &playv1.EffectLabel{EffectId: squeezedLabelID, TextPt: squeezedLabelPt})
@@ -176,14 +179,9 @@ func (ev *effectViewer) decorateConditions(p *playv1.Combatant, c playdb.Combata
 	p.ConditionSources = slices.DeleteFunc(p.ConditionSources, func(cs *playv1.ConditionSource) bool { return !slices.Contains(p.Conditions, cs.ConditionKey) })
 }
 
-// decorateCard puts the card of an effect on its combatant: for the master, its own player and casterReads.
-func (ev *effectViewer) decorateCard(p *playv1.Combatant, c playdb.Combatant, own playdb.CombatantState) {
-	if !ev.v.master && !ev.v.owns(c) && !ev.casterReads(own) {
-		return
-	}
-	if card := ev.card(effectGroup{rows: []playdb.CombatantState{own}}, c.ID); card != nil && ev.hasCard(own) {
-		p.Effects = append(p.Effects, card)
-	}
+// readsCard says the viewer gets the card of an effect on c: the master, c's own player and casterReads.
+func (ev *effectViewer) readsCard(c playdb.Combatant, own playdb.CombatantState) bool {
+	return (ev.v.readsHitPointsOf(c) || ev.casterReads(own)) && ev.hasCard(own)
 }
 
 // hasCard says an effect has a card of its own: a condition the master only marked is the
@@ -444,6 +442,22 @@ func (ev *effectViewer) saveProto(ability, phase string, dc *int32, ownCaster bo
 	return out
 }
 
+// concentrationTargets are who is under c's concentration (an effect or its Hunter's Mark): c's own player reads only those named there (RN-10).
+func (ev *effectViewer) concentrationTargets(c playdb.Combatant) (ids []string) {
+	for _, st := range ev.d.states {
+		on, ok := ev.byID[st.CombatantID]
+		if !ok || !ev.v.readsEveryConcentrationOf(c) || !ev.v.sees(on) || conv.OrZero(st.SourceID) != c.ID {
+			continue
+		}
+		mark := st.Kind == stateMark && conv.OrZero(c.ConcentrationSpell) == huntersMark
+		if mark || isEffect(st) && st.Concentration && !usedUp(st) && ev.readsEffect(st) && (ev.v.readsEveryCaster() || ev.readsCard(on, st) || ev.labelFor(st) != "") {
+			ids = append(ids, st.CombatantID, ev.markedIDOf(st, c))
+		}
+	}
+	slices.Sort(ids)
+	return slices.DeleteFunc(slices.Compact(ids), func(id string) bool { return id == "" })
+}
+
 // decorateEncounter puts what the effects add on the combatants of a view the viewer reads.
 func (s *Service) decorateEffects(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, names func(string) string, out *playv1.Encounter) error {
 	ev, err := s.effectViewerFor(ctx, m, d, v, names)
@@ -456,6 +470,7 @@ func (s *Service) decorateEffects(ctx context.Context, m authz.Membership, d *en
 			continue
 		}
 		ev.decorate(p, c)
+		p.ConcentrationTargetIds = ev.concentrationTargets(c)
 	}
 	return nil
 }

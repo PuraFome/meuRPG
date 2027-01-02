@@ -15,7 +15,8 @@
           <app-joint-pill [text]="text" />
         }
         <p class="banner__sub">
-          @if (banner().after; as after) {
+          <span class="banner__hit" role="status">{{ hit() }}</span>
+          @if (after(); as after) {
             Em seguida: <b>{{ after.name }}</b>
           }
           @if (form(); as f) {
@@ -32,7 +33,7 @@
       @if (banner().joint) {
         <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" />
       } @else {
-        <app-end-turn class="banner__endturn" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waiting()?.title ?? ''" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+        <app-end-turn class="banner__endturn" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waitingTitle()" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
       }
     </div>
   </section>
@@ -87,7 +88,7 @@
       <app-combatant-token initial="M" [npc]="true" [size]="30" />
     }
     <div class="turn__who">
-      <h2 #hero class="turn__title" tabindex="-1" [textContent]="gone()?.title || downTitle() || banner().title"></h2>
+      <h2 #hero class="turn__title" tabindex="-1" [textContent]="title()"></h2>
       @if (banner().mine && !down()) {
         <p class="turn__sub">
           {{ round() }} · {{ encounter().name }}
@@ -110,8 +111,11 @@
       }
     </div>
   </div>
-  @if (!gone() && pill(); as text) {
+  @if (cardPill(); as text) {
     <app-joint-pill [text]="text" />
+  }
+  @if (blockOwn(); as me) {
+    <app-own-numbers role="status" aria-atomic="false" [block]="true" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" [hurt]="hurt()" />
   }
 
   @if (gone(); as g) {
@@ -124,31 +128,22 @@
     } @else {
     <ng-container *ngTemplateOutlet="notes" />
     <app-rage-status class="turn__rage" [subject]="me" [busy]="busy()" (endRage)="endRage.emit(me.id)" />
-    <app-own-numbers class="turn__numbers" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" />
+    <app-own-numbers class="turn__numbers" role="status" aria-atomic="false" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" [hurt]="hurt()" />
     @if (banner().joint) {
       <div class="turn__end">
         <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" />
       </div>
     } @else {
-      <app-end-turn class="turn__end" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waiting()?.title ?? ''" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+      <app-end-turn class="turn__end" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waitingTitle()" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
     }
     @if (banner().joint) {
       <app-joint-others mode="others" [encounter]="encounter()" />
     }
     }
   } @else {
-    @if (waiting(); as w) {
-      <!-- Off turn, the wait is the same sentence the player on turn reads (a reaction, a concentration save, a wait for
+    <!-- Off turn, the wait is the same sentence the player on turn reads (a reaction, a concentration save, a wait for
            the master, never why: RN-10), once, above whose turn comes next. -->
-      @if (masterWait(w)) {
-        <app-master-wait id="master-wait-note" class="turn__notice" data-testid="reaction-wait" [title]="w.title" [detail]="w.detail" />
-      } @else {
-        <div class="mr-notice mr-notice--warning turn__notice" role="status" data-testid="reaction-wait">
-          <mat-icon aria-hidden="true">hourglass_top</mat-icon>
-          <p><strong>{{ w.title }}.</strong> {{ w.detail }}</p>
-        </div>
-      }
-    }
+    <ng-container *ngTemplateOutlet="waitNote" />
     <app-turn-left-line [line]="turnLeft()" />
     @if (banner().ownEnded) {
       <p class="turn__next" role="status">{{ missing() }}</p>
@@ -215,16 +210,7 @@
       <p><strong>{{ noteParts(n.textPt).lead }}</strong> {{ noteParts(n.textPt).rest }}</p>
     </div>
   }
-  @if (waiting(); as w) {
-    @if (masterWait(w)) {
-      <app-master-wait id="master-wait-note" class="turn__notice" [title]="w.title" [detail]="w.detail" />
-    } @else {
-      <div class="mr-notice mr-notice--warning turn__notice" role="status">
-        <mat-icon aria-hidden="true">hourglass_top</mat-icon>
-        <p><strong>{{ w.title }}.</strong> {{ w.detail }}</p>
-      </div>
-    }
-  }
+  <ng-container *ngTemplateOutlet="waitNote" />
   @if (blind()) {
     <!-- Looking through the familiar's eyes (MR-036, E9-04): the character is blind, so the app does not offer an attack. -->
     <div class="mr-notice mr-notice--neutral turn__notice" data-testid="familiar-blind">
@@ -249,6 +235,18 @@
     </div>
     @if (fall.waiting) {
       <span class="mr-tag mr-tag--pending turn__wait"><mat-icon aria-hidden="true">info</mat-icon>Esperando o mestre aplicar o dano</span>
+    }
+  }
+</ng-template>
+<ng-template #waitNote>
+  @if (waiting(); as w) {
+    @if (masterWait(w)) {
+      <app-master-wait id="master-wait-note" class="turn__notice" data-testid="reaction-wait" [title]="w.title" [detail]="w.detail" />
+    } @else {
+      <div class="mr-notice mr-notice--warning turn__notice" role="status" data-testid="reaction-wait">
+        <mat-icon aria-hidden="true">hourglass_top</mat-icon>
+        <p><strong>{{ w.title }}.</strong> {{ w.detail }}</p>
+      </div>
     }
   }
 </ng-template>

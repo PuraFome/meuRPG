@@ -7,7 +7,7 @@
   // From 1024px the bar sticks under the app bar (64px), over the columns that scroll under it (the app bar is 10).
   @media (min-width: 1024px) {
     position: sticky;
-    top: 64px;
+    top: var(--mr-combat-bar-top, 64px);
     z-index: 9;
   }
 }

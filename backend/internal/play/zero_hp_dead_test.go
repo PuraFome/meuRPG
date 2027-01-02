@@ -32,10 +32,13 @@ func massive(t *testing.T, crit bool, hp, temp, extra int32) (*armed, *playv1.En
 	return a, e, id, temp + hp + torenMax(t, a) + extra
 }
 
-// withCounts gives Toren the death saves he has before the damage.
+// withCounts gives Toren the death saves he has before the damage, on his combatant and, at 0 hit points, with his
+// vitals: the app writes the two together.
 func withCounts(t *testing.T, a *armed, successes, failures int32) {
 	t.Helper()
 	a.execSQL(t, `UPDATE combatants SET death_successes = $2, death_failures = $3 WHERE id = $1`, a.id(t, "Toren"), successes, failures)
+	a.execSQL(t, `UPDATE character_vitals SET death_successes = $2, death_failures = $3 WHERE character_id = $1 AND hit_points_current = 0`,
+		a.toren.GetId(), successes, failures)
 }
 
 func TestZeroHPInstantDeath(t *testing.T) {

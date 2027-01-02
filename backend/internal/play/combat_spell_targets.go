@@ -139,7 +139,7 @@ func dartsOfSlots(sp link.Spell, slots []*rulesv1.SlotChoice) []*playv1.DartsAtS
 
 // spellTargetList lists who a spell can target as the viewer sees them: the
 // caster itself and every combatant that is not defeated (one at 0 hit points
-// can be healed), in turn order, with the distance and whether the spell's range
+// can be healed), in the order of targetOrder, with the distance and whether the spell's range
 // cannot reach it. A spell that stays on the caster lists only the caster. In a
 // combat without a grid (theatre) there is no distance and nothing is too far: the
 // master judges the range (RN-25).
@@ -147,7 +147,8 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 	limit, limited := reachOf(sp)
 	pool := coverPool(cs, v)
 	var out []*playv1.TargetInReach
-	for _, t := range cs {
+	harms := sp.AttackType != "" || sp.SaveAbility != "" || len(sp.Damages) > 0
+	for _, t := range targetOrder(cs, caster, harms) {
 		if t.Defeated || !v.sees(t) || !namesTarget(sp, theatre, caster, t) {
 			continue
 		}

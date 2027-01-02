@@ -1,5 +1,7 @@
 import { type Signal, effect, signal } from '@angular/core';
 
+import type { SquareWindow } from '../../core/maps/vision';
+
 /**
  * The width of one square of the map in px, followed with a `ResizeObserver` (0 until the map is drawn, and where there is none):
  * the labels of the target choice are laid out in px. Call it in a field initialiser (it needs an injection context).
@@ -24,14 +26,14 @@ export function watchUnit(
   return unit.asReadonly();
 }
 
-/** The path of the grid's lines, in squares (a 1 px SVG over the map). */
-export function gridPath(columns: number, rows: number): string {
+/** The path of the grid's lines over the frame, in the grid's squares (a 1 px SVG over the map). */
+export function gridPath({ col, row, cols, rows }: SquareWindow): string {
   const parts: string[] = [];
-  for (let c = 0; c <= columns; c++) {
-    parts.push(`M${c} 0V${rows}`);
+  for (let c = col; c <= col + cols; c++) {
+    parts.push(`M${c} ${row}V${row + rows}`);
   }
-  for (let r = 0; r <= rows; r++) {
-    parts.push(`M0 ${r}H${columns}`);
+  for (let r = row; r <= row + rows; r++) {
+    parts.push(`M${col} ${r}H${col + cols}`);
   }
   return parts.join('');
 }

@@ -110,42 +110,55 @@ describe('TrapDamages', () => {
     expect(settled).toEqual(['d1']);
   });
 
-  it("in a combat applies and discards through the combat's own call, and the combat on screen reads the answer", async () => {
-    const calls: string[] = [];
-    const applied: unknown[] = [];
-    const combatApi = {
-      applyDamage: async (_c: string, enc: string, id: string, amount?: number) => (
-        calls.push(`combat-apply ${enc} ${id} ${amount}`),
-        { encounter: { id: 'enc' } }
-      ),
-      discardDamage: async (_c: string, enc: string, id: string) => (
-        calls.push(`combat-discard ${enc} ${id}`),
-        { encounter: { id: 'enc' } }
-      ),
-    };
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: TrapsClient, useValue: {} },
-        { provide: CombatClient, useValue: fakeCombatClient(combatApi) },
-        { provide: CastingClient, useValue: {} },
-      ],
-    });
-    const fixture = TestBed.createComponent(TrapDamages);
-    fixture.componentRef.setInput('damages', [damage({ encounterId: 'enc' })]);
-    fixture.componentRef.setInput('campaignId', 'c');
-    fixture.componentRef.setInput('combat', {
-      encounter: () => null,
-      apply: (e: unknown) => applied.push(e),
-    });
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-    Array.from(el.querySelectorAll('button'))
-      .find((b) => b.textContent?.includes('Aplicar 7 de dano'))!
-      .click();
-    await fixture.whenStable();
-    expect(calls).toEqual(['combat-apply enc d1 undefined']);
-    expect(applied).toHaveLength(1);
-  });
+  it.each([
+    [0, ''],
+    [3, ' (restam 3)'],
+  ])(
+    "in a combat applies through the combat's own call, and says what the %i temporary points left are",
+    async (left, said) => {
+      const calls: string[] = [];
+      const applied: unknown[] = [];
+      const combatApi = {
+        applyDamage: async (_c: string, enc: string, id: string, amount?: number) => (
+          calls.push(`combat-apply ${enc} ${id} ${amount}`),
+          {
+            encounter: { id: 'enc', combatants: [{ id: 'k', hitPointsTemporary: left }] },
+            pending: { temporaryTaken: 7 },
+          }
+        ),
+        discardDamage: async (_c: string, enc: string, id: string) => (
+          calls.push(`combat-discard ${enc} ${id}`),
+          { encounter: { id: 'enc' } }
+        ),
+      };
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: TrapsClient, useValue: {} },
+          { provide: CombatClient, useValue: fakeCombatClient(combatApi) },
+          { provide: CastingClient, useValue: {} },
+        ],
+      });
+      const fixture = TestBed.createComponent(TrapDamages);
+      fixture.componentRef.setInput('damages', [damage({ encounterId: 'enc', combatantId: 'k' })]);
+      fixture.componentRef.setInput('campaignId', 'c');
+      fixture.componentRef.setInput('combat', {
+        encounter: () => null,
+        apply: (e: unknown) => applied.push(e),
+      });
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => b.textContent?.includes('Aplicar 7 de dano'))!
+        .click();
+      await fixture.whenStable();
+      expect(calls).toEqual(['combat-apply enc d1 undefined']);
+      expect(applied).toHaveLength(1);
+      fixture.detectChanges();
+      expect(el.textContent).toContain(
+        `Dano de 7 aplicado a Toren, tudo nos PV temporários${said}.`,
+      );
+    },
+  );
 
   it.each([
     ['enc', 'Esse dano não existe mais.'],
@@ -188,7 +201,7 @@ describe('TrapDamages', () => {
           useValue: fakeCombatClient({
             applyDamage: async (_c: string, _e: string, _id: string, amount?: number) => (
               calls.push(amount),
-              { encounter: { id: 'enc' } }
+              { encounter: { id: 'enc', combatants: [] } }
             ),
           }),
         },

@@ -32,6 +32,7 @@ import type { VitalsVm } from '../../../../core/play/live-session.types';
 import { type PickRow, ResourcePick } from '../resource-pick/resource-pick';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands "Cura pelas Mãos". */
 export interface LayOnHandsSheetData {
@@ -249,6 +250,11 @@ export class LayOnHandsSheet {
   private readonly key = new ActionKey();
 
   constructor() {
+    sheetSends(
+      () => this.busy(),
+      () => this.close(),
+      () => this.result(),
+    );
     this.follow.drop(this.targetPicks, this.targetId, () => this.error.set(TARGET_GONE));
   }
 

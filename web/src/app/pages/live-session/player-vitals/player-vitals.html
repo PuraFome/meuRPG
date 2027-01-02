@@ -32,7 +32,10 @@
 
   <div class="top" [class.top--compact]="compact()">
   @if (pools(); as p) {
-    <app-wild-pools class="top__pools" [beast]="p.beast" [character]="p.character" />
+    <div class="top__pools">
+      <app-wild-pools [beast]="p.beast" [character]="p.character" />
+      <p class="temp mr-tag">{{ temporaryTag() }}</p>
+    </div>
   } @else {
   <div class="hp">
     <p class="mr-visually-hidden">{{ speech() }}</p>
@@ -57,18 +60,17 @@
         <div class="hp__fill hp__fill--aid" [style.width.%]="bar().striped"></div>
       }
     </div>
+    <p class="temp mr-tag">{{ temporaryTag() }}</p>
   </div>
   }
 
   <dl class="stats">
     <div class="shield" [class.shield--sum]="shieldSum() !== ''">
       <dt class="stats__label">
-        @if (!compact()) {
-          <mat-icon aria-hidden="true">shield</mat-icon>
-        }
         @if (compact()) {
           {{ acLabel() }}
         } @else {
+          <mat-icon aria-hidden="true">shield</mat-icon>
           <!-- The tile says "CA"; the name in full is for a screen reader. -->
           <span aria-hidden="true">{{ acShort() }}</span>
           <span class="mr-visually-hidden">{{ acLabel() }}</span>
@@ -103,7 +105,9 @@
   <!-- The labels of the effects and states under the two cards; a live region, so they are said when they come and go. -->
   <div class="effects" role="status">
     @if (down() && !pools()) {
-      <app-effect-pill tone="down">Inconsciente</app-effect-pill>
+      <app-effect-pill [tone]="downState().tone === 'neutral' ? 'neutral' : 'down'">{{
+        downState().label
+      }}</app-effect-pill>
       @if (deathSaves(); as saves) {
         <app-effect-pill tone="neutral">Testes contra a morte: {{ saves }}</app-effect-pill>
       }
@@ -143,25 +147,27 @@
       [combatStatus]="combatStatus()"
       [fighting]="inCombat()"
     />
-    <div class="dice">
-      <button
-        matButton="outlined"
-        type="button"
-        class="js-hit-dice"
-        [class.mr-button--off]="noDiceLeft()"
-        [disabled]="noDiceLeft()"
-        disabledInteractive
-        [attr.aria-describedby]="noDiceLeft() ? 'dice-reason' : null"
-        (click)="spendHitDice()"
-      >
-        <mat-icon aria-hidden="true">casino</mat-icon>Gastar dados de vida
-      </button>
-      @if (noDiceLeft()) {
-        <p class="dice__reason" id="dice-reason">
-          <mat-icon aria-hidden="true">block</mat-icon>Não há dados de vida para gastar.
-        </p>
-      }
-    </div>
+    @if (!fight()) {
+      <div class="dice">
+        <button
+          matButton="outlined"
+          type="button"
+          class="js-hit-dice"
+          [class.mr-button--off]="noDiceLeft()"
+          [disabled]="noDiceLeft()"
+          disabledInteractive
+          [attr.aria-describedby]="noDiceLeft() ? 'dice-reason' : null"
+          (click)="spendHitDice()"
+        >
+          <mat-icon aria-hidden="true">casino</mat-icon>Gastar dados de vida
+        </button>
+        @if (noDiceLeft()) {
+          <p class="dice__reason" id="dice-reason">
+            <mat-icon aria-hidden="true">block</mat-icon>Não há dados de vida para gastar.
+          </p>
+        }
+      </div>
+    }
   }
 
   @if (pools()) {

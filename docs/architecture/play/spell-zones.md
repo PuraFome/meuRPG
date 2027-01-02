@@ -8,13 +8,15 @@ The code is `zones_*.go` in `backend/internal/play`; the rules are in [Rules](..
 A zone is a row of `spell_zones` ([data](../../data/combat.md#spell_zones)): the combat, the caster (`owner_id`), the spell, the squares it covers now, and what a trigger needs (the save and the damage as the cast made them).
 It is not a lasting effect (RN-22).
 A lasting effect belongs to one target and has its own clock; a zone has no single target and carries geometry.
-Its life has three points, each a single call: the cast makes it (`createZone`), the end of a concentration ends it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), and the start of the caster's turn deletes it when its round is out (`endZonesOutOfTime`).
+Its life has four points, each a single call: the cast makes it (`createZone`), the end of a concentration ends it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), the start of the caster's turn ends it when its round is out (`endZonesOutOfTime`), and the master ends it by hand (`endZoneIn`).
 The foreign keys delete it with the combat or the caster.
 
-An area that ends with its concentration is marked (`ended_at`), not deleted, and every read of the live areas (`listZones`, `GetSpellZone`, the sight of `mapseam.go`) leaves it out in its SQL: it covers nothing, catches nobody, hides nothing and answers as an area that does not exist.
+An area that ends in one of these ways is marked (`ended_at`) for the undo, not deleted, and every read of the live areas (`listZones`, `GetSpellZone`, the sight of `mapseam.go`) leaves it out in its SQL: it covers nothing, catches nobody, hides nothing and answers as an area that does not exist.
 The change keeps the ids in its event (`ended_zones`, sent to nobody) and the ids of the "ended" lines (`ended_lines`).
 The undo clears the mark (`endedZonesBack`), after it has given the concentrations back and only for a caster that concentrates on the area's spell again, so the area returns with its squares, end round and hit marks, and the fog looks again (`zonesMoved`).
-The saving throws the area was asking when it ended are closed and are not opened again by the undo.
+The saving throws the area was asking when it ended are closed.
+The undo opens them again when what it takes back is the master's own end of an effect or of an area, a removal or the end of a turn.
+It does not when it takes back any other change.
 
 `zonedef.Defs` (`play/zonedef`) is the table of the thirteen spells: kind (damage, restrain, prone, open, retch, spikes or wall), shape and size (`growsFt` is what a slot above the spell's level adds to the radius, `SizeAt`), how the cast places it (`AreaPlacement`), how it moves, how far from it a creature is near it (`NearFt`), the save, when it catches (`OnEnter`, `OnStart`, `OnCast`, `OnTurnEnd`), the effect a restraint puts on a creature (`RestrainKey`), whether the area lets go of who leaves it (`LetsGo`, Web alone), whether it spares the caster's side, whether the cast still hits the creatures inside, and what it does to sight (`Sight`: none, cloud or dark).
 Another spell with a lingering area is another row, plus its entry in the catalogue of lasting effects if it also puts an effect on its targets.
@@ -64,7 +66,7 @@ Flaming Sphere (`NearFt` 5) covers one square and asks the creatures that end th
 - **The view.** `near_ids` by `seenAmong`; `near_squares` whole for the master and the caster's player, cut to the squares another player sees. `SpellTargets.near_ft` says 5.
 - **Moving on a map.** `MoveSpellZone` rolls it with a bonus action in a straight line from its square to the one picked, at most 30 feet to the picked square. The arithmetic is `play/zonemove` (`Area.Roll`): `grid.Line`, stopped on the last square before a wall or a closed door (a corner between two walls is shut). A creature on the picked square is rammed: it saves at once (`ramInto`, reason `zone_ram`, hit mark `"<round>:<current combatant>:ram"`, so the end of the same turn still asks), and the sphere stops on the last square of the line before it that no creature the mover sees stands on, which may be the square it is on. The squares of creatures that who moves it does not see count as free: such a creature on the picked square is hit, the sphere goes onto its square, and the question about it is the quiet one. Creatures on the way are not hit. The eyes are the caster's player's, also when the master acts for them. A mount and its rider on the picked square are both hit.
   The master's move of the card has no range, no cost and no wall, rams the same way, and hits again one already rammed on the turn.
-  The picked square is refused only as the caller's map says (`Area.Free`: off the map, or drawn as a wall, a secret door included); a wall they do not know stops the sphere.
+  The picked square is refused only as the caller's map says (`Area.Free`: drawn as a wall, a secret door included, or off a map that shows its edge; a player's map with the fog shows none, and a point past the edge comes into being on the near side); a wall they do not know stops the sphere.
 - **Moving without a map.** The call names the creature hit (`rammed_id`, one the mover sees, else `not_found`), or none; `combatant_ids` is `invalid_argument`. The list becomes that creature, near, or empty.
 - **The preview.** `PreviewSpellZoneMove` answers where the move would stop (`origin`, `squares`, `near_squares`, `distance_ft`, `missing_ft`, `stopped_by_wall`, `rammed_id`) from the walls the caller knows and the creatures who moves it sees; `rammed_id` is told only when the caller sees the creature. It writes nothing, and a combat without a map has none.
 
@@ -266,7 +268,7 @@ The caster says the wall in `CastSpellRequest.wall` and `PreviewSpellAreaRequest
   The distance is the map's own (`grid.RangeFt`), so 60 feet are 12 squares along a row and 9 along a diagonal.
 - **The squares of a ring.** The radius is half the diameter taken up to the next multiple of 5, and the ring is the squares at that distance from the point, which is not one of them.
   A diameter of 20 feet is 16 squares and a diameter of 10 feet is the 8 squares around the point.
-- **The terrain.** A square off the map or a wall of the map is left out; a straight wall ends at the first such square, and a ring is cut by the line of effect from its point.
+- **The terrain.** A square off the map or a wall of the map is left out; a straight wall ends at the first such square, and a ring is cut by the line of effect from its point. A player's preview and the cast's own answer on a map with the fog of war run on the map they know, which shows no edge: there only a wall they know cuts the wall.
 - **The damaging side.** The cast stores the wall in `spell_zones` (`wall_side`, `wall_dx`, `wall_dy`, `wall_length_ft`, migration 00311), and the zone keeps the squares the damage reaches (`reach`): the wall's own squares and the squares within 10 feet of one of them on the damaging side.
   For a wall that runs east the left side is north.
   For a ring the inner side is the squares closer to the point than the ring.
@@ -308,10 +310,10 @@ The cast sheet and the master's dialog show the step "Onde fica" (`app-wall-cont
 
 The map (`app-area-map` with `wall`) draws only what the server answered: `squares` as bricks and `burningSquares` as arrows with a dashed edge, through the same zone layer and looks as a laid zone.
 The first square of a line, or the centre of a ring, is a square outlined in the accent colour, named "Começo" or "Centro" in the legend.
-A press on a square and a release on another sets the start and the direction (`WallDrag`), and the reader of the screen hears the direction; a tap only sets the start.
+With a mouse, a press on a square and a release on another sets the start and the direction (`WallDrag`), and the reader of the screen hears the direction; a click, or a finger's tap, only sets the start, and a finger that drags pans.
 The start stays on the placed square when the mouse passes over another, and the last wall stays drawn until the next answer arrives.
 The map takes the focus when the sheet opens with `preventScroll`, so the steps and the slot row above it stay in view.
-The map keeps `touch-action: none`, so a finger on the map does not scroll the sheet; the hint says "Ou use as setas abaixo" for the direction pad.
+The map has `touch-action: pan-x pan-y`, so one finger pans its window; for the direction pad the hint says "As setas abaixo dizem para onde vai." to a finger and "Ou use as setas abaixo." to a mouse.
 The cast sheet's footer is pinned under the scrolling body with "Cancelar" and "Próximo: quem está nela" side by side, and the list step, "2 Quem está nela", follows as for any area.
 `app-area-step` takes `all` (`WALL_STEPS`) to show both steps in a row, the current one being the heading that takes the focus.
 A ring has a card under its controls (`wallSummary`, `core/combat/wall-summary.ts`): "Anel de 6 m · 16 quadrados" from `squares` and `length_ft` of the preview, and "Na muralha agora: Kobold 2 (teste de Destreza)." from its `targets`, so it names only the creatures the caller sees.

@@ -16,6 +16,7 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { damageIn, fakeLog, logEntry } from '../../../../core/combat/undone-testing';
 import { textOf } from '../../../../core/format/text-testing';
 import { AttackSheet } from './attack-sheet';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 import type { AttackSheetData } from './attack-sheet-types';
 
 const sword = {
@@ -49,6 +50,7 @@ async function open(over: Partial<AttackSheetData> = {}, turn = 't', owed = pend
   }));
   const state = new CombatState();
   let revision = 0;
+  const listed = { now: [owed] };
   const fight = (self: object = {}, current = turn) =>
     state.apply(
       encounter({
@@ -79,7 +81,7 @@ async function open(over: Partial<AttackSheetData> = {}, turn = 't', owed = pend
       {
         provide: CombatClient,
         useValue: fakeCombatClient({
-          turnOptions: async () => ({ pendingDamages: [owed] }),
+          turnOptions: async () => ({ pendingDamages: listed.now }),
           rollDamage,
         }),
       },
@@ -99,7 +101,7 @@ async function open(over: Partial<AttackSheetData> = {}, turn = 't', owed = pend
       .click();
     await draw();
   };
-  return { el, draw, fight, tell, rollDamage, rollInApp };
+  return { el, draw, fight, listed, tell, rollDamage, rollInApp };
 }
 
 describe('AttackSheet: the master undoes', () => {
@@ -150,6 +152,7 @@ describe('AttackSheet: the master undoes', () => {
   });
 
   it('says the turn went back when nothing was rolled, with "Fechar"', async () => {
+    const standing = watchStanding();
     const s = await open();
     s.fight({}, 'g');
     await s.draw();
@@ -157,6 +160,8 @@ describe('AttackSheet: the master undoes', () => {
       'O mestre devolveu a vez para o Goblin 1. A sua vem em seguida.',
     );
     expect(textOf(s.el.querySelector('.sheet__done')!)).toBe('Fechar');
+    // The words stay readable: no turn closes the sheet under them.
+    expect(standing()).toBe('apart');
   });
 
   it('says the heal was undone when what waits again is a heal', async () => {
@@ -217,5 +222,35 @@ describe('AttackSheet: the master undoes', () => {
     s.tell();
     await s.draw();
     expect(textOf(s.el.querySelector('.sheet__done')!)).toBe('Fechar');
+  });
+
+  it.each([
+    ['rolled it', [{ ...pending, status: PendingDamageStatus.ROLLED }]],
+    ['applied or discarded it', []],
+  ])('waits past the turn for a damage only while it does: the master %s', async (_, after) => {
+    const standing = watchStanding();
+    const s = await open({
+      resume: { pending, targetLabel: 'Goblin 1' } as AttackSheetData['resume'],
+    });
+    s.fight({}, 'g');
+    await s.draw();
+    expect(standing()).toBe('waits');
+
+    s.listed.now = after;
+    s.fight({}, 'g');
+    await s.draw();
+
+    expect(standing()).toBe('settled');
+  });
+  it('tells the turn where it stands: unsent, waiting for its damage, then with its result', async () => {
+    const standing = watchStanding();
+    await open();
+    expect(standing()).toBe('unsent');
+    TestBed.resetTestingModule();
+
+    const later = await waiting();
+    expect(standing()).toBe('waits');
+    await later.rollInApp();
+    expect(standing()).toBe('result');
   });
 });

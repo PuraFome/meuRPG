@@ -36,6 +36,7 @@
         <div #scroller class="move__scroll">
           <app-combat-map
             [fog]="fog()"
+            [windowed]="readOnly()"
             [image]="image()"
             [mapName]="mapName()"
             [columns]="encounter().gridColumns"
@@ -53,12 +54,14 @@
             [cellPx]="wide() ? null : cell()"
             (choose)="choose($event)"
             (confirm)="go()"
-          />
+          >
+            <app-spell-areas #areas [encounter]="encounter()" [isMaster]="isMaster()" />
+          </app-combat-map>
         </div>
       </div>
 
       @if (readOnly()) {
-        <app-map-layers-legend [layers]="layers()">
+        <app-map-layers-legend [layers]="layers()" [zones]="areas.zones()" [lastArea]="!!areas.lastArea()">
           @if (own(); as me) {
             <li><span class="legend__sq legend__sq--mine" aria-hidden="true"></span>{{ me.label }} (você)</li>
             <li><span class="legend__sq" aria-hidden="true"></span>Os outros</li>
@@ -69,7 +72,7 @@
       } @else {
         <!-- The zoom sits beside the legend under the map, never over it. -->
         <div class="move__below">
-        <app-map-layers-legend class="move__legend" [layers]="layers()">
+        <app-map-layers-legend class="move__legend" [layers]="layers()" [zones]="areas.zones()" [lastArea]="!!areas.lastArea()">
           <!-- The master's release page names the mover (857-07); a name agrees with no gender. -->
           <li><span class="mr-swatch mr-swatch--reach" aria-hidden="true"></span>{{ jumping() ? 'Alcance do salto' : (release()?.master ? (own()?.label ?? 'Quem se move') + ' alcança' : (who() || 'Você') + ' alcança') }}</li>
           @if (jumping() || !ways_.unread()) {
@@ -149,6 +152,8 @@
           </div>
         } @else {
           <app-move-status
+            [layers]="isMaster() || jumping() || lockedDoor() ? null : layers()"
+            [options]="options()"
             [summary]="summary()"
             [canDisengage]="canDisengage()"
             [busy]="busy()"

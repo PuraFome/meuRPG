@@ -18,6 +18,7 @@ import {
 } from './combat-support';
 import { aurora, auroraSheet, beginPlacedCombatRPC, nael, naelSheet, orla, orlaSheet } from './rests-support';
 import { duplicateField, goblinsAway, nextTurnOfPensantus, openCombatCast, spellsTable } from './duplicates-support';
+import { addEffectRPC, effectsRPC } from './effects-support';
 import { castSheet, choiceCard, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, shareRays, tableForCasting, tableForRays } from './casting-support';
 import { pickRadio } from './move-support';
 import { salvia, salviaSheet } from './creatures-combat-support';
@@ -206,6 +207,8 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     await rollDamageRPC(m, campaignId, enc3.id, second.pendingDamage.id);
     const waiting = card2.getByRole('button', { name: /^Aplicar \d+ de dano$/ });
     await expect(waiting).toHaveCount(2);
+    // Bênção on the one who concentrates, for the save's sheet with its d4; it ends once the save is made.
+    await addEffectRPC(m, campaignId, enc3.id, 'spell:bless', [enc3.combatants.find((c) => c.label === 'Pensantus')!.id]);
     await card2.getByRole('button', { name: 'Aplicar 1 de dano' }).click();
     await expect(card2.getByText(/1 de dano aplicado/).first()).toBeVisible();
     // The damage on a concentrating character asks its owner for the save (PM-04): the prompt, the master's card, the result.
@@ -217,10 +220,16 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     await expect(waiting).toBeDisabled();
     await expect(waiting).toHaveAccessibleDescription(/\S/);
     await expectScreenPasses(m, `Concentração em risco, o cartão do mestre com um dano que espera ${where}`);
+    await expect(save.getByText(/^Seu modificador: [+−]\d+\.$/)).toBeVisible();
+    await save.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await expect(save.getByLabel('Resultado do d4 (Bênção)')).toBeVisible();
+    await expectScreenPasses(p, `Concentração em risco, o modificador e o d4 da Bênção ${where}`);
     await save.getByRole('button', { name: 'Rolar no app' }).click();
     await expect(save.getByRole('button', { name: 'Fechar' })).toBeVisible();
     await expectScreenPasses(p, `Concentração em risco, o resultado ${where}`);
     await save.getByRole('button', { name: 'Fechar' }).click();
+    const lasting = (await effectsRPC(m, 'ListLastingEffects', { campaignId, encounterId: enc3.id })) as { effects: { id: string; sourceKey: string }[] };
+    await effectsRPC(m, 'EndLastingEffect', { campaignId, encounterId: enc3.id, effectId: lasting.effects.find((e) => e.sourceKey === 'spell:bless')!.id, scope: 'EFFECT_END_SCOPE_THIS' });
     await expect(waiting).toBeEnabled();
     await card2.getByRole('button', { name: 'Não aplicar' }).click();
     await card2.getByRole('button', { name: 'Descartar' }).click();
@@ -2301,4 +2310,41 @@ for (const width of [320, 390, 1280]) {
       await scanOtherWaitingCasts(browser, scheme, width);
     });
   }
+}
+
+/** The picker of an area's point on a phone, with a point chosen. */
+async function scanPointPickerScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const viewport = { width: 390, height: 844 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const table = await tableForCombat(m, p, `Acessibilidade ponto no celular ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
+    await openSessionPage(p, campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Sono' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Conjurar Sono' });
+    await sheet.getByRole('button', { name: 'Centrar em…' }).click();
+    await sheet.getByRole('listbox', { name: 'Centrar em…' }).getByRole('option', { name: /Goblin 1/ }).click();
+    await expect(sheet.locator('.am__diamond')).toBeVisible();
+    await expectScreenPasses(p, `Conjurar Sono, o ponto escolhido no celular (${colorScheme}, 390px)`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o ponto de uma área escolhido no celular passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanPointPickerScreens(browser, colorScheme);
+  });
 }

@@ -13,6 +13,7 @@
 }
 
 .frame__handle {
+  flex: none; // a body that grows never squeezes it: what is under it stays in its place
   align-self: center;
   width: 36px;
   height: 4px;

@@ -455,4 +455,31 @@ describe('SceneRollSheet', () => {
       expect(button('Continuar')).toBeUndefined();
     });
   });
+
+  it.each([
+    ['closes', () => null],
+    ['gives way to another', () => playerScene([], [], { pointId: 'p2' })],
+  ])('closes with its roll unsent when the scene %s (#1879)', async (_, next) => {
+    const { settle, state } = setup();
+    state.apply(playerScene());
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+
+    state.apply(next());
+    await settle();
+
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('keeps its result when the scene closes (#1879)', async () => {
+    const { button, settle, state } = setup();
+    state.apply(playerScene());
+    button('Rolar no app')!.click();
+    await settle();
+
+    state.apply(null);
+    await settle();
+
+    expect(close).not.toHaveBeenCalled();
+  });
 });

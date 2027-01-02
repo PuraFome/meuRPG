@@ -25,14 +25,17 @@ import {
   type Encounter,
 } from './combat-support';
 import type { CharacterBuild } from './support';
-import { endOpenSessionRPC, openSessionPage, clickStartCombat, expectStartCombatOffered } from './live-session-support';
+import { addEffectRPC } from './effects-support';
+import { endOpenSessionRPC, openSessionPage, openSheetTab, clickStartCombat, expectStartCombatOffered, showMasterTab } from './live-session-support';
 import { expectScreenPasses } from './a11y-support';
+import { typeD20 } from './contests-support';
 import { boxOf, callRPC, layoutSize, newSignedInContext, openActionTab, openSpentGroup, pensantus, viaTargetList } from './support';
 import { placeTokenRPC } from './maps-support';
 import { setTableRulesRPC } from './table-rules-support';
 import { sq20, thirdPlayer, trapTable } from './trap-support';
 import { masterLog, openCombatPanel, openOrderRow } from './combat-layout';
 import { gargoyleTable, npcCardOf } from './master-warning-support';
+import { damageCombatantRPC } from './rests-support';
 import { waitForEncounterRevision } from './revision-support';
 
 // The combat on screen (Etapa 6, slice 6.5a, MR-013, RN-18 to RN-22): the
@@ -377,6 +380,53 @@ test('o jogador rola o ataque no app: o resultado mostra a conta e nunca a CA', 
   }
 });
 
+test('a folha de ataque fecha quando o mestre passa a vez: sem rolar a página diz "A vez passou.", e com o resultado ele fica como foi dito', { tag: ['@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { m, p, campaignId, done } = await actingTable(browser, 'Folha na passagem da vez', playerFirst);
+  const passFromPensantus = async () => {
+    const now = await getEncounterRPC(m, campaignId);
+    const next = await combatRPC(m, 'EndTurn', { campaignId, encounterId: now.id, expectedCombatantId: now.currentCombatantId });
+    await waitForEncounterRevision(p, next);
+  };
+  try {
+    await openSessionPage(p, campaignId);
+    const attack = p.getByRole('button', { name: 'Atacar com Raio de Fogo' });
+    const sheet = p.getByRole('dialog', { name: 'Atacar com Raio de Fogo' });
+    const notice = p.getByTestId('rider-gone');
+
+    // At the roll, nothing sent: the sheet goes with the turn and the page says why.
+    await attack.click();
+    await viaTargetList(p, sheet);
+    await sheet.locator('label', { hasText: 'Goblin 1' }).click();
+    await expect(sheet.getByRole('button', { name: 'Rolar no app' })).toBeVisible();
+    await passFromPensantus();
+    await expect(sheet).toHaveCount(0);
+    await expect(notice).toContainText('A vez passou.');
+    await notice.getByRole('button', { name: 'Entendi' }).click();
+    await expect(notice).toHaveCount(0);
+
+    // With the result shown: a natural 20 and 2 of damage, then the goblin falls to something else.
+    await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
+    await attack.click();
+    await viaTargetList(p, sheet);
+    await sheet.locator('label', { hasText: 'Goblin 1' }).click();
+    await typeD20(sheet, 20);
+    await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await sheet.getByLabel(/Role 2d10/).fill('2');
+    await sheet.getByRole('button', { name: 'Confirmar 2' }).click();
+    await expect(sheet.getByText('2 de fogo')).toBeVisible();
+    await waitForEncounterRevision(p, await damageCombatantRPC(m, campaignId, 'Goblin 1', 100));
+    await expect(sheet.getByText('2 de fogo')).toBeVisible();
+    await expect(sheet.getByText(/derrotado/)).toHaveCount(0);
+
+    await passFromPensantus();
+    await expect(sheet).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
+  } finally {
+    await done();
+  }
+});
+
 test('o jogador encerra o turno: pergunta com a ação livre, e a Disparada dobra o movimento', { tag: ['@MR-014', '@RN-21'] }, async ({ browser }) => {
   test.setTimeout(120_000);
   const { m, p, campaignId, done } = await actingTable(browser, 'Turno do jogador', playerFirst);
@@ -422,7 +472,9 @@ test('o goblin do mestre ataca: ele vê a CA, aplica o dano (os PV do jogador mu
     await expect(card.getByText('Pontos de vida')).toBeVisible();
     await expect(card.getByText('CA', { exact: true })).toBeVisible();
     await expect(m.getByText('CA 13').first()).toBeVisible(); // Pensantus, in the order
-    await expect(p.getByText(/CA \d+/)).toHaveCount(0); // never on the player's screen
+    // On the player's screen only their own, on their card: never another's.
+    await expect(p.locator('app-own-numbers').getByText('CA 13')).toBeVisible();
+    await expect(p.getByText(/CA \d+/)).toHaveCount(1);
 
     // The first attack: the master types a 20 (a sure hit) and sees the armor class it met.
     await card.getByRole('button', { name: 'Digitar o resultado' }).click();
@@ -467,6 +519,33 @@ test('o goblin do mestre ataca: ele vê a CA, aplica o dano (os PV do jogador mu
     await expect(m.getByRole('button', { name: 'Voltar' }).last()).toBeFocused();
     await m.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(m.getByRole('alertdialog', { name: 'Desfazer a última ação' })).toHaveCount(0);
+  } finally {
+    await done();
+  }
+});
+
+test('um dano que entra em parte nos PV temporários: o jogador e o mestre leem quanto', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { m, p, table, campaignId, done } = await actingTable(browser, 'PV temporários', captainFirst, [], undefined, {}, captainAdjacent);
+  try {
+    await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsTemporary: 3 });
+    await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    await expect(p.locator('app-player-vitals').getByText('+3 temporários').filter({ visible: true })).toBeVisible();
+
+    const card = m.getByRole('region', { name: /^(Ações do|Vez do) Capitão Goblin$/ });
+    await card.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await card.getByLabel(/Role 1d20 para Cimitarra/).fill('20');
+    await card.getByRole('button', { name: 'Confirmar 20' }).click();
+    await card.getByRole('button', { name: 'Rolar dano' }).click();
+    await card.getByRole('button', { name: 'Aplicar outro valor' }).click();
+    await card.getByLabel('Dano a aplicar').fill('8');
+    await card.getByRole('button', { name: 'Aplicar 8 de dano' }).click();
+
+    await expect(card.getByText(/(Dano de 8 aplicado|8 de dano aplicados), 3 nos PV temporários( \(o dado deu \d+\))?\. Pensantus: 18 de 23 PV · sem temporários\./).first()).toBeVisible();
+    // The sentence is said to a screen reader; the tag is gone with the last of them.
+    await expect(p.getByText('O Capitão Goblin acertou você: 8 de dano cortante, 3 nos PV temporários.').first()).toBeAttached();
+    await expect(p.locator('app-player-vitals').getByText(/\+\d+ temporários/)).toHaveCount(0);
   } finally {
     await done();
   }
@@ -1015,9 +1094,27 @@ test('condições e concentração: o mestre marca no menu, o jogador vê as eti
     await m.getByRole('menuitem', { name: 'Mudar condições' }).click();
     await expect(m.getByRole('dialog', { name: 'Condições de Pensantus' }).getByText('Concentrado em')).toBeVisible();
     await m.getByRole('button', { name: 'Cancelar' }).click();
+    // "Ficha" in the fight (#1921): the concentration, and neither casting outside it nor spending hit dice.
+    const fight = await getEncounterRPC(m, campaignId);
+    const panel = await openSheetTab(p);
+    const cast = panel.getByRole('button', { name: 'Conjurar fora do combate' });
+    const dice = panel.getByRole('button', { name: 'Gastar dados de vida' });
+    await expect(panel.getByText('Concentração: Teia.', { exact: true })).toBeVisible();
+    await expect(cast).toHaveCount(0);
+    await expect(dice).toHaveCount(0);
+    // The web reaches a creature the player sees, under an effect the table reads: the line says on whom it is.
+    const idOf = (label: string) => fight.combatants.find((c) => c.label === label)!.id;
+    await addEffectRPC(m, campaignId, fight.id, 'spell:web', [idOf('Goblin 1')], { casterId: idOf('Pensantus'), playerVisible: true, audience: 'EFFECT_AUDIENCE_ALL', playerLabel: 'Teia' });
+    await expect(panel.getByText('Concentração: Teia, em Goblin 1.', { exact: true })).toBeVisible();
+    await p.getByRole('navigation', { name: 'Seções da sessão' }).getByRole('button', { name: /^Combate/ }).click();
     await p.getByRole('button', { name: 'Encerrar concentração' }).click();
     await expect(p.getByText('Concentrado em Teia', { exact: true })).toHaveCount(0);
     expect((await vitalsOf(m, campaignId, 'Pensantus')).concentrationSpell ?? '').toBe('');
+    // Between fights again, both are back.
+    await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id });
+    await openSheetTab(p);
+    await expect(cast).toBeVisible();
+    await expect(dice).toBeVisible();
   } finally {
     await done();
   }
@@ -1225,6 +1322,37 @@ test('a vez de quem está caído não passa sem o teste contra a morte, nem para
     await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: enc.id, combatantId: enc.currentCombatantId, d20Face: 14 });
     enc = await combatRPC(m, 'EndTurn', turn);
     expect(enc.combatants.find((c) => c.id === enc.currentCombatantId)?.label).not.toBe('Pensantus');
+
+    // After a fight the phone and "Grupo" tell the stable from the dying, and still after a reload.
+    await openSessionPage(m, campaignId);
+    const party = m.locator('app-party-panel');
+    await combatRPC(m, 'EndEncounter', { campaignId, encounterId: enc.id });
+    for (const after of [
+      { faces: [14, 14, 14], phone: 'Estável', master: 'Estável' },
+      { faces: [1, 5], phone: 'Testes contra a morte: 0 sucessos, 3 falhas', master: 'Morrendo · 3 falhas' },
+    ]) {
+      // A new fall starts the counts at 0, and a new fight asks for the saves.
+      await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 1 });
+      await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });
+      let fight = await beginAttackCombatRPC(m, table, playerFirst);
+      for (const d20Face of after.faces) {
+        fight = await passTurnsTo(m, campaignId, 'Pensantus');
+        const own = fight.combatants.find((c) => c.label === 'Pensantus')!.id;
+        await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: fight.id, combatantId: own, d20Face });
+        fight = await combatRPC(m, 'EndTurn', { campaignId, encounterId: fight.id, expectedCombatantId: own });
+      }
+      await waitForEncounterRevision(m, await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id }));
+      await m.getByRole('button', { name: 'Voltar à sessão' }).click(); // the summary of the fight stands over the tabs
+      await showMasterTab(m, 'grupo');
+      await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
+      await expect(party.getByText(after.master, { exact: true })).toBeVisible();
+      await p.reload();
+      await m.reload(); // a fight that was over at the page's first read shows no summary
+      await showMasterTab(m, 'grupo');
+      await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
+      await expect(party.getByText(after.master, { exact: true })).toBeVisible();
+      await expect(p.getByText('Morrendo')).toHaveCount(0);
+    }
   } finally {
     await done();
   }
@@ -1491,17 +1619,95 @@ test('no celular, um toque parado põe a Bola de Fogo no quadrado tocado, e o se
     await openActionTab(p, 'Magias');
     await p.getByRole('button', { name: 'Conjurar Bola de Fogo' }).click();
     const sheet = p.getByRole('dialog', { name: 'Conjurar Bola de Fogo' });
-    const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Bola de Fogo' });
-    await map.scrollIntoViewIfNeeded();
-    const box = (await map.boundingBox())!;
+    // The part of the map the sheet shows: the map itself is wider than a phone.
+    const window = sheet.locator('app-area-window .scroller');
+    await window.scrollIntoViewIfNeeded();
+    await scrollStill(window);
+    const box = (await window.boundingBox())!;
     const tap = { x: box.x + box.width * 0.625, y: box.y + box.height * 0.55 };
     await p.touchscreen.tap(tap.x, tap.y);
-    // The diamond marks the square's center: within half a square of the finger, not 44 px above it.
+    // The diamond marks the square's center: within half a square of 44 px of the finger, not 44 px above it.
     const diamond = (await sheet.locator('.am__diamond').boundingBox())!;
-    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThan(10);
-    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThan(10);
+    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThanOrEqual(22);
+    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThanOrEqual(22);
     await p.touchscreen.tap(tap.x, tap.y);
     await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toBeVisible();
+  } finally {
+    await done();
+  }
+});
+
+/** A finger that goes from one point to another and lifts, as the browser takes it: it scrolls what is under it. */
+async function fingerDrag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [from]);
+  const steps = 8;
+  for (let i = 1; i <= steps; i++) {
+    await touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
+  }
+  await touch('touchEnd', []);
+  await cdp.detach();
+}
+
+/** Waits until the box has stopped scrolling: a finger that stops a scroll chooses nothing. */
+function scrollStill(box: Locator): Promise<void> {
+  return box.evaluate(
+    (el) =>
+      new Promise<void>((resolve) => {
+        let last = '';
+        let still = 0;
+        const frame = () => {
+          const now = `${el.scrollLeft},${el.scrollTop}`;
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still < 10) {
+            requestAnimationFrame(frame);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+}
+
+test('no celular, arrastar o mapa da Bola de Fogo dentro da folha o move sem escolher nada, e um toque escolhe o quadrado', { tag: ['@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { p, campaignId, done } = await actingTable(browser, 'Arraste no mapa', playerFirst, [], undefined, fireballCaster, aroundGoblin1Far, true);
+  try {
+    await openSessionPage(p, campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Bola de Fogo' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Conjurar Bola de Fogo' });
+    const window = sheet.locator('app-area-window .scroller');
+    await window.scrollIntoViewIfNeeded();
+    // Where the map is on the screen, and how far it and the sheet around it have scrolled.
+    const at = () =>
+      window.evaluate((el) => {
+        let sum = 0;
+        for (let node: Element | null = el; node; node = node.parentElement) {
+          sum += node.scrollLeft + node.scrollTop;
+        }
+        return sum;
+      });
+    await scrollStill(window);
+    const before = await at();
+    const box = (await window.boundingBox())!;
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await fingerDrag(p, { x: middle.x + 60, y: middle.y + 60 }, { x: middle.x - 60, y: middle.y - 60 });
+    await expect.poll(at).not.toBe(before);
+    await scrollStill(window);
+    await expect(sheet.locator('.am__diamond')).toHaveCount(0);
+    await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toHaveCount(0);
+
+    const now = (await window.boundingBox())!;
+    const tap = { x: now.x + now.width / 2, y: now.y + now.height / 2 };
+    await p.touchscreen.tap(tap.x, tap.y);
+    // Within a square of 44 px of the finger: the diamond stands on the square's middle, or on its corner over a creature.
+    const diamond = (await sheet.locator('.am__diamond').boundingBox())!;
+    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThan(44);
+    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThan(44);
   } finally {
     await done();
   }

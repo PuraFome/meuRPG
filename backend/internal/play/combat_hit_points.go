@@ -199,7 +199,7 @@ func (s *Service) adjustCharacter(ctx context.Context, c *combatTx, target playd
 	if made.DeathBefore == nil && !before.same(left) {
 		made.DeathBefore = deathOf(target)
 	}
-	c.hints.tell(c.session.CampaignID, vitalsHint(after))
+	c.hints.tell(c.session.CampaignID, vitalsHint(after, vitalsdiff.NumbersOf(now).HitPoints() != vitalsdiff.NumbersOf(after).HitPoints()))
 	return made, touch(ctx, c)
 }
 

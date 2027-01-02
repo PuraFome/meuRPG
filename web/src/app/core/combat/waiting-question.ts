@@ -8,6 +8,9 @@ import { abilityName } from '../effects/ability-choice';
 import { effectSaveTitle } from '../effects/effects';
 import { zoneCasterLabel } from '../effects/zone-save';
 import { releaseWaits } from './cast-wait';
+import { heldOfferOf, weaponHold } from '../held-rolls/held-roll-offer';
+import { questionTitle, questionWhat } from '../held-rolls/held-text';
+import { playsTurn } from './joint-turn';
 import { playerLabels, ownCombatant } from './combat-view';
 import { firstContestAsk } from './contest-ask';
 import {
@@ -143,4 +146,42 @@ export function contestQuestion(
     title: defenderTitle(initiator || 'Alguém', contest.purpose),
     line: `${words.lead} ${words.athletics} ${words.or} ${words.acrobatics} ${words.against}.`,
   };
+}
+
+/** The held roll the attack sheet of the fight page reopens at, in the words of its question. */
+function heldQuestion(e: Encounter | null): WaitingQuestion | null {
+  const own = e?.status === EncounterStatus.ACTIVE ? ownCombatant(e) : null;
+  const offer = own ? weaponHold(heldOfferOf(own)) : null;
+  if (!offer) {
+    return null;
+  }
+  const target = e!.combatants.find((c) => c.id === offer.targetId)?.label ?? '';
+  return { icon: 'casino', title: questionTitle(offer), line: questionWhat(offer, target) };
+}
+
+/** The question a sheet of the session page asks the player, never another player's or the master's. */
+export function pageQuestion(
+  e: Encounter | null,
+  contests: readonly ContestView[],
+): WaitingQuestion | null {
+  const asked = e && contestsMayAsk(e) ? contestQuestion(e, contests) : null;
+  return waitingQuestion(e) ?? asked ?? heldQuestion(e);
+}
+
+/** The words of what waits, on the session's tabs. */
+export const WAIT_WORDS = { turn: 'Sua vez', question: 'Espera você' } as const;
+
+/** What the table waits of the player: a question whose sheet is closed, before the turn of somebody they play. */
+export function tableWaits(
+  e: Encounter | null,
+  question: WaitingQuestion | null,
+  sheetOpen: boolean,
+): 'question' | 'turn' | null {
+  if (e?.status !== EncounterStatus.ACTIVE) {
+    return null;
+  }
+  if (question && !sheetOpen) {
+    return 'question';
+  }
+  return playsTurn(e) ? 'turn' : null;
 }

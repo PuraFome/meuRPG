@@ -33,7 +33,7 @@
   position: absolute;
   box-sizing: border-box;
   // Over the shading: the whole place of a tile that has not come is striped, black squares included.
-  z-index: 3;
+  z-index: var(--fb-wait-layer, 3);
   border: 2px dashed var(--mr-control-line);
   // The artboard's faint navy stripes: thin, one way, and nothing like Parede's heavy hatch.
   background:

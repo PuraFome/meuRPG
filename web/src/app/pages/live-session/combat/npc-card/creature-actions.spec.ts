@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   AreaPlacement,
+  type Combatant,
   CombatantSide,
+  CombatantState,
   CoverDegree,
   CoverSource,
   CreatureActionTargetsSchema,
@@ -123,6 +125,7 @@ async function open(
     spent?: boolean;
     useCreatureAction?: ReturnType<typeof vi.fn>;
     limited?: readonly MessageInitShape<typeof LimitedActionSchema>[];
+    people?: readonly Combatant[];
   } = {},
 ) {
   TestBed.resetTestingModule();
@@ -131,7 +134,7 @@ async function open(
     actionUsed: over.spent ?? false,
     limitedActions: (over.limited ?? []).map((l) => create(LimitedActionSchema, l)),
   } as typeof hound;
-  const enc = encounter({ combatants: [subject, toren, brisa, orc] });
+  const enc = encounter({ combatants: [subject, ...(over.people ?? [toren, brisa, orc])] });
   const apply = vi.fn();
   const useCreatureAction =
     over.useCreatureAction ??
@@ -218,6 +221,93 @@ describe('CreatureActions: the list, by the class of the plan', () => {
     fixture.componentRef.setInput('creature', create(CreatureSchema, {}));
     await settle(fixture);
     expect(root.querySelector('section')).toBeNull();
+  });
+});
+
+describe('CreatureActions: who is down', () => {
+  const fallen = { ...brisa, state: CombatantState.DOWN };
+  const people = [orc, fallen, toren];
+  const names = (root: Element) =>
+    [...root.querySelectorAll('li.targets__row')].map((li) => [
+      (li.querySelector(':scope > span')!.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      li.querySelector<HTMLInputElement>('input')!.checked,
+    ]);
+
+  it('lists it in the shared rows, the other side first, with the word and not ticked', async () => {
+    const { root } = await open({ theatre: true, people });
+    const group = root.querySelector('[role="group"]')!;
+    expect(names(group)).toEqual([
+      ['Brisa Caída', false],
+      ['Toren', true],
+      ['Orc', false],
+    ]);
+    expect(group.querySelector('.mr-visually-hidden')!.textContent).toBe('Alvo: Brisa, Caída');
+  });
+
+  it('says it in the list of the action, before the distance, and does not tick it', async () => {
+    const { fixture, root } = await open({ theatre: true, people });
+    fixture.componentRef.setInput('targetLists', [
+      create(CreatureActionTargetsSchema, {
+        actionKey: 'monster:ghost#horrifying-visage',
+        targets: [
+          { combatantId: 'brisa', label: 'Brisa', distanceFt: 30, state: CombatantState.DOWN },
+          { combatantId: 'toren', label: 'Toren', distanceFt: 30 },
+        ],
+      }),
+    ]);
+    await settle(fixture);
+    const li = [...root.querySelectorAll('li.act')].find((x) =>
+      x.textContent?.includes('Semblante horripilante'),
+    )!;
+    expect(names(li.querySelector('[role="group"]')!)).toEqual([
+      ['Brisa Caída · a 9,0 m', false],
+      ['Toren a 9,0 m', true],
+    ]);
+  });
+});
+
+describe('CreatureActions: the shared rows as the combat goes', () => {
+  const ticked = (root: HTMLElement) =>
+    Object.fromEntries(
+      [...root.querySelector('[role="group"]')!.querySelectorAll('li.targets__row')].map((li) => [
+        li.querySelector(':scope > span')!.textContent!.replace(/\s+/g, ' ').trim(),
+        li.querySelector<HTMLInputElement>('input')!.checked,
+      ]),
+    );
+  const box = (root: HTMLElement, name: string) =>
+    [...root.querySelectorAll('li')]
+      .find((li) => li.textContent!.includes(name))!
+      .querySelector<HTMLInputElement>('input')!;
+
+  it('unticks who falls after a pick by hand, and keeps who was ticked while down', async () => {
+    const { fixture, root } = await open({
+      theatre: true,
+      people: [toren, { ...brisa, state: CombatantState.DOWN }, orc],
+    });
+    box(root, 'Brisa').click();
+    box(root, 'Orc').click();
+    await settle(fixture);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          hound,
+          { ...toren, state: CombatantState.DOWN },
+          { ...brisa, state: CombatantState.DOWN },
+          orc,
+        ],
+      }),
+    );
+    await settle(fixture);
+    expect(ticked(root)).toEqual({ 'Brisa Caída': true, 'Toren Caído': false, Orc: true });
+  });
+
+  it('leaves out who was defeated', async () => {
+    const { root } = await open({
+      theatre: true,
+      people: [toren, { ...orc, defeated: true }],
+    });
+    expect(ticked(root)).toEqual({ Toren: true });
   });
 });
 
@@ -696,6 +786,17 @@ describe('CreatureActions: a squeezed target (#973)', () => {
     expect(el.querySelector('app-check-box .mr-visually-hidden')?.textContent).toBe(
       'Alvo: Ogro, a 3,0 m, Espremido',
     );
+  });
+});
+
+describe('CreatureActions: the side of the creature that acts (#1925)', () => {
+  it('lists the other side first, then its own under a heading, marked with the handshake', async () => {
+    const { root } = await open({ theatre: true });
+    const rows = [...root.querySelectorAll('.targets__row')];
+    const mine = (r: Element) => (r.textContent ?? '').includes('do lado do Cão Infernal');
+    expect(rows.map(mine)).toEqual([false, false, true]);
+    expect(rows[2].textContent).toContain('Orc');
+    expect(root.querySelector('.targets .side')!.textContent).toContain('Do lado do Cão Infernal');
   });
 });
 

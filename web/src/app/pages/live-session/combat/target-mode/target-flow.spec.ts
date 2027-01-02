@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import {
   AreaPlacement,
   CombatantKind,
+  CombatantSide,
   CoverDegree,
   CoverSource,
   DartsAtSlotSchema,
@@ -43,6 +44,9 @@ function flow(over: Partial<TargetFlowDeps> = {}) {
   return { flow: new TargetFlow(mode, deps), mode, reveal };
 }
 
+/** A combat nobody is read from: nothing is told of sides. */
+const nobody = { encounter: () => null } as never;
+
 const attackData = (targets = [who('1'), who('2', { tooFar: true })]) =>
   ({
     attack: create(AttackSchema, {
@@ -55,6 +59,7 @@ const attackData = (targets = [who('1'), who('2', { tooFar: true })]) =>
       rangeFt: 120,
     }),
     targets,
+    state: nobody,
   }) as unknown as AttackSheetData;
 
 const castData = (over: Record<string, unknown> = {}) =>
@@ -69,6 +74,7 @@ const castData = (over: Record<string, unknown> = {}) =>
     usage: [],
     pact: null,
     map: null,
+    state: nobody,
     targets: create(SpellTargetsSchema, {
       spellKey: 'spell:magic-missile',
       targets: [who('1'), who('2'), who('me', { label: 'Pensantus' })],
@@ -76,6 +82,8 @@ const castData = (over: Record<string, unknown> = {}) =>
     }),
     ...over,
   }) as unknown as CastSheetData;
+
+const by = { id: 'me', all: () => [] };
 
 describe('TargetFlow: an attack', () => {
   it('starts the choice on the map, brings the map into view and dims what the server leaves out', () => {
@@ -226,7 +234,7 @@ describe('TargetFlow: a spell', () => {
     expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
   });
 
-  it('lists the caster, as "(você)", among the rows of a cantrip attack, and the hint no longer says "inimigo"', () => {
+  it('lists the caster, as "(você)", among the rows of a cantrip attack, and the hint says "inimigo"', () => {
     const { flow: f, mode } = flow();
     const data = { ...attackData([who('1'), who('me', { label: 'Pensantus' })]), attackerId: 'me' };
     expect(
@@ -237,7 +245,7 @@ describe('TargetFlow: a spell', () => {
       ),
     ).toBe(true);
     expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
-    expect(mode.session()?.foe).toBe(false);
+    expect(mode.session()?.foe).toBe(true);
   });
 
   it('says "inimigo" for a spell attack whose caster row is not listed', () => {
@@ -329,6 +337,7 @@ describe('TargetFlow: a grapple or a shove', () => {
         'Agarrar',
         (id) => `Goblin ${id}`,
         open,
+        by,
       ),
     ).toBe(true);
     expect(mode.marks()?.map((m) => [m.id, m.reason])).toEqual([
@@ -462,6 +471,7 @@ describe('TargetFlow and the bar: a target out of the rules', () => {
         'Agarrar',
         (id) => `Goblin ${id}`,
         vi.fn(),
+        by,
       ),
   };
   const why = { 'an attack': 'fora de alcance', 'a grapple': 'grande demais' };
@@ -510,6 +520,96 @@ describe('TargetFlow and the bar: a target out of the rules', () => {
       const drawn = draw();
       expect(drawn.hint).toBe(`Goblin 2: ${why[name]}`);
       expect(drawn.confirm.getAttribute('aria-disabled')).toBe('true');
+    });
+  }
+});
+
+describe("TargetFlow: the attacker's side (#1925)", () => {
+  const party = (id: string) => combatant({ id, label: id, side: CombatantSide.PARTY });
+  const combatants = [party('me'), party('2'), combatant({ id: '1', label: '1' })];
+  const state = { encounter: () => encounter({ combatants }) } as never;
+
+  it('marks its own, and a spell attack that lists its caster still aims at an enemy', () => {
+    const { flow: f, mode } = flow();
+    f.attack(
+      () => ({ ...attackData([who('1'), who('2'), who('me')]), attackerId: 'me', state }),
+      () => '',
+      vi.fn(),
+    );
+    expect(mode.marks()?.map((m) => m.ofSide ?? '')).toEqual(['', 'do seu lado', 'do seu lado']);
+    expect(mode.words()?.hint).toBe('Toque num inimigo com anel. Aliados ficam sem anel.');
+  });
+
+  it('marks nothing on what helps, which the order of the list says', () => {
+    const { flow: f, mode } = flow();
+    f.cast(
+      () =>
+        castData({
+          state,
+          targets: create(SpellTargetsSchema, {
+            targets: [who('me'), who('2'), who('1')],
+            darts: [create(DartsAtSlotSchema, { slotLevel: 1, darts: 3 })],
+          }),
+        }),
+      () => '',
+      'heal',
+      vi.fn(),
+    );
+    expect(mode.marks()?.some((m) => m.ofSide)).toBe(false);
+    expect(mode.session()?.foe).toBe(false);
+  });
+});
+
+describe("TargetFlow: the side in the map's other actions (#1925)", () => {
+  const party = (id: string) => combatant({ id, label: id, side: CombatantSide.PARTY });
+  const combatants = [party('me'), party('2'), combatant({ id: '1', label: '1' })];
+  const sides = (mode: TargetMode) => mode.marks()?.map((m) => [m.id, m.ofSide ?? '']);
+
+  it('marks its own in a grapple', () => {
+    const option = create(ContestAttackOptionSchema, {
+      kind: ContestAttackOptionKind.GRAPPLE,
+      targets: ['2', '1'].map((id) =>
+        create(ContestTargetSchema, { combatantId: id, eligible: true }),
+      ),
+    });
+    const { flow: f, mode } = flow();
+    f.contest(
+      () => option,
+      () => '',
+      'Agarrar',
+      (id) => id,
+      vi.fn(),
+      { id: 'me', all: () => combatants },
+    );
+    expect(sides(mode)).toEqual([
+      ['1', ''],
+      ['2', 'do seu lado'],
+    ]);
+  });
+
+  for (const [kind, maxTargets, darts] of [
+    ['save', 1, 0],
+    ['darts', 0, 3],
+  ] as const) {
+    it(`reads a spell of kind ${kind} that lists only allies as one that harms`, () => {
+      const { flow: f, mode } = flow();
+      const state = { encounter: () => encounter({ combatants }) } as never;
+      f.cast(
+        () =>
+          castData({
+            state,
+            targets: create(SpellTargetsSchema, {
+              maxTargets,
+              targets: [who('2')],
+              darts: darts ? [create(DartsAtSlotSchema, { slotLevel: 1, darts })] : [],
+            }),
+          }),
+        () => '',
+        kind,
+        vi.fn(),
+      );
+      expect(mode.session()?.foe).toBe(true);
+      expect(sides(mode)).toEqual([['2', 'do seu lado']]);
     });
   }
 });

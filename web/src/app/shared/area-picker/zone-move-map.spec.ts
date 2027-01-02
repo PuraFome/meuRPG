@@ -65,9 +65,12 @@ describe('ZoneMoveMap', () => {
     );
   });
 
-  it('has no hint line of its own: the sheet subtitle says how to pick', async () => {
+  it('shows no hint to a mouse, and keeps the keys in the description of the map', async () => {
     const { el } = await setup();
-    expect(el.querySelector('.hint')).toBeNull();
+    const hint = el.querySelector('.hint')!;
+    expect(hint.classList).toContain('mr-visually-hidden');
+    expect(plain(hint.textContent)).toBe('As setas movem o quadrado.');
+    expect(el.querySelector('.cm__surface')!.getAttribute('aria-describedby')).toBe(hint.id);
   });
 
   it('reports a click and speaks it', async () => {

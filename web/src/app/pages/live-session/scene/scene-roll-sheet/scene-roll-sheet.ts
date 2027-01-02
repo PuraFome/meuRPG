@@ -30,14 +30,19 @@ import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
 import { rollDiceFor, sceneRollKind } from '../../../../core/effects/roll-die';
 import type { RollDie } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
-import { checkFaces, hasModeInfo, needsTwoD20 } from '../../../../core/play/check-roll';
+import {
+  checkFaces,
+  hasModeInfo,
+  needsOneD20,
+  needsTwoD20,
+} from '../../../../core/play/check-roll';
 import { HeldFollow } from '../../../../core/held-rolls/held-follow';
 import { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
 import type { HeldAnswer } from '../../../../core/held-rolls/held-roll-offer';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { SceneClient, type SceneDie } from '../../../../core/play/scene-client';
 import { sceneBlocked, sceneErrorMessage } from '../../../../core/play/scene-errors';
-import type { SceneState } from '../../../../core/play/scene-state';
+import { sameScene, type SceneState } from '../../../../core/play/scene-state';
 import { checkFloorOf, type CheckFloor, treatedPreview } from '../../../../core/combat/combat-dice';
 import { luckyText } from '../../../../core/combat/lucky';
 import {
@@ -148,6 +153,7 @@ export class SceneRollSheet {
   protected readonly fav = new FavorSpend({
     favor: inject(FavorState),
     who: () => ({ characterId: '', name: '' }),
+    changed: () => this.serverDice.set(null),
   });
   /** A short screen (320×568): the typed form uses the picker's tighter size, so the field,
    * the live total and the footer all fit with nothing covered (E7-04). */
@@ -182,8 +188,14 @@ export class SceneRollSheet {
   });
   /** Tells the roller that the master answered the question for them: the question goes and a line takes its place. */
   protected readonly follow = new HeldFollow(this.held);
-  /** The server said the roll takes two d20 (advantage or disadvantage with a real die): the form shows two fields. */
-  protected readonly pair = signal(false);
+  /** How many d20 the server said the roll takes, when it refused the faces sent; a change of the Inspiração's box forgets it. */
+  private readonly serverDice = signal<1 | 2 | null>(null);
+  /** Two fields: the Inspiração is ticked (advantage), or the server said the roll takes two d20. */
+  protected readonly pair = computed(() => (this.serverDice() ?? (this.fav.spend() ? 2 : 1)) === 2);
+  /** The line of a pair the server asked for; ticked, the box speaks for itself. */
+  protected readonly pairAsked = computed(() => this.serverDice() === 2);
+  /** The number in the single die's field; it keeps the first face of a pair the server turned down. */
+  protected readonly typedFace = signal('');
   /** The d4 an effect adds (Orientação, Bênção) with physical dice: asked when the server says the roll takes them. */
   protected readonly extra = new ExtraDiceState();
   /** The table dice that fit this action: a maneuver limited to other checks is not offered. */
@@ -268,6 +280,16 @@ export class SceneRollSheet {
   protected readonly rollLabel = `Role 1d20 para ${this.action.checkName} (${this.bonusText})`;
 
   constructor() {
+    // A roll not sent goes with its scene: closed, or given way to another. One in the air or held stays until settled.
+    let openedIn = this.data.state.scene();
+    effect(() => {
+      const scene = this.data.state.scene();
+      openedIn ??= scene;
+      const over = !!openedIn && (!scene || !sameScene(openedIn, scene));
+      if (over && !this.roll() && !this.busy() && !this.held.offer()) {
+        untracked(() => this.sheet.close(false));
+      }
+    });
     // The master answers the question for the roller: the sheet drops it, so it never offers an answer that is no longer open.
     effect(() => {
       this.data.heldTick?.();
@@ -335,10 +357,7 @@ export class SceneRollSheet {
         void this.data.state.refresh();
         return;
       }
-      if (needsTwoD20(err) && 'face' in die) {
-        // Not an error: this roll has advantage or disadvantage, and the form asks for both dice.
-        this.pair.set(true);
-        this.typing.set(true);
+      if (this.countRefused(err, die)) {
         return;
       }
       const more = this.extra.fromRefusal(err);
@@ -359,6 +378,23 @@ export class SceneRollSheet {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** A refusal that says how many d20 the roll takes changes the form. `true`: two, which is not an error. */
+  private countRefused(err: unknown, die: SceneDie): boolean {
+    if (needsTwoD20(err) && 'face' in die) {
+      // This roll has advantage or disadvantage, and the form asks for both dice.
+      this.serverDice.set(2);
+      this.typing.set(true);
+      return true;
+    }
+    if (needsOneD20(err) && 'faces' in die) {
+      // Nothing was spent: one field again, with the first face, and the sentence of the refusal.
+      this.serverDice.set(1);
+      this.typedFace.set(String(die.faces[0]));
+      this.typing.set(true);
+    }
+    return false;
   }
 
   /** The d20 is held for a question, the halfling's Lucky about a 1 (first) or the Bardic Inspiration die: its face alone

@@ -44,6 +44,29 @@
   touch-action: pan-x pan-y;
 }
 
+// No window: the drawing is the stage itself.
+.mv__board {
+  display: contents;
+}
+
+// A window: the frame is the screen's, black past the grid as on a square not seen. A tile still on its way is striped
+// under that black.
+.mv-wrap--window {
+  height: 100%;
+  max-width: none;
+
+  .mv {
+    --fb-wait-layer: 1;
+    height: 100%;
+    background: var(--mr-map-fog);
+  }
+
+  .mv__board {
+    display: block;
+    position: absolute;
+  }
+}
+
 .mv--grid {
   // The tokens measure the map's width (`cqw`) to size themselves to a square.
   container-type: inline-size;

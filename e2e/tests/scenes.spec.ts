@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
+import { favorCheck, grantFavorRPC } from './favor-support';
 import { endOpenSessionRPC, openRolls, openSessionPage, openSheetTab, showMapTool } from './live-session-support';
 import { addActionRPC, rollTyped, sceneActionIdsRPC, setAttemptsRPC, tableForScenes } from './scene-support';
 import { orla, orlaSheet } from './rests-support';
@@ -382,12 +383,16 @@ test(
       await expect(steps).toContainText('1 tentativa');
       await expect(steps).not.toContainText('CD');
 
-      // First roll: 3 + 6 = 9 under the DC of 12. The sheet and the row both say "Não passou".
+      // First roll, with the master's Inspiração: the two d20 are asked at once, and 3 + 6 = 9 is under the DC of 12. The sheet
+      // and the row both say "Não passou".
+      await grantFavorRPC(master, campaignId, table.characterId);
       await scene.getByRole('button', { name: 'Rolar Procurar pistas na carroça' }).click();
       const sheet = player.getByRole('dialog', { name: 'Rolar Procurar pistas na carroça' });
+      await favorCheck(sheet).check();
       await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
-      await sheet.getByLabel(/Role 1d20 para Investigação/).fill('3');
-      await sheet.getByRole('button', { name: 'Confirmar 3' }).click();
+      await sheet.getByLabel('Primeiro d20').fill('3');
+      await sheet.getByLabel('Segundo d20').fill('2');
+      await sheet.getByRole('button', { name: 'Confirmar' }).click();
       await expect(sheet.getByText('Não passou · CD 12')).toBeVisible();
       await sheet.getByRole('button', { name: 'Voltar à cena' }).click();
       await expect(clues).toContainText('Não passou · CD 12');
