@@ -229,7 +229,7 @@ export class MovePage {
     const at = this.origin();
     return (
       this.ways_.landingVerdict(to, at, this.leftDft(), this.jumping()) ??
-      verdictFor(this.index(), at, to, this.encounter(), sideOf(this.own()))
+      verdictFor(this.index(), at, to, this.encounter(), sideOf(this.own()), this.fog())
     );
   });
   /** The limit of the jump that is picked (the server's, running or standing). */
@@ -383,10 +383,11 @@ export class MovePage {
       untracked(() => this.height.set(max));
     });
     // The question about a trap closes when another square is chosen, and
-    // opens with the focus on the safe answer.
+    // opens with the focus on the safe answer. The box is read from its top again.
     effect(() => {
       this.chosen();
       untracked(() => this.trapAsk.set(false));
+      untracked(this.dock)?.nativeElement.querySelector('.move__talk')?.scrollTo?.({ top: 0 });
     });
     effect(() => this.trapAsk() && queueMicrotask(() => this.safe()?.nativeElement.focus()));
   }

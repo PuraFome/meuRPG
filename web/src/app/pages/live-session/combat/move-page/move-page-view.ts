@@ -107,8 +107,10 @@ function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
   }
   const { col, row } = scene.origin;
   const land = blockSquares(to, scene.side ?? 1);
+  const holds = (c: Combatant) => c.placed && !c.defeated && (c.col !== col || c.row !== row);
   const lands = (c: Combatant) => heldSquares(c).some((s) => rangeFromSpace(land, s) === 0);
-  if (scene.combatants.some((c) => c.placed && (c.col !== col || c.row !== row) && lands(c))) {
+  const judged = read?.kind === 'ok' || (read?.kind === 'refused' && read.unseen);
+  if (!judged && scene.combatants.some((c) => holds(c) && lands(c))) {
     return refused('Ocupado', 'Há alguém nesse quadrado. Escolha onde cair.');
   }
   if (read?.kind === 'refused' && read.reason === MoveRefusal.WALL) {
