@@ -192,14 +192,32 @@ describe('the row of the turn', () => {
     expect(moves).toEqual([]);
   });
 
-  it('leaves the list while a pointer is down in it, and follows again once it is up', async () => {
+  const underPointer = (x: Fixture) =>
+    vi.spyOn(el(x), 'matches').mockImplementation((selector: string) => selector === ':hover');
+
+  it('leaves the list while the pointer is in it, and follows again once it is gone', async () => {
     f = await draw(2);
-    list(f).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const pointer = underPointer(f);
     await pass(f, 7);
     expect(moves).toEqual([]);
-    window.dispatchEvent(new Event('pointerup'));
+    pointer.mockRestore();
     await pass(f, 8);
     oneAbove(8);
+  });
+
+  it('places a list that is drawn anew even under the pointer', async () => {
+    f = await draw(6, { folded: true });
+    underPointer(f);
+    el(f).querySelector<HTMLElement>('.strip__fold')!.click();
+    await settle(f);
+    oneAbove(6);
+  });
+
+  it('shows the row a token of the strip opened, not the row of the turn', async () => {
+    f = await draw(2, { folded: true });
+    el(f).querySelectorAll<HTMLElement>('.strip__token')[9].click();
+    await settle(f);
+    oneAbove(9);
   });
 
   it('leaves the list while a menu of it is open', async () => {
@@ -263,6 +281,40 @@ describe('the row of the turn', () => {
     expect(held(f)).toBeNull();
   });
 
+  const turnRow = () => el(f).querySelector<HTMLElement>('.row--turn')!;
+
+  async function openTurnRow(): Promise<void> {
+    turnRow().querySelector<HTMLElement>('.row__head')!.click();
+    await settle(f);
+  }
+
+  it('says a held row that was open is closed, until it is let go', async () => {
+    f = await draw(6);
+    await openTurnRow();
+    const head = turnRow().querySelector('.row__head')!;
+    await handScroll(f, 520);
+    expect(held(f)).not.toBeNull();
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    await handScroll(f, 300);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  const asks = (signal: 'marking' | 'removing') =>
+    (f.componentInstance as unknown as Record<string, { set(id: string): void }>)[signal].set('g6');
+
+  it.each(['marking', 'removing'] as const)(
+    'does not hold a row with a question in it (%s)',
+    async (signal) => {
+      f = await draw(6);
+      await openTurnRow();
+      asks(signal);
+      await settle(f);
+      (document.activeElement as HTMLElement).blur();
+      await handScroll(f, 520);
+      expect(held(f)).toBeNull();
+    },
+  );
+
   it('brings a held row back to its place when it is pressed', async () => {
     f = await draw(6);
     await handScroll(f, 520);
@@ -279,6 +331,57 @@ describe('the row of the turn', () => {
     expect(list(f).scrollTop).toBeGreaterThan(5 * ROW);
     await handScroll(f, 520);
     expect(held(f)?.querySelector('button')?.getAttribute('aria-label')).toContain('Goblin 8');
+  });
+
+  const shared = (ids: string[]) =>
+    encounter({
+      combatants: rows.map((c, i) =>
+        i === 6 || i === 7 ? combatant({ ...c, initiative: 14, defeated: !ids.includes(c.id) }) : c,
+      ),
+      turnGroupIds: ids,
+      currentCombatantId: ids[0],
+    });
+
+  async function drawShared(): Promise<void> {
+    f = await draw(2);
+    f.componentRef.setInput('encounter', shared(['g6', 'g7']));
+    await settle(f);
+  }
+
+  it('holds a shared turn as one box', async () => {
+    await drawShared();
+    await handScroll(f, 520);
+    expect(held(f)?.querySelector('app-order-group')).not.toBeNull();
+    expect(held(f)?.querySelectorAll('li.row').length).toBe(2);
+  });
+
+  it('does not move when a shared turn loses one of its members', async () => {
+    await drawShared();
+    moves.length = 0;
+    f.componentRef.setInput('encounter', shared(['g7']));
+    await settle(f);
+    expect(moves).toEqual([]);
+  });
+
+  it('asks the page for room beside the row held where the page scrolls', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    const bar = document.createElement('div');
+    bar.className = 'phone__bar';
+    document.body.append(bar);
+    f = await draw(2);
+    list(f).style.overflowY = 'visible';
+    el(f).querySelector<HTMLElement>('[data-combatant="g11"]')!.style.position = 'sticky';
+    await pass(f, 11);
+    expect(held(f)).not.toBeNull();
+    expect(document.documentElement.style.scrollPaddingBottom).not.toBe('');
+    f.destroy();
+    TestBed.tick();
   });
 
   it("holds between the app's bar and the turn's bar where the page scrolls, and never moves the page", async () => {
