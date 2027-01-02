@@ -152,42 +152,56 @@ for (const [level, levels] of [[9, 5], [17, 9]]) {
   });
 }
 
-test('um golpe com a aba da criatura aberta é dito na linha do personagem, sem mexer na tela', { tag: ['@MR-014', '@MR-037', '@RN-02'] }, async ({ browser }) => {
-  test.setTimeout(180_000);
-  const t = await wolfTable(browser, 'Golpe na aba do lobo');
-  const p = t.p;
-  try {
-    await p.clock.install();
-    await openSessionPage(p, t.campaignId);
-    await passTurnsToAndWait(t.m, t.campaignId, 'Lobo Cinzento', p);
-    const creature = p.locator('app-creature-hero');
-    await expect(creature).toBeVisible();
-    // The wolf's turn passes, and the page rests on its tab.
-    await passTurnsToAndWait(t.m, t.campaignId, 'Goblin 2', p);
-    const line = lineOf(p);
-    await expect(line).toContainText('PV 24 de 24');
-    await expect(creature).toBeVisible();
-    // The column above (the row's place under the creature's card) and the row's own height.
-    const place = async () => {
-      const row = (await line.boundingBox())!;
-      return [Math.round(row.y - (await creature.boundingBox())!.y), Math.round(row.height)];
-    };
-    const before = await place();
-    await goblinHits(t);
-    await expect(line).toContainText('O Goblin 1 acertou você');
-    await expect(line).toContainText('PV 19 de 24');
-    expect(await place()).toEqual(before);
-    await p.clock.runFor(9_000);
-    await expect(line).not.toContainText('acertou você');
-    expect(await place()).toEqual(before);
-    await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsCurrent: 15 });
-    await expect(line).toContainText('O mestre ajustou os seus PV.');
-    await expect(line).toContainText('PV 15 de 24');
-    expect(await place()).toEqual(before);
-  } finally {
-    await t.done().catch(() => undefined);
+for (const who of ['Vex', 'Maximiliana Ventoescurano']) {
+  for (const width of [320, 390]) {
+    test(`um golpe em ${who} com a aba da criatura aberta é dito na linha com o seu nome, sem mexer na tela, a ${width} px`, { tag: ['@MR-014', '@MR-037', '@RN-02'] }, async ({ browser }) => {
+      test.setTimeout(180_000);
+      const t = await wolfTable(browser, 'Golpe na aba do lobo', { playerWidth: width }, who);
+      const p = t.p;
+      try {
+        await p.clock.install();
+        await openSessionPage(p, t.campaignId);
+        await passTurnsToAndWait(t.m, t.campaignId, 'Lobo Cinzento', p);
+        const creature = p.locator('app-creature-hero');
+        await expect(creature).toBeVisible();
+        // The wolf's turn passes, and the page rests on its tab.
+        await passTurnsToAndWait(t.m, t.campaignId, 'Goblin 2', p);
+        const line = lineOf(p);
+        const name = p.getByTestId('numbers-of');
+        await expect(line).toContainText('PV 24 de 24');
+        await expect(creature).toBeVisible();
+        await expect(name).toHaveText(who);
+        // The name over the row, and the row under the creature's card: where each stands, and its size.
+        const place = async () => {
+          const top = (await creature.boundingBox())!.y;
+          const [over, row] = [(await name.boundingBox())!, (await line.boundingBox())!];
+          expect(row.y, 'the name stands right over the numbers').toBeGreaterThanOrEqual(over.y + over.height);
+          expect(row.y - over.y - over.height).toBeLessThanOrEqual(4);
+          expect(over.height, 'the name is one line').toBeLessThan(24);
+          expect(over.x + over.width, 'the name stays on the screen').toBeLessThanOrEqual(width);
+          return [over.y - top, over.height, row.y - top, row.height, row.width].map(Math.round);
+        };
+        const before = await place();
+        await goblinHits(t, 5, who);
+        await expect(line).toContainText('O Goblin 1 acertou você');
+        await expect(line).toContainText('PV 19 de 24');
+        await expect(name).toHaveText(who);
+        expect(await place()).toEqual(before);
+        await p.clock.runFor(9_000);
+        await expect(line).not.toContainText('acertou você');
+        await expect(name).toHaveText(who);
+        expect(await place()).toEqual(before);
+        await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsCurrent: 15 });
+        await expect(line).toContainText('O mestre ajustou os seus PV.');
+        await expect(line).toContainText('PV 15 de 24');
+        await expect(name).toHaveText(who);
+        expect(await place()).toEqual(before);
+      } finally {
+        await t.done().catch(() => undefined);
+      }
+    });
   }
-});
+}
 
 test('um golpe lido em "Conversa" aparece na faixa', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
   test.setTimeout(180_000);

@@ -41,10 +41,16 @@ describe('CombatView, a hit while a creature’s tab is open', () => {
     expect(line()?.getAttribute('role')).toBe('status');
     expect(plain(line())).toContain('PV 19 de 23');
     expect(view.state.numbersSaid()).toBe('card');
+    // Whose numbers they are, for the eye: what a screen reader is told of them stays as it was.
+    const name = () => view.el.querySelector('[data-testid=numbers-of]');
+    expect(plain(name())).toBe('Pensantus');
+    expect(name()?.getAttribute('aria-hidden')).toBe('true');
+    expect(line()?.contains(name())).toBe(false);
 
     view.state.hurt.set({ id: '1', text });
     await settle(view.fixture);
     expect(plain(line())).toContain(text);
+    expect(plain(name())).toBe('Pensantus');
     view.state.hurt.set('correction');
     await settle(view.fixture);
     expect(plain(line())).toContain('O mestre ajustou os seus PV.');
