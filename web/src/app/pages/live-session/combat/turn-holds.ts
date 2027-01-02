@@ -31,7 +31,7 @@ export interface HoldsContext {
 }
 
 /** What the end buttons' questions name as still to decide, and what their own refused end said; the combat's view
- * provides it and fills it. `buttons` is how many of them stand on the screen. */
+ * provides it and fills it. `buttons` is how many of them are on the page. */
 @Injectable()
 export class Undecided {
   names: Signal<string> = signal('');

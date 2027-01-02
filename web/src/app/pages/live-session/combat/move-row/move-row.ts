@@ -11,7 +11,7 @@ import { moveLine } from '../../../../core/combat/move-line';
 /**
  * The movement row under the map (C4-03, C6-07): the walker and "Restam 9,0 m · 6 quadrados" with its bar.
  * Where the token is dragged on the map, the row says "arraste o seu token no mapa" and has no bar.
- * While an answer is awaited (`locked`), the row says why, except for the master's wait, which the turn card says.
+ * While an answer is awaited (`locked`), the row says why, except for the master's wait, which is said once (`MASTER_WAIT_NOTE_ID`).
  * "Mover" is not here: it is the first row of "O que você pode fazer" (`ActionGroups`) at every width.
  */
 @Component({
@@ -64,6 +64,6 @@ export class MoveRow {
       this.line().canMove &&
       closedDoorBeside(this.layers(), this.own().placed ? heldSquares(this.own()) : []),
   );
-  /** The wait is the master's: the turn card says it once, so the row does not. */
+  /** The wait is the master's: it is said once (`MASTER_WAIT_NOTE_ID`), so the row does not say it. */
   protected readonly masterWait = computed(() => isMasterWait(this.locked()));
 }

@@ -123,7 +123,7 @@
   } @else if (banner().mine && own(); as me) {
     @if (down()) {
       <p class="turn__next">{{ downText() }}</p>
-      <!-- No action banner while down, so a damage that waits is said here. -->
+      <!-- No end button says it while down, so a damage that waits is said here. -->
       <app-owed-damages [notices]="owed()" [joined]="own()" [busy]="busy()" (roll)="rollOwed.emit($event)" />
     } @else {
     <ng-container *ngTemplateOutlet="notes" />

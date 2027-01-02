@@ -203,7 +203,6 @@ for (const who of ['Vex', 'Maximiliana Ventoescurano']) {
   }
 }
 
-/** Where the character's numbers are drawn: off the turn, on it, and under the card of a creature of theirs. */
 test('PV temporários que o mestre dá e tira não mudam a altura do cartão dos pontos de vida', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
   test.setTimeout(120_000);
   const t = await vexTable(browser, 'Cartão parado');
@@ -229,6 +228,7 @@ test('PV temporários que o mestre dá e tira não mudam a altura do cartão dos
   }
 });
 
+/** Where the character's numbers are drawn: off the turn, on it, and under the card of a creature of theirs. */
 const PLACES = { 'fora da vez': blockOf, 'na própria vez': lineOf, 'com a aba da criatura aberta': lineOf } as const;
 const TURNS = { 'fora da vez': [], 'na própria vez': ['Pensantus'], 'com a aba da criatura aberta': ['Lobo Cinzento', 'Goblin 2'] } as const;
 

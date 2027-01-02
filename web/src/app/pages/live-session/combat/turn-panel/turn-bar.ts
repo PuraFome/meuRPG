@@ -14,7 +14,7 @@ import { EndTurn } from './end-turn';
  * part's button and its note instead. It draws no shapes: they are in the economy row of "O que você pode fazer". It sits
  * at the end of the page's column so that it sticks to the bottom of the screen while the page scrolls, right above the phone's
  * pinned nav (`--mr-session-nav`).
- * From 1024px this bar is hidden, and "Encerrar turno" is in the turn bar at the top.
+ * From 1024px this bar is not on the page, and "Encerrar turno" is in the turn bar at the top.
  * "Mover" is in neither bar: it is the first row of "O que você pode fazer" at every width.
  */
 @Component({
