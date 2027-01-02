@@ -27,8 +27,6 @@ export function partIds(e: Encounter, members: readonly Combatant[]): ReadonlySe
   );
 }
 
-const more = (count: number) => (count > 1 ? `, e mais ${count - 1}` : '');
-
 /** What holds the part of `ids`: a damage of theirs to roll, then the player's own question (`asks`, `''` with none),
  * then a damage that waits, then the combat's wait; else `null`. */
 export function turnHold(
@@ -53,7 +51,7 @@ export function turnHold(
     return {
       ...hold,
       lead: `Esperando o mestre aplicar ${first.amount} de ${what}:`,
-      rest: ` ${first.lines[0]}${more(held.length)}.`,
+      rest: ` ${first.lines[0]}${held.length > 1 ? `, e mais ${held.length - 1}` : ''}.`,
     };
   }
   return (

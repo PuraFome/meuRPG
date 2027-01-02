@@ -73,7 +73,11 @@ function ending(ctx: HoldsContext): readonly Combatant[] | null {
  */
 export function turnHolds(ctx: HoldsContext): Signal<TurnHold | null> {
   const shared = inject(Undecided);
-  shared.names = turnUndecided(ctx);
+  shared.names = computed(() => {
+    const e = ctx.encounter();
+    const members = ending(ctx);
+    return e && members ? undecidedNames(e, partIds(e, members), ctx.over()) : '';
+  });
   shared.refused = computed(() =>
     ctx.calls.endOf() === endKey(ctx.creatureTab()) ? ctx.calls.error() : '',
   );
@@ -87,14 +91,5 @@ export function turnHolds(ctx: HoldsContext): Signal<TurnHold | null> {
     const ids = partIds(e, members);
     const held = turnHold(owed, ids, ctx.waiting(), ownQuestion(e, ids, ctx.contest()));
     return held && ctx.creatureTab() ? { ...held, button: false } : held;
-  });
-}
-
-/** The offers still to decide of whom that button ends, as its question names them. */
-function turnUndecided(ctx: HoldsContext): Signal<string> {
-  return computed(() => {
-    const e = ctx.encounter();
-    const members = ending(ctx);
-    return e && members ? undecidedNames(e, partIds(e, members), ctx.over()) : '';
   });
 }

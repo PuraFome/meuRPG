@@ -4,7 +4,7 @@ import type { RollDie } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { endTurnRefusal, owedDamages } from '../../../core/combat/owed-damage';
 import type { RuleCancelled } from '../../../core/combat/rule-warning';
 import { removeErrorWords } from '../../../core/combat/take-out-errors';
-import { endKey } from './turn-holds';
+import { Undecided, endKey } from './turn-holds';
 import {
   ElementRef,
   Injector,
@@ -366,6 +366,7 @@ export abstract class CombatViewStateDirective {
     () =>
       this.vitals().find((v) => v.characterId === this.own()?.characterId)?.hitPointsMax ?? null,
   );
+  protected readonly undecided = inject(Undecided);
   protected readonly ownDown = computed(() => {
     const own = this.own();
     return !!own && isDown(own);

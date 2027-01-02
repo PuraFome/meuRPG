@@ -171,7 +171,12 @@ export class EndTurn {
       (endTurnIsPrimary(this.own()) && this.nothingLeft()),
   );
   protected readonly question = computed(() => {
-    const left = this.somethingLeft() ? this.leftSentence() : '';
+    const n = this.attacksLeft();
+    const unused =
+      this.own().actionUsed && n > 0
+        ? `Ainda tem ${n} ${n === 1 ? 'ataque' : 'ataques'} desta ação.`
+        : 'Ainda tem ação disponível.';
+    const left = this.somethingLeft() ? this.stillToMake() || unused : '';
     const pending = this.pending() ? `Falta decidir: ${this.pending()}.` : '';
     const said = [left, pending].filter(Boolean).join(' ');
     return said ? `${said} Encerrar mesmo?` : `${this.label()}?`;
@@ -223,16 +228,6 @@ export class EndTurn {
       cannotAct(this.own()) ||
       (this.own().actionUsed && (this.nothingLeft() || this.unread()))
     );
-  }
-
-  private leftSentence(): string {
-    if (this.stillToMake()) {
-      return this.stillToMake();
-    }
-    const left = this.attacksLeft();
-    return this.own().actionUsed && left > 0
-      ? `Ainda tem ${left} ${left === 1 ? 'ataque' : 'ataques'} desta ação.`
-      : 'Ainda tem ação disponível.';
   }
 
   /** Ends the turn, or asks first when something is still there to use or to decide. */

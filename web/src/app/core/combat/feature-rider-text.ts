@@ -66,14 +66,11 @@ export function riderTitle(o: HitRiderOffer, creature: string): string {
 
 /** The title of an offer's card, and its name in the question that ends the turn. */
 export function riderName(o: HitRiderOffer, combatants: readonly Combatant[]): string {
-  switch (o.kind) {
-    case HitRiderKind.OPEN_HAND:
-      return 'Técnica da Mão Aberta';
-    case HitRiderKind.STUNNING_STRIKE:
-      return 'Golpe Atordoante';
-    default:
-      return riderTitle(o, creatureName(combatants.find((c) => c.id === o.attackerId)));
-  }
+  return o.kind === HitRiderKind.OPEN_HAND
+    ? 'Técnica da Mão Aberta'
+    : o.kind === HitRiderKind.STUNNING_STRIKE
+      ? 'Golpe Atordoante'
+      : riderTitle(o, creatureName(combatants.find((c) => c.id === o.attackerId)));
 }
 
 /** The offers of `ids` still to decide, named with their targets: "A em Goblin 1 e em Goblin 2 e B em Goblin 3", or `''`. */

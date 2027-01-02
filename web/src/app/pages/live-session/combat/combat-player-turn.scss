@@ -2,13 +2,7 @@
   display: contents;
 }
 
-.player__turn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mr-space-4);
-  min-width: 0;
-}
-
+.player__turn,
 .player__riders {
   display: flex;
   flex-direction: column;

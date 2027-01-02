@@ -96,7 +96,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
     encounter: () => this.encounter(),
     isMaster: () => this.isMaster(),
     state: () => this.state(),
-    words: (err) => this.endTurnWords(err),
+    run: (ends, call) => (ends ? this.endingRun(call) : this.calls.run(call)),
   });
   protected readonly initiative = new CombatInitiative({
     api: this.api,

@@ -33,8 +33,6 @@ interface Said {
   turn: string | null;
   /** About a damage that waits. */
   readonly damage: boolean;
-  /** A refused end of a part: the reason by its button takes its place. */
-  readonly held: boolean;
 }
 
 /** The fight, whether it runs, and whose turn it is. */
@@ -71,7 +69,7 @@ export class CombatCalls {
     const answers = this.ctx.state().answers();
     const turn = turnKeyOf(this.ctx.encounter());
     const said = this.said;
-    let over = this.isPast(said, answers, reasonStands);
+    let over = this.isPast(answers, reasonStands);
     this.answers = answers;
     if (said && said.turn !== null) {
       over ||= said.turn !== turn || (said.damage && this.damageShown && damageWaits === false);
@@ -89,8 +87,8 @@ export class CombatCalls {
   }
 
   /** Another call answered, or the end button on screen says why the refused turn cannot end. */
-  private isPast(said: Said | null, answers: number, reasonStands: boolean): boolean {
-    return answers !== this.answers || (reasonStands && !!said?.held);
+  private isPast(answers: number, reasonStands: boolean): boolean {
+    return answers !== this.answers || (reasonStands && !!this.endOf());
   }
 
   /** Runs a call that answers with the combat: applies it, or says why not. A refusal that means the screen is stale reads the
@@ -125,13 +123,15 @@ export class CombatCalls {
   /** Says every sentence of `error`, and reads the combat again if `err` means the screen is stale: its turn is the one
    * shown after that read. An empty text says nothing. */
   async say(text: string, err?: unknown, ends = ''): Promise<void> {
-    const damage = !!err && encounterBlocked(err)?.reason === EncounterBlockedReason.PENDING_DAMAGE;
-    const said: Said | null = text ? { text, turn: null, damage, held: !!ends } : null;
+    const reason = err ? encounterBlocked(err)?.reason : undefined;
+    const damage = reason === EncounterBlockedReason.PENDING_DAMAGE;
+    const said: Said | null = text ? { text, turn: null, damage } : null;
     if (said) {
       this.said = said;
       this.answers = this.ctx.state().answers();
       this.error.set(text);
-      this.endOf.set(ends);
+      // A save against death takes the end button away.
+      this.endOf.set(reason === EncounterBlockedReason.DEATH_SAVE_DUE ? '' : ends);
     }
     if (err !== undefined) {
       await this.refreshAfter(err);

@@ -12,8 +12,8 @@ let nextId = 0;
 
 /**
  * The end button (projected) with why it cannot be pressed (#1917), or what refused the press nobody foresaw: over it
- * under 1024 px, under it from there, and beside it the roll that is owed. The region is on the page before anything arrives, so what arrives is read. The
- * master's wait takes the id the rows it holds point to.
+ * under 1024 px, under it from there, and beside it the roll that is owed. The region is on the page before anything
+ * arrives, so what arrives is read. The master's wait takes the id the rows it holds point to.
  */
 @Component({
   selector: 'app-end-hold',
@@ -21,15 +21,10 @@ let nextId = 0;
   imports: [MatButtonModule, MatIconModule],
   template: `
     <div class="why" role="status" [id]="whyId()">
-      @if (hold(); as h) {
+      @if (hold() || refused()) {
         <p class="why__text">
-          <mat-icon aria-hidden="true">{{ h.owed ? 'warning' : 'hourglass_top' }}</mat-icon>
-          <span><b>{{ h.lead }}</b>{{ h.rest }}</span>
-        </p>
-      } @else if (refused(); as text) {
-        <p class="why__text">
-          <mat-icon aria-hidden="true">error</mat-icon>
-          <span>{{ text }}</span>
+          <mat-icon aria-hidden="true">{{ !hold() ? 'error' : hold()!.owed ? 'warning' : 'hourglass_top' }}</mat-icon>
+          <span><b>{{ hold()?.lead }}</b>{{ hold()?.rest ?? refused() }}</span>
         </p>
       }
     </div>

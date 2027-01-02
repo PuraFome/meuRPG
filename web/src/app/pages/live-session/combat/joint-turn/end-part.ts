@@ -110,10 +110,6 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
       white-space: nowrap;
     }
 
-    .btn--back {
-      --mat-button-outlined-label-text-color: var(--mr-ink);
-    }
-
     // Words with a long name ("Encerrar a parte do …") wrap inside the box instead of sticking out of it.
     .btn:not(.btn--back) {
       padding-block: 6px;

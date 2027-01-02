@@ -363,7 +363,7 @@
   }
 
   .move__foot {
-    grid-column: 1 / -1;
+    grid-area: auto / 1 / auto / -1;
     margin: 0;
   }
 
