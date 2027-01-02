@@ -8,10 +8,10 @@ The code is `zones_*.go` in `backend/internal/play`; the rules are in [Rules](..
 A zone is a row of `spell_zones` ([data](../../data/combat.md#spell_zones)): the combat, the caster (`owner_id`), the spell, the squares it covers now, and what a trigger needs (the save and the damage as the cast made them).
 It is not a lasting effect (RN-22).
 A lasting effect belongs to one target and has its own clock; a zone has no single target and carries geometry.
-Its life has three points, each a single call: the cast makes it (`createZone`), the end of a concentration ends it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), and the start of the caster's turn deletes it when its round is out (`endZonesOutOfTime`).
+Its life has four points, each a single call: the cast makes it (`createZone`), the end of a concentration ends it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), the start of the caster's turn ends it when its round is out (`endZonesOutOfTime`), and the master ends it by hand (`endZoneIn`).
 The foreign keys delete it with the combat or the caster.
 
-An area that ends with its concentration is marked (`ended_at`), not deleted, and every read of the live areas (`listZones`, `GetSpellZone`, the sight of `mapseam.go`) leaves it out in its SQL: it covers nothing, catches nobody, hides nothing and answers as an area that does not exist.
+An area that ends in one of these ways is marked (`ended_at`) for the undo, not deleted, and every read of the live areas (`listZones`, `GetSpellZone`, the sight of `mapseam.go`) leaves it out in its SQL: it covers nothing, catches nobody, hides nothing and answers as an area that does not exist.
 The change keeps the ids in its event (`ended_zones`, sent to nobody) and the ids of the "ended" lines (`ended_lines`).
 The undo clears the mark (`endedZonesBack`), after it has given the concentrations back and only for a caster that concentrates on the area's spell again, so the area returns with its squares, end round and hit marks, and the fog looks again (`zonesMoved`).
 The saving throws the area was asking when it ended are closed and are not opened again by the undo.
@@ -308,10 +308,10 @@ The cast sheet and the master's dialog show the step "Onde fica" (`app-wall-cont
 
 The map (`app-area-map` with `wall`) draws only what the server answered: `squares` as bricks and `burningSquares` as arrows with a dashed edge, through the same zone layer and looks as a laid zone.
 The first square of a line, or the centre of a ring, is a square outlined in the accent colour, named "Começo" or "Centro" in the legend.
-A press on a square and a release on another sets the start and the direction (`WallDrag`), and the reader of the screen hears the direction; a tap only sets the start.
+With a mouse, a press on a square and a release on another sets the start and the direction (`WallDrag`), and the reader of the screen hears the direction; a click, or a finger's tap, only sets the start, and a finger that drags pans.
 The start stays on the placed square when the mouse passes over another, and the last wall stays drawn until the next answer arrives.
 The map takes the focus when the sheet opens with `preventScroll`, so the steps and the slot row above it stay in view.
-The map keeps `touch-action: none`, so a finger on the map does not scroll the sheet; the hint says "Ou use as setas abaixo" for the direction pad.
+The map has `touch-action: pan-x pan-y`, so one finger pans its window; for the direction pad the hint says "As setas abaixo dizem para onde vai." to a finger and "Ou use as setas abaixo." to a mouse.
 The cast sheet's footer is pinned under the scrolling body with "Cancelar" and "Próximo: quem está nela" side by side, and the list step, "2 Quem está nela", follows as for any area.
 `app-area-step` takes `all` (`WALL_STEPS`) to show both steps in a row, the current one being the heading that takes the focus.
 A ring has a card under its controls (`wallSummary`, `core/combat/wall-summary.ts`): "Anel de 6 m · 16 quadrados" from `squares` and `length_ft` of the preview, and "Na muralha agora: Kobold 2 (teste de Destreza)." from its `targets`, so it names only the creatures the caller sees.
