@@ -90,9 +90,10 @@ describe('MovePage: the head and the dock', () => {
     );
   });
 
-  it('keeps over the map what was already moved, and nothing when nothing was', () => {
-    expect(setup({ used: 100 }).text('.move__lead')).toBe('Você já se moveu 3,0 m.');
-    expect(setup().el.querySelector('.move__lead')).toBeNull();
+  it('says nothing over the map of what was already moved', () => {
+    const { el } = setup({ used: 100 });
+    expect(el.textContent).not.toContain('se moveu');
+    expect(el.querySelector('.move__lead')).toBeNull();
   });
 
   it('puts the arrows in the dock and "Cancelar" before "Mover para cá"', () => {

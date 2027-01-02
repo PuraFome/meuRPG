@@ -72,12 +72,11 @@ describe('MovePage: a commanded creature', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('says the creature walked, and what is past what it has', () => {
+  it('says what is past what the creature has, and nothing of what it walked', () => {
     const t = open();
-    expect(t.text()).toContain('O Canhão já se moveu 3,0 m.');
+    expect(t.text()).not.toContain('se moveu');
     t.choose(15, 7);
     expect(t.text()).toContain('mais do que os 6,0 m que o Canhão tem.');
-    expect(t.text()).not.toContain('Você já se moveu');
   });
 
   it("says the creature's run and movement for a jump", () => {

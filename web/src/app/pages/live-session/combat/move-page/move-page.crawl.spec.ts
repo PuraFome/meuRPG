@@ -174,11 +174,68 @@ describe('MovePage: a prone character crawls, and stands up there (#1924)', () =
     expect(t.map().reach()?.squares).toEqual([{ col: 3, row: 2 }]);
   });
 
-  it('keeps the row, off, with the reason in place of the second sentence', () => {
+  it('keeps the row, off, with the reason that describes the button, said once', () => {
     const t = setup(brisa({ movementLeftFt: 10, movementLeftDft: 100 }));
-    expect(t.text('app-move-crawl app-action-row')).toContain(
-      'Gasta 4,5 m. Faltam 1,5 m de movimento.',
-    );
+    expect(t.text('app-move-crawl .row__detail')).toBe('Gasta 4,5 m.');
+    const why = t.el.querySelector('app-move-crawl .row__why')!;
+    expect(plain(why.textContent)).toContain('Faltam 1,5 m de movimento.');
+    expect(t.button()!.getAttribute('aria-describedby')).toBe(why.id);
+    expect(t.text('app-move-crawl app-action-row').split('Faltam')).toHaveLength(2);
+    expect(t.button()!.getAttribute('aria-disabled')).toBe('true');
+    t.button()!.click();
+    expect(t.stands).not.toHaveBeenCalled();
+  });
+
+  it('says nothing of "se moveu" once it stood up', () => {
+    const t = setup();
+    t.button()!.click();
+    t.become();
+    expect(t.el.textContent).not.toContain('se moveu');
+  });
+
+  it('forgets a press that was refused or cancelled: standing up elsewhere says nothing', () => {
+    const t = setup();
+    t.choose();
+    t.button()!.click();
+    for (const busy of [true, false]) {
+      t.ref.setInput('busy', busy);
+      t.fixture.detectChanges();
+      TestBed.tick();
+    }
+    t.become();
+    expect(t.text('app-move-crawl [role="status"]')).toBe('');
+    expect(document.activeElement).not.toBe(t.el.querySelector('h1'));
+    expect(t.fixture.componentInstance['chosen']()).not.toBeNull();
+  });
+
+  it('says it stood up once: what changes later is not said again and takes no focus', () => {
+    const t = setup();
+    t.button()!.click();
+    t.become();
+    t.el.querySelector<HTMLElement>('h1')!.blur();
+    t.become({ ...stood, movementLeftFt: 5, movementLeftDft: 50 });
+    expect(t.text('app-move-crawl [role="status"]')).toBe('Brisa se levantou. Restam 4,5 m.');
+    expect(document.activeElement).not.toBe(t.el.querySelector('h1'));
+  });
+
+  it('confirms no square while the squares of the crawl are old', () => {
+    const t = setup();
+    const moves = vi.fn();
+    t.fixture.componentInstance.confirm.subscribe(moves);
+    t.become();
+    t.choose();
+    const go = t.el.querySelector<HTMLButtonElement>('.move__go')!;
+    expect(go.classList).toContain('move__go--off');
+    go.click();
+    expect(moves).not.toHaveBeenCalled();
+    // The read that should replace them failed: as with any options that could not be read.
+    t.ref.setInput('optionsFailed', true);
+    t.fixture.detectChanges();
+    expect(go.classList).not.toContain('move__go--off');
+  });
+
+  it('turns the row off while the turn waits, with why', () => {
+    const t = setup(brisa(), { inputs: { locked: 'Esperando o mestre' } });
     expect(t.button()!.getAttribute('aria-disabled')).toBe('true');
     t.button()!.click();
     expect(t.stands).not.toHaveBeenCalled();

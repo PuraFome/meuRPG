@@ -214,7 +214,7 @@ describe('MovePage: "A pé" or "Voando"', () => {
       owl({ movementUsedDft: 10, movementLeftDft: 590 }),
     );
     expect(textOf(el.querySelector('.bar__left')!)).toBe('Restam 1,2 m');
-    expect(textOf(el.querySelector('.move__lead')!)).toContain('já se moveu 0,3 m.');
+    expect(el.querySelector('.move__lead')).toBeNull();
   });
 
   const release = (master: boolean) => ({
