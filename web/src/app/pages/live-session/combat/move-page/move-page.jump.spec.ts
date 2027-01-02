@@ -134,6 +134,40 @@ describe('MovePage: the jump card and the lines of the page', () => {
     expect(plain(el.querySelector('h1')?.textContent)).toBe('Saltar Toren');
   });
 
+  it('says a square a large creature holds, off its corner, is taken', () => {
+    const t = jumpMode();
+    t.fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          toren(300),
+          combatant({ id: 'og', label: 'Ogro', col: 10, row: 6, spaceSquares: 2 }),
+        ],
+        currentCombatantId: 'toren',
+        turnGroupIds: ['toren'],
+      }),
+    );
+    t.choose(11, 7);
+    expect(plain(t.el.querySelector('app-move-status')?.textContent)).toContain('Ocupado');
+  });
+
+  it('says a large jumper cannot land over a creature that its space would reach', () => {
+    const t = jumpMode();
+    t.fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          { ...toren(300), spaceSquares: 2 },
+          combatant({ id: 'g2', label: 'Goblin 2', col: 7, row: 7 }),
+        ],
+        currentCombatantId: 'toren',
+        turnGroupIds: ['toren'],
+      }),
+    );
+    t.choose(6, 6);
+    expect(plain(t.el.querySelector('app-move-status')?.textContent)).toContain('Ocupado');
+  });
+
   it('refuses the square the jumper stands on', () => {
     const { fixture, el } = jumpMode();
     (fixture.componentInstance as unknown as { choose(s: object): void }).choose({

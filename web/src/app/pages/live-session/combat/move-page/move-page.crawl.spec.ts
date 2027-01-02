@@ -267,6 +267,12 @@ describe('MovePage: a prone character crawls, and stands up there (#1924)', () =
     expect(t.text('app-move-crawl .row__detail')).toBe('Gasta 1,5 m. Depois restam 3,0 m.');
   });
 
+  it('says no "Depois restam" when the answer has less left and does not say it is halved', () => {
+    const less = create(GetMoveOptionsResponseSchema, { movementLeftDft: 150 });
+    const t = setup(brisa(), { inputs: { options: less } });
+    expect(t.text('app-move-crawl .row__detail')).toBe('Gasta 4,5 m.');
+  });
+
   it('says only the cost while it cannot know what is left', () => {
     const t = setup(brisa(), { inputs: { options: null } });
     expect(t.text('app-move-crawl .row__detail')).toBe('Gasta 4,5 m.');
