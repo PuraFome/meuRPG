@@ -4,7 +4,7 @@ import { test } from './diagnostics';
 import { expectScreenPasses } from './a11y-support';
 import { passTurnsToAndWait } from './combat-support';
 import { openSessionPage, openSheetTab } from './live-session-support';
-import { askedTable, blockOf, closeQuestion, goblinHits, nav, stripOf, vexTable } from './players-page-support';
+import { askedTable, blockOf, closeQuestion, goblinHits, nav, stripOf, vexHitsGoblin, vexTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): each state of the pill, the strip, the card's block and the turn's bar.
 
@@ -67,6 +67,19 @@ async function scanQuestion(browser: Browser, colorScheme: Scheme, width: number
   }
 }
 
+async function scanHold(browser: Browser, colorScheme: Scheme, width: number): Promise<void> {
+  const t = await vexTable(browser, 'Acessibilidade motivo', { colorScheme, playerWidth: width });
+  try {
+    await passTurnsToAndWait(t.m, t.campaignId, 'Vex', t.p);
+    await vexHitsGoblin(t);
+    await openSessionPage(t.p, t.campaignId);
+    await expect(t.p.getByRole('button', { name: 'Rolar o dano' })).toBeVisible();
+    await expectScreenPasses(t.p, `O motivo junto de "Encerrar turno" (${colorScheme}, ${width}px)`);
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+}
+
 for (const [scheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
   for (const width of [390, 1280]) {
     test(`a vez e o golpe na página do jogador passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
@@ -76,6 +89,10 @@ for (const [scheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const)
     test(`a pergunta que espera o jogador passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
       test.setTimeout(240_000);
       await scanQuestion(browser, scheme, width);
+    });
+    test(`o motivo junto de "Encerrar turno" passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
+      test.setTimeout(240_000);
+      await scanHold(browser, scheme, width);
     });
   }
 }

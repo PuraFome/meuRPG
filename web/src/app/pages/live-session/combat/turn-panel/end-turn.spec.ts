@@ -95,26 +95,38 @@ describe('EndTurn', () => {
 
   it('while a reaction is awaited it stays reachable, dashed, with the reason read with it', () => {
     const { fixture, el, ended, end } = setup({ actionUsed: true, bonusActionUsed: true });
-    fixture.componentRef.setInput('waiting', 'Esperando a reação de Brisa');
+    fixture.componentRef.setInput('hold', {
+      kind: 'other',
+      lead: 'Esperando a reação de Brisa:',
+      rest: ' a vez continua quando responderem.',
+      damage: null,
+      verb: '',
+    });
     fixture.detectChanges();
     expect(end().getAttribute('aria-disabled')).toBe('true');
     expect(end().classList).toContain('end--off');
     expect(end().tabIndex).toBeGreaterThanOrEqual(0);
     const why = el.querySelector(`#${end().getAttribute('aria-describedby')}`);
-    expect(why?.textContent).toBe(
-      'Esperando a reação de Brisa: a vez continua quando responderem.',
+    expect(why?.textContent?.trim()).toBe(
+      'hourglass_topEsperando a reação de Brisa: a vez continua quando responderem.',
     );
     end().click();
     expect(ended).toEqual([]);
   });
 
-  it("while the master's wait holds the turn it says nothing itself: the button points to the card that says it once", () => {
+  it("says the master's wait by the button, with the id the held rows point to", () => {
     const { fixture, el, ended, end } = setup({ actionUsed: true, bonusActionUsed: true });
-    fixture.componentRef.setInput('waiting', 'Esperando o mestre');
+    fixture.componentRef.setInput('hold', {
+      kind: 'master',
+      lead: 'Esperando o mestre.',
+      rest: '',
+      damage: null,
+      verb: '',
+    });
     fixture.detectChanges();
     expect(end().getAttribute('aria-disabled')).toBe('true');
     expect(end().getAttribute('aria-describedby')).toBe('master-wait-note');
-    expect(el.textContent).not.toContain('Esperando o mestre');
+    expect(el.querySelector('#master-wait-note')?.textContent).toContain('Esperando o mestre.');
     end().click();
     expect(ended).toEqual([]);
   });

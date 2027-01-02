@@ -121,7 +121,9 @@ describe('CombatView, why the turn cannot end (#1917)', () => {
     expect(off(button)).toBe(true);
     expect(describes(view.el, button)).toContain('Falta rolar o dano');
     roll(view.el, 'Rolar o dano', scope)!.click();
-    expect((view.opened[0].config.data['resume'] as PendingDamage).id).toBe('a');
+    expect((view.opened[0].config.data['resume'] as { pending: PendingDamage }).pending.id).toBe(
+      'a',
+    );
     expect(view.el.querySelector('.groups__pending')).toBeNull();
   });
 
@@ -244,8 +246,7 @@ describe('CombatView, why the turn cannot end (#1917)', () => {
 async function mountRaced(pending: () => PendingDamage[], endTurn: () => never) {
   const enc = (revision: number) =>
     encounter({ combatants: [pen, goblin], currentCombatantId: 'p', revision });
-  let view: View | undefined;
-  view = mountCombatView({
+  const view = mountCombatView({
     enc: enc(1),
     api: {
       endTurn,

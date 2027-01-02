@@ -8,7 +8,7 @@ import {
   type PendingDamage,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { listNames } from '../../../../core/combat/joint-turn';
-import { type OwedDamage, owedTitle } from '../../../../core/combat/owed-damage';
+import { type OwedDamage, owedTitle, owedVerb } from '../../../../core/combat/owed-damage';
 import { correctionNotice } from '../../../../core/combat/initiative-fix';
 import { MasterWait } from '../../../../shared/master-wait/master-wait';
 
@@ -147,12 +147,7 @@ export class OwedDamages {
 
   protected readonly title = owedTitle;
 
-  protected verb(n: OwedDamage): string {
-    if (n.kind === 'sum') {
-      return 'Digitar a soma';
-    }
-    return n.damage.healing ? 'Rolar a cura' : 'Rolar o dano';
-  }
+  protected readonly verb = owedVerb;
 
   protected open(n: OwedDamage): void {
     // `disabledInteractive` keeps the button focusable, so the click still arrives.

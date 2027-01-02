@@ -40,6 +40,14 @@ export async function goblinHits(t: Pick<RollsTable, 'm' | 'campaignId'>, amount
   await combatRPC(t.m, 'ApplyPendingDamage', { ...scope, pendingDamageId, idempotencyKey: crypto.randomUUID(), amount });
 }
 
+/** Vex's rapier hits Goblin 1 on their own turn and the damage is left to roll: the turn cannot end (#1917). */
+export async function vexHitsGoblin(t: Pick<RollsTable, 'p' | 'campaignId'>): Promise<void> {
+  const enc = await getEncounterRPC(t.p, t.campaignId);
+  const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+  const swing = await callRPC(t.p, 'meurpg.play.v1.CombatService/RollAttack', { campaignId: t.campaignId, encounterId: enc.id, attackerId: id('Vex'), attackKey: 'equipment:rapier', targetId: id('Goblin 1'), idempotencyKey: crypto.randomUUID(), d20Face: 19 });
+  expect(swing.ok(), await swing.text()).toBeTruthy();
+}
+
 /** A halfling's attack rolled a 1: "Tirou 1: rolar de novo?" waits for the player, beside a second player who is not asked. */
 export async function askedTable(browser: Browser, name: string, look: Look = {}): Promise<RollsTable> {
   const t = await rollsTable(browser, name, pipo, { weaponKeys: ['equipment:battleaxe'] }, { Pipo: 20, 'Goblin 1': 15, 'Capitão Goblin': 5, 'Goblin 2': 4 }, look, { ally: { build: toren, col: 7, row: 9 } });

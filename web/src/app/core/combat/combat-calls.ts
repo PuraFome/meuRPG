@@ -33,6 +33,8 @@ interface Said {
   turn: string | null;
   /** About a damage that waits. */
   readonly damage: boolean;
+  /** A refused end of turn that the end button's own reason says. */
+  readonly held: boolean;
 }
 
 /** The fight, whether it runs, and whose turn it is. */
@@ -62,12 +64,12 @@ export class CombatCalls {
    * or is another), or the damage the page showed no longer waits, whoever applied it. To be called in an effect.
    * The text that went (`''` with none), or `null` when nothing changed. `damageWaits` is `null` while the page cannot tell.
    */
-  follow(damageWaits: boolean | null = null): string | null {
+  follow(damageWaits: boolean | null = null, reasonStands = false): string | null {
     this.dated();
     const answers = this.ctx.state().answers();
     const turn = turnKeyOf(this.ctx.encounter());
     const said = this.said;
-    let over = answers !== this.answers;
+    let over = this.isPast(said, answers, reasonStands);
     this.answers = answers;
     if (said && said.turn !== null) {
       over ||= said.turn !== turn || (said.damage && this.damageShown && damageWaits === false);
@@ -82,6 +84,11 @@ export class CombatCalls {
     this.said = null;
     this.error.set('');
     return said?.text ?? '';
+  }
+
+  /** Another call answered, or the end button on screen says why the refused turn cannot end. */
+  private isPast(said: Said | null, answers: number, reasonStands: boolean): boolean {
+    return answers !== this.answers || (reasonStands && !!said?.held);
   }
 
   /** Runs a call that answers with the combat: applies it, or says why not. A refusal that means the screen is stale reads the
@@ -105,7 +112,14 @@ export class CombatCalls {
       this.ctx.state().apply(answer);
       return true;
     } catch (err) {
-      await this.say(words?.(err) || combatErrorMessage(err), err);
+      // Only an end of turn gives its own words; the button says these two reasons.
+      const reason = words && encounterBlocked(err)?.reason;
+      await this.say(
+        words?.(err) || combatErrorMessage(err),
+        err,
+        reason === EncounterBlockedReason.PENDING_DAMAGE ||
+          reason === EncounterBlockedReason.OPPORTUNITY_PENDING,
+      );
       return false;
     } finally {
       this.busy.set(false);
@@ -114,9 +128,9 @@ export class CombatCalls {
 
   /** Says every sentence of `error`, and reads the combat again if `err` means the screen is stale: its turn is the one
    * shown after that read. An empty text says nothing. */
-  async say(text: string, err?: unknown): Promise<void> {
+  async say(text: string, err?: unknown, held = false): Promise<void> {
     const damage = !!err && encounterBlocked(err)?.reason === EncounterBlockedReason.PENDING_DAMAGE;
-    const said: Said | null = text ? { text, turn: null, damage } : null;
+    const said: Said | null = text ? { text, turn: null, damage, held } : null;
     if (said) {
       this.said = said;
       this.answers = this.ctx.state().answers();

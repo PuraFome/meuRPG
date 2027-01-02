@@ -1,4 +1,3 @@
-import { MASTER_WAIT_NOTE_ID, isMasterWait } from '../../../../core/combat/reactions';
 import {
   Component,
   ElementRef,
@@ -16,7 +15,9 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { Combatant, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { TurnHold } from '../../../../core/combat/turn-hold';
+import { EndHold } from './end-hold';
 import { endTurnIsPrimary } from '../../../../core/combat/combat-options';
 import { cannotAct } from '../../../../core/combat/conditions';
 
@@ -32,13 +33,14 @@ let nextId = 0;
  * "Voltar". It stands in the pinned bar on a phone and in the turn card on a
  * laptop. A tap that comes while the turn's options are being read again after a
  * change (`settling`: an action just spent) waits for them, so it never asks
- * about an action the server already counted.
+ * about an action the server already counted. While something holds the turn (`hold`) the button is off and the
+ * reason stands by it (`EndHold`).
  */
 @Component({
   selector: 'app-end-turn',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [EndHold, MatButtonModule, MatIconModule],
   template: `
-    @if (asking()) {
+    @if (asking() && !hold()) {
       <div class="ask" role="alertdialog" aria-labelledby="end-ask">
         <p class="ask__text" id="end-ask">{{ question() }}</p>
         <button #safe matButton="outlined" type="button" class="ask__btn" (click)="asking.set(false)">Voltar</button>
@@ -47,26 +49,24 @@ let nextId = 0;
         </button>
       </div>
     } @else {
-      <button
-        matButton="outlined"
-        type="button"
-        class="end"
-        [class.end--filled]="primary() || filled()"
-        [class.end--block]="block()"
-        [class.end--off]="!!waiting()"
-        [class.mr-button--off]="!!waiting()"
-        [disabled]="busy() || !!waiting() || queued()"
-        disabledInteractive
-        [attr.aria-busy]="queued() || null"
-        [attr.aria-describedby]="waiting() ? (masterWait() ? waitNoteId : id + '-why') : null"
-        (click)="press()"
-      >
-        <mat-icon aria-hidden="true">flag</mat-icon>{{ label() }}
-      </button>
-      @if (waiting() && !masterWait()) {
-        <!-- The reason the turn cannot end, read with the button (it stays reachable by Tab). -->
-        <span class="mr-visually-hidden" [id]="id + '-why'">{{ waiting() }}: a vez continua quando responderem.</span>
-      }
+      <app-end-hold #why [hold]="hold()" [busy]="busy()" [silent]="silent()" (roll)="roll.emit($event)">
+        <button
+          matButton="outlined"
+          type="button"
+          class="end"
+          [class.end--filled]="!hold() && (primary() || filled())"
+          [class.end--block]="block()"
+          [class.end--off]="!!hold()"
+          [class.mr-button--off]="!!hold()"
+          [disabled]="busy() || !!hold() || queued()"
+          disabledInteractive
+          [attr.aria-busy]="queued() || null"
+          [attr.aria-describedby]="hold() && !silent() ? why.whyId() : null"
+          (click)="press()"
+        >
+          <mat-icon aria-hidden="true">flag</mat-icon>{{ label() }}
+        </button>
+      </app-end-hold>
     }
   `,
   styles: `
@@ -146,11 +146,10 @@ export class EndTurn {
   readonly block = input(false);
   /** The one filled button of the band, whatever the turn still has (584-02). */
   readonly filled = input(false);
-  /** An opportunity attack waits for an answer ("Esperando a reação do mestre"): the turn cannot end. */
-  readonly waiting = input('');
-  /** The wait is the master's: the turn card says it once, and the button points to it. */
-  protected readonly masterWait = computed(() => isMasterWait(this.waiting()));
-  protected readonly waitNoteId = MASTER_WAIT_NOTE_ID;
+  /** Why the turn cannot end, or `null`. */
+  readonly hold = input<TurnHold | null>(null);
+  /** A copy of the button that no screen shows (`EndHold.silent`). */
+  readonly silent = input(false);
   /** The character is surprised (W7-X): the turn only passes ("Passar o turno"), with nothing to ask, as nothing is available. */
   readonly surprised = input(false);
   /**
@@ -162,6 +161,7 @@ export class EndTurn {
   readonly unread = input(false);
 
   readonly endTurn = output<void>();
+  readonly roll = output<PendingDamage>();
 
   protected readonly asking = signal(false);
   /** A tap that came while the options were settling: it is decided as soon as they are fresh (a moment). */
@@ -212,7 +212,7 @@ export class EndTurn {
 
   /** Ends the turn, or asks first when the action, an attack, a beam or a strike is still there to use. */
   private decide(): void {
-    if (this.waiting()) {
+    if (this.hold()) {
       return;
     }
     if (

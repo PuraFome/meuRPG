@@ -391,10 +391,11 @@ describe('TurnPanel, the wait line (PM-04)', () => {
   ];
   const wait = { title: 'Esperando o mestre', detail: 'O turno continua quando ele responder.' };
 
-  function panel(over: Parameters<typeof encounter>[0]) {
+  function panel(over: Parameters<typeof encounter>[0], hold: object | null = null) {
     const fixture = TestBed.createComponent(TurnPanel);
     fixture.componentRef.setInput('encounter', encounter({ combatants: order, ...over }));
     fixture.componentRef.setInput('waiting', wait);
+    fixture.componentRef.setInput('hold', hold);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -419,17 +420,20 @@ describe('TurnPanel, the wait line (PM-04)', () => {
     expect(waits(panel({ currentCombatantId: 'brisa' }))).toBe(1);
   });
 
-  it('says it in the player\'s own turn, and "Encerrar turno" stays reachable with the reason', () => {
-    const el = panel({ currentCombatantId: 'pen' });
-    const status = Array.from(el.querySelectorAll('[role="status"]')).find((s) =>
-      s.textContent?.includes('Esperando o mestre.'),
-    );
-    expect(status).toBeDefined();
+  it("leaves the master's wait to the end button on the player's own turn", () => {
+    const hold = {
+      kind: 'master',
+      lead: `${wait.title}.`,
+      rest: ` ${wait.detail}`,
+      damage: null,
+      verb: '',
+    };
+    const el = panel({ currentCombatantId: 'pen' }, hold);
+    expect(el.querySelector('[data-testid="reaction-wait"]')).toBeNull();
     const end = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
       b.textContent?.includes('Encerrar turno'),
     )!;
     expect(end.getAttribute('aria-disabled')).toBe('true');
-    expect(end.getAttribute('aria-describedby')).toBeTruthy();
   });
 
   it('draws nothing when nothing waits', () => {

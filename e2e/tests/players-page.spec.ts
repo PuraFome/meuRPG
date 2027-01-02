@@ -5,7 +5,7 @@ import { adjustVitalsRPC, passTurnsToAndWait } from './combat-support';
 import { openConversaTable, say } from './conversa-support';
 import { openSessionPage, showMasterTab } from './live-session-support';
 import { damageCombatantRPC } from './rests-support';
-import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexTable, wizardTable, wizardWolfTable, wolfTable } from './players-page-support';
+import { askedTable, blockOf, closeQuestion, goblinHits, heightOf, lineOf, nav, stripOf, vexHitsGoblin, vexTable, wizardTable, wizardWolfTable, wolfTable } from './players-page-support';
 
 // The player's own page in a fight (#1920): the table's wait on the tabs away from the fight, what a hit does there and on the
 // card, and the mark of the unread lines after a reload.
@@ -339,3 +339,23 @@ test('de 1024 px para cima o cartão fora da vez tem uma linha só, e o golpe na
     await t.done().catch(() => undefined);
   }
 });
+
+for (const width of [390, 1280]) {
+  test(`um dano por rolar fica dito junto de "Encerrar turno", e "Rolar o dano" abre a folha, em ${width}px`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const t = await vexTable(browser, 'Motivo junto do botão', { playerWidth: width });
+    try {
+      await passTurnsToAndWait(t.m, t.campaignId, 'Vex', t.p);
+      await vexHitsGoblin(t);
+      await openSessionPage(t.p, t.campaignId);
+      await expect(t.p.getByRole('dialog')).toHaveCount(0);
+      const end = t.p.getByRole('button', { name: 'Encerrar turno' });
+      await expect(end).toHaveAttribute('aria-disabled', 'true');
+      await expect(end).toHaveAccessibleDescription(/Falta rolar o dano:.*em Goblin 1\./);
+      await t.p.getByRole('button', { name: 'Rolar o dano' }).click();
+      await expect(t.p.getByRole('dialog')).toBeVisible();
+    } finally {
+      await t.done().catch(() => undefined);
+    }
+  });
+}

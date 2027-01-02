@@ -83,7 +83,6 @@ export type CombatMasterTurnReads = Pick<
   | 'vitals'
   | 'wideLayout'
   | 'zoneFlow'
-  | 'creatureLocked'
   | 'creatureTab'
   | 'endTab'
   | 'nextTurn'

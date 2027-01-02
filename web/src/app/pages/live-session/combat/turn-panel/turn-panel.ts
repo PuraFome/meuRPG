@@ -32,6 +32,7 @@ import { hitSentence } from '../../../../core/combat/own-hit';
 import { contestNotes } from '../../../../core/combat/contest-view';
 import { noteParts } from '../../../../core/effects/effects';
 import { attackerLeft, owedDamages } from '../../../../core/combat/owed-damage';
+import type { TurnHold } from '../../../../core/combat/turn-hold';
 import { article } from '../../../../core/combat/combat-log';
 import {
   combatantInitial,
@@ -151,6 +152,10 @@ export class TurnPanel {
   readonly waiting = input<{ readonly title: string; readonly detail: string } | null>(null);
   /** The wait is the master's: the neutral card reads it, and a player's own reaction keeps the plain notice. */
   protected readonly masterWait = (w: { title: string }): boolean => isMasterWait(w.title);
+  /** The wait's card: the master's wait on the own turn is said by the end button, with its id (`hold`). */
+  protected readonly cardWait = computed(() =>
+    this.hold()?.kind === 'master' ? null : this.waiting(),
+  );
   /** What the last move said when it stopped short ("Você parou antes: algo bloqueou o caminho."). */
   readonly moveNote = input('');
   /** What a trap did to this player's character this round (E9-08 E), or `null`. */
@@ -184,6 +189,8 @@ export class TurnPanel {
   /** The turn's options and each creature's of the player's: the damages that wait for them, on their turn and off it. */
   readonly options = input<GetTurnOptionsResponse | null>(null);
   readonly creatureOptions = input<ReadonlyMap<string, GetTurnOptionsResponse>>(new Map());
+  /** Why the player's part cannot end, or `null`. */
+  readonly hold = input<TurnHold | null>(null);
   /** "Rolar o dano" of one of those damages. */
   readonly rollOwed = output<PendingDamage>();
   protected readonly owed = computed(() =>
@@ -229,8 +236,6 @@ export class TurnPanel {
   protected readonly gone = computed(() => leftCard(this.encounter(), this.own()));
   /** The joint turn's pill in the card: a character that left has none. */
   protected readonly cardPill = computed(() => (this.gone() ? '' : this.pill()));
-  /** The wait's title, for the buttons that end the turn. */
-  protected readonly waitingTitle = computed(() => this.waiting()?.title ?? '');
   /** The own numbers have their block: off the turn, and on it while the character is down. */
   protected readonly blockOwn = computed(() =>
     this.gone() || (this.banner().mine && !this.down()) ? null : this.own(),

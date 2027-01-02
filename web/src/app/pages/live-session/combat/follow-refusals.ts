@@ -17,6 +17,8 @@ export interface RefusalsContext {
   readonly ownPendingRoll: () => unknown;
   /** The turn's options are read: a damage they do not show does not wait. */
   readonly optionsRead: () => boolean;
+  /** The end button on screen says why the turn cannot end. */
+  readonly reasonStands: () => boolean;
   /** The copies of a refusal: the initiative card's and the "Mover" page's. */
   readonly cardRefusal: WritableSignal<string>;
   readonly moveError: Signal<string> & { set(value: string): void };
@@ -35,7 +37,7 @@ function damageWaits(ctx: RefusalsContext): boolean | null {
 /** A refusal of the past leaves the page (`CombatCalls.follow`), with its copies. Call it in an injection context. */
 export function followRefusals(ctx: RefusalsContext): void {
   effect(() => {
-    const gone = ctx.calls.follow(damageWaits(ctx));
+    const gone = ctx.calls.follow(damageWaits(ctx), ctx.reasonStands());
     if (gone !== null) {
       untracked(() => {
         ctx.cardRefusal.set('');

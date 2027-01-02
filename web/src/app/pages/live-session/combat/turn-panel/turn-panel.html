@@ -31,9 +31,9 @@
     </div>
     <div class="banner__end">
       @if (banner().joint) {
-        <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" />
+        <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" [hold]="hold()" (roll)="rollOwed.emit($event)" (endPart)="endTurn.emit()" />
       } @else {
-        <app-end-turn class="banner__endturn" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waitingTitle()" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+        <app-end-turn class="banner__endturn" [block]="true" [filled]="true" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [hold]="hold()" [label]="endLabel()" [surprised]="surprised()" (roll)="rollOwed.emit($event)" (endTurn)="endTurn.emit()" />
       }
     </div>
   </section>
@@ -134,7 +134,7 @@
         <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" />
       </div>
     } @else {
-      <app-end-turn class="turn__end" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [waiting]="waitingTitle()" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
+      <app-end-turn class="turn__end" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [hold]="hold()" [silent]="true" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
     }
     @if (banner().joint) {
       <app-joint-others mode="others" [encounter]="encounter()" />
@@ -239,7 +239,7 @@
   }
 </ng-template>
 <ng-template #waitNote>
-  @if (waiting(); as w) {
+  @if (cardWait(); as w) {
     @if (masterWait(w)) {
       <app-master-wait id="master-wait-note" class="turn__notice" data-testid="reaction-wait" [title]="w.title" [detail]="w.detail" />
     } @else {

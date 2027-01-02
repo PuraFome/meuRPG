@@ -439,9 +439,10 @@ describe('CombatView, a damage of a creature on its player’s own turn', () => 
     expect((opened[0].config.data['resume'] as { pending: PendingDamage }).pending.id).toBe('c');
   });
 
-  it('keeps the character’s own to the actions’ banner, beside the creature’s notice', async () => {
+  it('keeps the character’s own to the end button, beside the creature’s notice', async () => {
     const { el } = await mount({ mine: [damage('a')], creature: [bite], current: 'p' });
-    expect(el.querySelector('.groups__pending')).not.toBeNull();
+    expect(el.querySelector('.groups__pending')).toBeNull();
+    expect(el.querySelector('app-turn-bar app-end-hold p')).not.toBeNull();
     expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 2']]);
     expect(names(el).sort()).toEqual(['Rolar o dano', 'Rolar o dano: Lobo 1']);
   });
@@ -485,7 +486,8 @@ describe('CombatView, a damage of a creature on its player’s own turn', () => 
     tab.click();
     await settle(view.fixture);
     expect(view.el.querySelector('app-creature-hero')).not.toBeNull();
-    expect(names(view.el)).toHaveLength(1);
+    // The creature's own banner, and the button by its end button (#1917).
+    expect(names(view.el).sort()).toEqual(['Rolar o dano', 'Rolar o dano: Lobo 1']);
   });
 });
 
@@ -520,7 +522,12 @@ describe('CombatView, the refused end of the turn of a player who owes a roll', 
   });
 
   it('says how many more when several are owed, and not the ones that wait for the master', async () => {
-    const waits = damage('r', { targetId: 't', status: PendingDamageStatus.ROLLED, amount: 3 });
+    const waits = damage('r', {
+      attackerId: 'w',
+      targetId: 't',
+      status: PendingDamageStatus.ROLLED,
+      amount: 3,
+    });
     const view = await mount({
       mine: [waits],
       creature: [bite, damage('d', { ...bite, id: 'd', targetId: 'g' })],
@@ -533,7 +540,12 @@ describe('CombatView, the refused end of the turn of a player who owes a roll', 
   });
 
   it('keeps the usual words for a player whose damage only waits for the master', async () => {
-    const waits = damage('r', { targetId: 't', status: PendingDamageStatus.ROLLED, amount: 3 });
+    const waits = damage('r', {
+      attackerId: 'w',
+      targetId: 't',
+      status: PendingDamageStatus.ROLLED,
+      amount: 3,
+    });
     const view = await mount({ mine: [waits], current: 'p', players, api });
     await end(view);
     expect(view.el.textContent).toContain(USUAL);

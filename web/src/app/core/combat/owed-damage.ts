@@ -205,6 +205,14 @@ export function owedTitle(n: OwedDamage): string {
   return n.damage.healing ? 'Falta rolar a cura' : 'Falta rolar o dano';
 }
 
+/** The button that opens the sheet at a notice's damage. */
+export function owedVerb(n: OwedDamage): string {
+  if (n.kind === 'sum') {
+    return 'Digitar a soma';
+  }
+  return n.damage.healing ? 'Rolar a cura' : 'Rolar o dano';
+}
+
 /** "Falta rolar o dano: Lobo, Mordida em Goblin, e mais 1.", or `''` when nothing is the player's to roll. */
 export function owedSentence(notices: readonly OwedDamage[]): string {
   const [first, ...more] = notices.filter((n) => n.kind !== 'wait');

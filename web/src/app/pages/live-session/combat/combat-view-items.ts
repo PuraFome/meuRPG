@@ -28,6 +28,7 @@ import { CombatItems } from './combat-items';
 import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
 import { focusAfterRider, focusLost } from './hit-rider/rider-focus';
 import { followRefusals } from './follow-refusals';
+import { turnHolds } from './turn-holds';
 import { actionName } from './combat-take';
 import { creatureRefusal, creatureRefusalFor } from '../../../core/combat/commanded-words';
 import { textActionWarned, standUpWarned } from './commanded-warned';
@@ -180,6 +181,17 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract askFamiliarEyes(): void;
   protected abstract leave(): void;
 
+  private readonly holds = turnHolds({
+    encounter: () => this.encounter(),
+    isMaster: () => this.isMaster(),
+    own: () => this.own(),
+    ownTurn: () => this.myTurn() && !this.ownDown(),
+    creatureTab: () => this.creatureTab(),
+    options: () => this.options(),
+    creatureOptions: () => this.creatureOptions.data(),
+    waiting: () => this.waiting(),
+  });
+
   /** What the children read of the view, the very same instances, and the actions they trigger: one object, so an OnPush child sees the same input until the view is gone. */
   protected readonly childReads = {
     campaignId: this.campaignId,
@@ -213,6 +225,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     unplaced: this.unplaced,
     creatureTab: this.creatureTab,
     creatureLocked: this.creatureLocked,
+    ownHold: this.holds.own,
+    drawnHold: this.holds.drawn,
     creaturePending: (id: string) => this.creaturePending(id),
     creatureTrapNotes: this.creatureTrapNotes,
     myTurn: this.myTurn,
@@ -410,6 +424,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
       options: () => this.options(),
       creatureOptions: () => this.creatureOptions.data(),
       ownPendingRoll: () => this.ownPendingRoll(),
+      reasonStands: () => !!this.holds.drawn(),
       optionsRead: () =>
         !!this.turn.data() &&
         !this.turn.settling() &&

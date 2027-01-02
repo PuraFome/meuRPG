@@ -170,7 +170,7 @@ export class ActionGroups {
   readonly attacksPerAction = input(1);
   /** What the last feature said ("Você tem outra ação"), in a live region. */
   readonly note = input('');
-  /** A hit of this turn whose damage is still to roll. */
+  /** A hit of this turn whose damage is still to roll, for the master who acts for a character (a player reads it by the end button). */
   readonly pendingRoll = input<PendingDamage | null>(null);
   readonly busy = input(false);
   /** Why nothing can be done now ("Esperando a reação do mestre"): every row is off with this

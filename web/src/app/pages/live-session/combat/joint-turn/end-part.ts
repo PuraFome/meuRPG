@@ -16,7 +16,9 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { Combatant, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { TurnHold } from '../../../../core/combat/turn-hold';
+import { EndHold } from '../turn-panel/end-hold';
 import { attacksLeftWords } from '../../../../core/combat/combat-options';
 
 /**
@@ -28,11 +30,12 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
  * "Voltar" takes the focus; "Encerrar a minha parte" under it ends it. It stands in the pinned
  * bar on a phone and in the turn card from the tablet up. As with `EndTurn`, a tap while the turn's options are being
  * read again (`settling`) is kept and asks once that read is over, so the question does not open on what was left before
- * the action just spent. A confirmation made while they are read ends the part once they come.
+ * the action just spent. A confirmation made while they are read ends the part once they come. While something holds the
+ * part (`hold`) the button is off and the reason stands by it (`EndHold`).
  */
 @Component({
   selector: 'app-end-part',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [EndHold, MatButtonModule, MatIconModule],
   template: `
     @if (asking()) {
       <div #question class="ask" role="alertdialog" aria-labelledby="part-title" aria-describedby="part-text">
@@ -66,18 +69,23 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
       @if (note()) {
         <p class="note">{{ note() }}</p>
       }
-      <button
-        #open
-        matButton="outlined"
-        type="button"
-        class="btn"
-        [disabled]="busy() || queued()"
-        disabledInteractive
-        [attr.aria-busy]="queued() || null"
-        (click)="press()"
-      >
-        <mat-icon aria-hidden="true">flag</mat-icon>{{ label() }}
-      </button>
+      <app-end-hold #why [hold]="hold()" [busy]="busy()" (roll)="roll.emit($event)">
+        <button
+          #open
+          matButton="outlined"
+          type="button"
+          class="btn"
+          [class.btn--off]="!!hold()"
+          [class.mr-button--off]="!!hold()"
+          [disabled]="busy() || !!hold() || queued()"
+          disabledInteractive
+          [attr.aria-busy]="queued() || null"
+          [attr.aria-describedby]="hold() ? why.whyId() : null"
+          (click)="press()"
+        >
+          <mat-icon aria-hidden="true">flag</mat-icon>{{ label() }}
+        </button>
+      </app-end-hold>
     }
   `,
   styles: `
@@ -93,6 +101,12 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
       min-height: 48px;
       width: 100%;
       white-space: nowrap;
+    }
+
+    .btn--off {
+      --mat-button-outlined-disabled-label-text-color: var(--mr-ink-muted);
+      --mat-button-outlined-disabled-outline-color: var(--mr-control-line);
+      border-style: dashed;
     }
 
     .btn--back {
@@ -157,6 +171,19 @@ export class EndPart {
         this.asked.emit(false);
       }
     });
+    // Something came to hold the part: a question or a confirmation about ending it goes.
+    effect(() => {
+      if (this.hold()) {
+        untracked(() => {
+          this.queued.set(false);
+          if (this.asking()) {
+            this.confirmed.set(false);
+            this.asking.set(false);
+            this.asked.emit(false);
+          }
+        });
+      }
+    });
     effect(() => {
       if (this.queued() && !this.settling()) {
         untracked(() => {
@@ -211,6 +238,9 @@ export class EndPart {
   /** The turn on screen. */
   readonly turn = input('');
   readonly endPart = output<void>();
+  /** Why the part cannot end, or `null`. */
+  readonly hold = input<TurnHold | null>(null);
+  readonly roll = output<PendingDamage>();
   /** The question is open: the footer leaves its list out while it asks. */
   readonly asked = output<boolean>();
 
@@ -227,7 +257,7 @@ export class EndPart {
 
   protected press(): void {
     // `disabledInteractive` keeps the button focusable, so a tap still comes.
-    if (this.busy()) {
+    if (this.busy() || this.hold()) {
       return;
     }
     if (this.settling()) {
