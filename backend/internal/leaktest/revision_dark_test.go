@@ -1,0 +1,182 @@
+package leaktest
+
+import (
+	"slices"
+	"testing"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// The revision a player of a fog map reads does not go up for what happens out of their sight (RN-10). These tests read
+// it as it comes, never through reads(), which takes it out.
+
+// darkTable is a fight on a dark map: the seen creature stands out of every player's sight and the dragon, hidden, too.
+type darkTable struct {
+	*quietSaveTable
+	// shown and hidden are two NPCs out of every player's sight.
+	shown, hidden string
+}
+
+func newDarkTable(t *testing.T) *darkTable {
+	t.Helper()
+	q := newQuietSaveTable(t, true)
+	d := &darkTable{quietSaveTable: q, shown: q.seenNPC(t), hidden: q.dragon}
+	q.w.encounter = q.read()
+	// A wider grid, so that who the app places away from the players stands beyond their sight.
+	d.exec(t, `UPDATE encounters SET grid_columns = 60, grid_rows = 40 WHERE id = $1`, q.encounter)
+	d.exec(t, `UPDATE maps SET grid_columns = 60 WHERE id = $1`, q.w.fogMap)
+	must(q.w.master.maps.SetMapFog(t.Context(), rq(&mapsv1.SetMapFogRequest{
+		CampaignId: q.w.campaign, MapId: q.w.fogMap, FogEnabled: new(true), GroupVision: new(false), BaseLight: mapsv1.LightLevel_LIGHT_LEVEL_DARK.Enum(),
+	})))
+	q.w.placeForced(q.w.master, q.encounter, placement{d.shown, 22, 2}, placement{d.hidden, 20, 5})
+	return d
+}
+
+// revisions are Ana's and Caio's, as each reads them.
+func (d *darkTable) revisions(t *testing.T) [2]int32 {
+	t.Helper()
+	return [2]int32{d.w.ana.currentEncounter(d.w).GetRevision(), d.w.caio.currentEncounter(d.w).GetRevision()}
+}
+
+// mustNotSee fails when a player is told of one of the creatures.
+func (d *darkTable) mustNotSee(t *testing.T, ids ...string) {
+	t.Helper()
+	for _, p := range []*person{d.w.ana, d.w.caio} {
+		for _, c := range p.currentEncounter(d.w).GetCombatants() {
+			if slices.Contains(ids, c.GetId()) {
+				t.Fatalf("%s sees %s at %d,%d, out of sight by the test's own setup", p.name, c.GetLabel(), c.GetCol(), c.GetRow())
+			}
+		}
+	}
+}
+
+func (d *darkTable) setHiddenCall(t *testing.T, hidden bool, one string, band ...string) {
+	t.Helper()
+	must(d.w.master.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{
+		CampaignId: d.w.campaign, EncounterId: d.encounter, IdempotencyKey: newKey(), Hidden: hidden, CombatantId: one, CombatantIds: band,
+	})))
+}
+
+// addMonsters puts monsters in the fight and returns their ids; the players see none of them.
+func (d *darkTable) addMonsters(t *testing.T, hidden bool, count int32) []string {
+	t.Helper()
+	ids := must(d.w.master.combat.AddMonsters(t.Context(), rq(&playv1.AddMonstersRequest{
+		CampaignId: d.w.campaign, EncounterId: d.encounter, CreatureKey: "monster:giant-bat", Count: count, Name: "Morcego", Hidden: &hidden, IdempotencyKey: newKey(),
+	}))).GetCombatantIds()
+	return ids
+}
+
+func (d *darkTable) exec(t *testing.T, sql string, args ...any) {
+	t.Helper()
+	if _, err := d.w.pool.Exec(t.Context(), sql, args...); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+}
+
+// TestRN10_TheRevisionStaysForWhatTheMasterDoesInTheDark has one row for each call of the master about a creature that no
+// player sees: the players' revision is the same before and after.
+func TestRN10_TheRevisionStaysForWhatTheMasterDoesInTheDark(t *testing.T) {
+	d := newDarkTable(t)
+	ctx := t.Context()
+	m, campaign, enc := d.w.master, d.w.campaign, d.encounter
+	var added []string
+	rows := []struct {
+		name string
+		call func(t *testing.T)
+	}{
+		{"add monsters, hidden", func(t *testing.T) { added = d.addMonsters(t, true, 1) }},
+		{"add monsters, shown", func(t *testing.T) { added = append(added, d.addMonsters(t, false, 1)...) }},
+		{"add combatants", func(t *testing.T) {
+			ch, _ := d.w.npc("dark-added", &charactersv1.BasicSheet{HitPointsMax: 10, ArmorClass: 12, SpeedFt: 30})
+			shown := false
+			must(m.combat.AddCombatants(ctx, rq(&playv1.AddCombatantsRequest{
+				CampaignId: campaign, EncounterId: enc, IdempotencyKey: newKey(), Participants: []*playv1.Participant{{CharacterId: ch.GetId(), Hidden: &shown}},
+			})))
+		}},
+		{"show by the row's button", func(t *testing.T) { d.setHiddenCall(t, false, d.hidden) }},
+		{"hide again", func(t *testing.T) { d.setHiddenCall(t, true, d.hidden) }},
+		{"show a band", func(t *testing.T) { d.setHiddenCall(t, false, "", d.hidden, added[0]) }},
+		{"hide a band", func(t *testing.T) { d.setHiddenCall(t, true, "", d.hidden, added[0]) }},
+		{"side", func(t *testing.T) {
+			must(m.combat.SetCombatantSide(ctx, rq(&playv1.SetCombatantSideRequest{CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Side: playv1.CombatantSide_COMBATANT_SIDE_PARTY})))
+		}},
+		{"late initiative", func(t *testing.T) {
+			d.exec(t, `UPDATE combatants SET initiative = NULL, initiative_face = NULL WHERE id = $1`, d.shown)
+			must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
+				CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: 3},
+			})))
+		}},
+		{"correct an initiative", func(t *testing.T) {
+			req := &playv1.CorrectInitiativeRequest{CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Total: new(int32(2)), DryRun: true}
+			answer := must(m.combat.CorrectInitiative(ctx, rq(req))).GetCorrection()
+			req.DryRun, req.Expected, req.IdempotencyKey = false, answer, newKey()
+			must(m.combat.CorrectInitiative(ctx, rq(req)))
+		}},
+		{"order of a tie", func(t *testing.T) {
+			d.exec(t, `UPDATE combatants SET initiative = 1, initiative_bonus = 0 WHERE id IN ($1, $2)`, d.shown, d.hidden)
+			must(m.combat.SetInitiativeOrder(ctx, rq(&playv1.SetInitiativeOrderRequest{CampaignId: campaign, EncounterId: enc, IdempotencyKey: newKey(), CombatantIds: []string{d.hidden, d.shown}})))
+		}},
+		{"conditions", func(t *testing.T) {
+			must(m.combat.SetCombatantConditions(ctx, rq(&playv1.SetCombatantConditionsRequest{
+				CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Conditions: &playv1.ConditionList{Keys: []string{"condition:prone"}},
+			})))
+		}},
+		{"hit points", func(t *testing.T) {
+			must(m.combat.AdjustCombatantHitPoints(ctx, rq(&playv1.AdjustCombatantHitPointsRequest{
+				CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Change: &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: 1},
+			})))
+		}},
+		{"undo", func(t *testing.T) {
+			log := must(m.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: campaign, EncounterId: enc})))
+			must(m.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{CampaignId: campaign, EncounterId: enc, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
+		}},
+		{"cover", func(t *testing.T) {
+			must(m.combat.SetCombatantCover(ctx, rq(&playv1.SetCombatantCoverRequest{CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Cover: playv1.CoverDegree_COVER_DEGREE_HALF})))
+		}},
+		{"move", func(t *testing.T) { d.w.placeForced(m, enc, placement{d.shown, 21, 1}) }},
+		{"remove", func(t *testing.T) {
+			must(m.combat.RemoveCombatant(ctx, rq(&playv1.RemoveCombatantRequest{CampaignId: campaign, EncounterId: enc, CombatantId: added[1], IdempotencyKey: newKey()})))
+		}},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			d.mustNotSee(t, append(slices.Clone(added), d.shown, d.hidden)...)
+			before := d.revisions(t)
+			row.call(t)
+			if after := d.revisions(t); after != before {
+				t.Errorf("the revision of Ana and Caio went from %v to %v", before, after)
+			}
+			d.mustNotSee(t, append(slices.Clone(added), d.shown, d.hidden)...)
+		})
+	}
+}
+
+// darkBand hides the creature Ana sees, then shows it in a band with the dragon and more: Ana's revision after.
+func darkBand(t *testing.T, near bool, more int32) (before, after int32) {
+	t.Helper()
+	d := newDarkTable(t)
+	d.w.placeForced(d.w.master, d.encounter, placement{d.shown, 10, 5})
+	d.setHiddenCall(t, true, d.shown)
+	if near {
+		d.w.placeForced(d.w.master, d.encounter, placement{d.hidden, 11, 7})
+	}
+	rest := d.addMonsters(t, true, 3)
+	before = d.revisions(t)[0]
+	d.setHiddenCall(t, false, "", append([]string{d.shown, d.hidden}, rest[:more]...)...)
+	return before, d.revisions(t)[0]
+}
+
+// TestRN10_ABandRaisesTheRevisionByWhatAppears compares two fights that differ in what was shown out of sight, and one
+// where two creatures appear.
+func TestRN10_ABandRaisesTheRevisionByWhatAppears(t *testing.T) {
+	few0, few := darkBand(t, false, 0)
+	many0, many := darkBand(t, false, 3)
+	if few != many || few-few0 != 1 || many-many0 != 1 {
+		t.Errorf("one creature appears: the revision went from %d to %d and from %d to %d", few0, few, many0, many)
+	}
+	if before, after := darkBand(t, true, 3); after-before != 2 {
+		t.Errorf("two creatures appear: the revision went from %d to %d", before, after)
+	}
+}
