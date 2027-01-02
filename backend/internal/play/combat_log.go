@@ -392,7 +392,7 @@ func changesHeldView(e playdb.ListEncounterEventsRow, sinceSeq int64, v combatVi
 	switch {
 	case e.Kind == eventActionUndone:
 		return undoneMaySeen(ev, v, events)
-	case e.Kind != eventCombatantRemoved && !ev.heardBy(v):
+	case e.Kind != eventCombatantRemoved && e.Kind != eventCombatantHiddenSet && !ev.heardBy(v):
 		return false
 	case e.Kind == eventCombatantsAdded && addedAllHidden(ev, e.Payload), e.Kind == eventCombatantRemoved && ev.NowHidden:
 		return false // added all hidden, or taken away while hidden: no player has a view to change

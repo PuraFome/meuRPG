@@ -422,7 +422,7 @@ func (s *Service) joinStart(ctx context.Context, c *combatTx, m authz.Membership
 			return err == nil && len(body) <= eventPayloadBudget
 		})
 		ev := monstersEvent{Rolled: mon.rolled, Hidden: hidden, Count: n, Items: all[at : at+n]}
-		if err := insertEvent(ctx, c, eventCombatantsAdded, &m.UserID, nil, actionEvent{Round: c.enc.Round, Monsters: &ev}); err != nil {
+		if err := insertEvent(ctx, c, eventCombatantsAdded, &m.UserID, nil, actionEvent{Round: c.enc.Round, Monsters: &ev, Fogged: true}); err != nil {
 			return nil, err
 		}
 		at += n

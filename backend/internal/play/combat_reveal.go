@@ -158,7 +158,7 @@ func hideOne(ctx context.Context, c *combatTx, m authz.Membership, target playdb
 		return nil, fmt.Errorf("hide the combatant: %w", err)
 	}
 	c.characterID = &target.CharacterID
-	return actionEvent{Round: c.enc.Round, Actor: target.ID, NowHidden: hidden}, nil
+	return c.stampList(ctx, map[string]any{"combatant_id": target.ID, "hidden": hidden, "round": c.enc.Round}, target.ID)
 }
 
 // revealCombatants makes hidden creatures appear to the players, with the line of

@@ -164,7 +164,7 @@ func (s *Service) initiativeWrite(ctx context.Context, c *combatTx, call initiat
 		return nil, err
 	}
 	c.characterID = &target.CharacterID
-	return lateInitiative(ctx, c, late, initiativeEvent(target, f, total, gate.Roll.Physical, extra), turnStarted)
+	return lateInitiative(ctx, c, target.ID, late, initiativeEvent(target, f, total, gate.Roll.Physical, extra), turnStarted)
 }
 
 // initiativeEvent is the payload of the initiative event; a table die added to it is named with its face.
@@ -490,8 +490,8 @@ func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membersh
 		if err != nil {
 			return nil, err
 		}
-		if len(req.GetCombatantIds()) > 0 && target.Hidden == req.GetHidden() {
-			continue // a band skips who is there already
+		if target.Hidden == req.GetHidden() {
+			continue // who is there already changes nothing
 		}
 		if payload, err = hideOne(ctx, c, m, target, req.GetHidden(), payload); err != nil {
 			return nil, err
@@ -499,7 +499,7 @@ func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membersh
 		*changed = append(*changed, target.ID)
 	}
 	if payload == nil {
-		return nil, nil // a band that is there already: nothing changes, and no event
+		return nil, nil // all are there already: nothing changes, and no event
 	}
 	if err := relabel(ctx, c); err != nil {
 		return nil, err
@@ -507,7 +507,6 @@ func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
-	c.relabeled = nil // no undo takes a hide or a show back, so its event keeps no labels
 	return payload, nil
 }
 
