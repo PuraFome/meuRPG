@@ -60,7 +60,7 @@ func (s *Service) reactionView(ctx context.Context, m authz.Membership, d *encou
 		return nil, nil, nil
 	}
 	open := d.openWindows
-	offers, err := s.queries.ListPendingOpportunityOffers(ctx, d.enc.ID)
+	offers, err := s.queries.ListWaitingOpportunityOffers(ctx, d.enc.ID)
 	if err != nil {
 		return nil, nil, s.dbError(ctx, "list the opportunity offers", err)
 	}
@@ -193,6 +193,13 @@ func (wv *windowView) offerWindows(offers []playdb.OpportunityOffer, windows []*
 	for _, o := range offers {
 		mover, ok1 := wv.byID[o.MoverID]
 		reactor, ok2 := wv.byID[o.ReactorID]
+		if o.State != offerPending { // answered, its damage still open: only the mover's player waits, and nobody is named
+			if ok1 && wv.v.owns(mover) { // never the master
+				line.Wait.Master = true
+				line.HoldFirst(reaction.HoldsTurn)
+			}
+			continue
+		}
 		var ground grid.Terrain
 		if ok1 {
 			ground = wv.s.groundNow(wv.ctx, wv.m.CampaignID, wv.d.enc, spreadOf(nil, mover, false))
