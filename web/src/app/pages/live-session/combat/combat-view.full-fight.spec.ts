@@ -247,6 +247,19 @@ describe('CombatView, "Ver mapa" of the master under 1024 px', () => {
     expect(m.q('app-area-window [aria-label="Zoom do mapa"]')).toBeNull();
     expect(m.q('app-combat-master-turn')).toBe(turn);
   });
+
+  it('leaves the focus on "Fechar o mapa" after the last "Colocar", with no tab or order on screen', async () => {
+    const [ogre, hero] = running().combatants;
+    let enc = running({ combatants: [{ ...ogre, placed: false }, hero] });
+    const place = () => (enc = { ...enc, revision: enc.revision + 1, combatants: [ogre, hero] });
+    const m = await mount(PHONE, false, { enc, api: { place, get: () => enc } });
+    await m.click('Mapa');
+    await m.open();
+    m.button('Colocar Ogro')!.focus();
+    await m.click('Colocar Ogro');
+    expect(m.button('Colocar Ogro')).toBeUndefined();
+    expect(document.activeElement).toBe(m.button('Fechar o mapa'));
+  });
 });
 
 describe('CombatView, "Ver mapa" of the master: around the full fight', () => {

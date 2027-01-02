@@ -184,7 +184,7 @@ export class UnplacedNotice {
         host.querySelector<HTMLElement>('button'),
         document.querySelector<HTMLElement>('app-order-list h2, app-initiative-setup h2'),
         document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'),
-        document.querySelector<HTMLElement>('h1'),
+        document.querySelector<HTMLElement>('.phone__head button'),
       ].find((el) => el && !el.closest('[hidden]')),
   );
 
