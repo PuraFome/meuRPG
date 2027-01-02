@@ -170,8 +170,7 @@ describe('CombatView: choosing the target on the map, on a phone', () => {
     expect(m.opened[0].component).toBe(AttackSheet);
     expect(m.opened[0].config.data['target']).toBe('g1');
     expect(m.el.querySelector('app-target-bar')).toBeNull();
-    // The phone's bars are not on the page from 1024px: nothing takes the place of one.
-    expect(m.el.querySelector('.player__bar')).toBeNull();
+    expect(m.el.querySelector('app-turn-bar')).not.toBeNull();
   });
 
   it('says why a dimmed creature cannot be the target and keeps Confirmar off', async () => {
