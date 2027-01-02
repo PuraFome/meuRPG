@@ -38,6 +38,8 @@ export class TurnRow {
   private opened = false;
   /** The heads of the held row that were open, said closed until it is let go. */
   private shut: Element[] = [];
+  /** The item whose margin keeps the room of what a held row closes. */
+  private roomed: HTMLElement | null = null;
   private readonly heldTop = signal<HTMLElement | undefined>(undefined);
   private readonly heldBottom = signal<HTMLElement | undefined>(undefined);
   private observer: ResizeObserver | null = null;
@@ -128,8 +130,9 @@ export class TurnRow {
     this.shut.splice(0).forEach((head) => head.setAttribute('aria-expanded', 'true'));
     for (const held of this.host.querySelectorAll<HTMLElement>('.mo-held')) {
       held.classList.remove(...HELD);
-      Object.assign(held.style, { top: '', bottom: '', marginBottom: '' });
+      Object.assign(held.style, { top: '', bottom: '' });
     }
+    Object.assign(this.roomed?.style ?? {}, { marginTop: '', marginBottom: '' });
     if (this.list) {
       Object.assign(this.list.style, { scrollPaddingTop: '', scrollPaddingBottom: '' });
     }
@@ -160,8 +163,11 @@ export class TurnRow {
       return null;
     }
     // What closes keeps its room in the list, before it closes too: a list cut short for a moment would lose its place.
-    const margin = parseFloat(getComputedStyle(item).marginBottom) || 0;
-    item.style.marginBottom = `${margin + box.height}px`;
+    // The room is the next item's: a held row does not come nearer to the list's end than its own margin.
+    this.roomed = (item.nextElementSibling as HTMLElement | null) ?? item;
+    const side = this.roomed === item ? 'marginBottom' : 'marginTop';
+    const margin = parseFloat(getComputedStyle(this.roomed)[side]) || 0;
+    this.roomed.style[side] = `${margin + box.height}px`;
     item.classList.add('mo-held');
     const closed = item.offsetHeight;
     // Open, it gives way until only the height of its first line is left; at the foot, as soon as that no longer fits.
@@ -169,13 +175,13 @@ export class TurnRow {
       box.bottom - closed < view.top ? 'top' : box.top + closed > view.bottom ? 'bottom' : null;
     if (!edge) {
       item.classList.remove('mo-held');
-      item.style.marginBottom = '';
+      this.roomed.style[side] = '';
       return null;
     }
     item.classList.add(`mo-held--${edge}`);
     this.shut = Array.from(item.querySelectorAll('.row__head[aria-expanded="true"]'));
     this.shut.forEach((head) => head.setAttribute('aria-expanded', 'false'));
-    item.style.marginBottom = `${margin + Math.max(0, box.height - closed)}px`;
+    this.roomed.style[side] = `${margin + Math.max(0, box.height - closed)}px`;
     if (pageScrolls(list)) {
       item.style.top = `${view.top}px`;
       item.style.bottom = `${window.innerHeight - view.bottom}px`;
@@ -184,8 +190,8 @@ export class TurnRow {
       item.style.top = `${-(parseFloat(paddingTop) || 0)}px`;
       const under = list.getBoundingClientRect().bottom - view.bottom;
       item.style.bottom = `${under - (parseFloat(paddingBottom) || 0)}px`;
-      const side = edge === 'top' ? 'scrollPaddingTop' : 'scrollPaddingBottom';
-      list.style[side] = `${closed + GAP + (edge === 'top' ? 0 : under)}px`;
+      const inset = edge === 'top' ? 'scrollPaddingTop' : 'scrollPaddingBottom';
+      list.style[inset] = `${closed + GAP + (edge === 'top' ? 0 : under)}px`;
     }
     return edge;
   }
