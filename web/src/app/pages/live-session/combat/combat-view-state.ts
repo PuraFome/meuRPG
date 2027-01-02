@@ -2,6 +2,9 @@ import { vitalsPool } from '../../../core/combat/form-pool';
 import type { MapAim } from '../../../core/combat/target-side';
 import type { RollDie } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { endTurnRefusal, owedDamages } from '../../../core/combat/owed-damage';
+import type { RuleCancelled } from '../../../core/combat/rule-warning';
+import { removeErrorWords } from '../../../core/combat/take-out-errors';
+import { endKey } from './turn-holds';
 import {
   ElementRef,
   Injector,
@@ -36,7 +39,7 @@ import { TurnAlert } from '../../../core/combat/turn-alert';
 import { PHONE_QUERY, mediaQuery } from '../../../shared/map-view/media-query';
 import type { PartyMemberInfoVm, VitalsVm } from '../../../core/play/live-session.types';
 import { CreaturesClient } from '../../../core/creatures/creatures-client';
-import { EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { type Encounter, EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { isTheatre } from '../../../core/combat/theatre';
 import { CreatureOptionsState } from '../../../core/combat/creature-options-state';
 import { CHARACTER_TAB, type MineTab, mineTabs, ownCreatures } from '../../../core/combat/mine';
@@ -375,6 +378,22 @@ export abstract class CombatViewStateDirective {
     const e = this.encounter();
     return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${turnOf(e)}` : '';
   });
+  protected remove(id: string): Promise<boolean> {
+    return this.calls.run(
+      (e) => this.api.moves.remove(this.campaignId(), e.id, id),
+      removeErrorWords,
+    );
+  }
+
+  /** A call that ends a part: the character's, or `tab`'s on a creature's page. A player's refusal stands by that button. */
+  protected endingRun(
+    call: (e: Encounter) => Promise<Encounter | RuleCancelled>,
+    tab?: MineTab,
+  ): Promise<boolean> {
+    const ends = this.isMaster() ? '' : endKey(tab);
+    return this.calls.run(call, (err) => this.endTurnWords(err), ends);
+  }
+
   /** A refused end of turn of a player who owes a roll says which; `''` leaves the usual words. */
   protected endTurnWords(err: unknown): string {
     const e = this.encounter();

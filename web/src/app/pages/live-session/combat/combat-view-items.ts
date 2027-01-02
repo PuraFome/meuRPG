@@ -22,7 +22,6 @@ import {
 import type { MineTab } from '../../../core/combat/mine';
 import { waitingQuestion } from '../../../core/combat/waiting-question';
 import { endLossLine } from '../../../core/combat/end-loss';
-import { removeErrorWords } from '../../../core/combat/take-out-errors';
 import { focusOpenTab } from './area-turn-notice/area-turn-notice';
 import { CombatItems } from './combat-items';
 import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
@@ -166,12 +165,6 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract reveal(change: { id: string; hidden: boolean }): Promise<boolean>;
   protected abstract loseConcentration(id: string): Promise<boolean>;
   protected abstract endAid(id: string): Promise<boolean>;
-  protected remove(id: string): Promise<boolean> {
-    return this.calls.run(
-      (e) => this.api.moves.remove(this.campaignId(), e.id, id),
-      removeErrorWords,
-    );
-  }
   protected abstract adjustFor(characterId: string): void;
   protected abstract addCombatants(): void;
   protected abstract undoMove(): Promise<boolean>;
@@ -190,6 +183,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     creatureOptions: () => this.creatureOptions.data(),
     waiting: () => this.waiting(),
     over: () => this.featureRiders.over(),
+    contest: () => this.contest.pending().length > 0,
+    calls: this.calls,
   });
 
   /** What the children read of the view, the very same instances, and the actions they trigger: one object, so an OnPush child sees the same input until the view is gone. */

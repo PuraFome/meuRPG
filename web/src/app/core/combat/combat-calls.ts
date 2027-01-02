@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { linkedSignal, signal } from '@angular/core';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import { type Encounter, EncounterBlockedReason } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -33,7 +33,7 @@ interface Said {
   turn: string | null;
   /** About a damage that waits. */
   readonly damage: boolean;
-  /** A refused end of turn that the end button's own reason says. */
+  /** A refused end of a part: the reason by its button takes its place. */
   readonly held: boolean;
 }
 
@@ -48,6 +48,8 @@ const turnKeyOf = (e: Encounter | null) => (e ? `${e.id}:${e.status}:${turnOf(e)
 export class CombatCalls {
   readonly busy = signal(false);
   readonly error = signal('');
+  /** Whose end of a part the refusal is, for its button to say it instead of the top; `''` for any other. Each change of `error` empties it. */
+  readonly endOf = linkedSignal({ source: this.error, computation: () => '' });
 
   private said: Said | null = null;
   /** The calls that had answered when the refusal was said. */
@@ -93,10 +95,11 @@ export class CombatCalls {
 
   /** Runs a call that answers with the combat: applies it, or says why not. A refusal that means the screen is stale reads the
    * combat again. `false` when it was not made (no combat, another call in the air, or the master's "Cancelar") or failed.
-   * `words` gives a call its own sentence for a refusal; `''` leaves the usual one. */
+   * `words` gives a call its own sentence for a refusal; `''` leaves the usual one. `ends` names the end of a part the call asks for. */
   async run(
     call: (e: Encounter) => Promise<Encounter | RuleCancelled>,
     words?: (err: unknown) => string,
+    ends = '',
   ): Promise<boolean> {
     const e = this.ctx.encounter();
     if (!e || this.busy()) {
@@ -112,14 +115,7 @@ export class CombatCalls {
       this.ctx.state().apply(answer);
       return true;
     } catch (err) {
-      // Only an end of turn gives its own words; the button says these two reasons.
-      const reason = words && encounterBlocked(err)?.reason;
-      await this.say(
-        words?.(err) || combatErrorMessage(err),
-        err,
-        reason === EncounterBlockedReason.PENDING_DAMAGE ||
-          reason === EncounterBlockedReason.OPPORTUNITY_PENDING,
-      );
+      await this.say(words?.(err) || combatErrorMessage(err), err, ends);
       return false;
     } finally {
       this.busy.set(false);
@@ -128,13 +124,14 @@ export class CombatCalls {
 
   /** Says every sentence of `error`, and reads the combat again if `err` means the screen is stale: its turn is the one
    * shown after that read. An empty text says nothing. */
-  async say(text: string, err?: unknown, held = false): Promise<void> {
+  async say(text: string, err?: unknown, ends = ''): Promise<void> {
     const damage = !!err && encounterBlocked(err)?.reason === EncounterBlockedReason.PENDING_DAMAGE;
-    const said: Said | null = text ? { text, turn: null, damage, held } : null;
+    const said: Said | null = text ? { text, turn: null, damage, held: !!ends } : null;
     if (said) {
       this.said = said;
       this.answers = this.ctx.state().answers();
       this.error.set(text);
+      this.endOf.set(ends);
     }
     if (err !== undefined) {
       await this.refreshAfter(err);

@@ -77,11 +77,13 @@ function damage(over: Partial<PendingDamage> = {}): PendingDamage {
   return Object.assign(base, over);
 }
 
-const refused = (reason = EncounterBlockedReason.REACTION_PENDING) => () => {
-  throw new ConnectError('refused', Code.FailedPrecondition, undefined, [
-    { desc: EncounterBlockedSchema, value: { reason } },
-  ]);
-};
+const refused =
+  (reason = EncounterBlockedReason.REACTION_PENDING) =>
+  () => {
+    throw new ConnectError('refused', Code.FailedPrecondition, undefined, [
+      { desc: EncounterBlockedSchema, value: { reason } },
+    ]);
+  };
 const SENTENCE =
   'Uma reação ainda espera resposta. Espere a resposta ou responda no lugar de quem reage.';
 
@@ -91,9 +93,10 @@ interface Setup {
   readonly mine?: PendingDamage[];
   readonly over?: Partial<Encounter>;
   readonly api?: Parameters<typeof mountCombatView>[0]['api'];
+  readonly matches?: readonly string[];
 }
 
-async function mount({ combatants, current = 'p', mine = [], over, api }: Setup = {}) {
+async function mount({ combatants, current = 'p', mine = [], over, api, matches }: Setup = {}) {
   const view = mountCombatView({
     enc: encounter({
       combatants: combatants ?? [pen, toren, goblin],
@@ -101,6 +104,7 @@ async function mount({ combatants, current = 'p', mine = [], over, api }: Setup 
       ...over,
     }),
     api,
+    matches,
     creatures: { statBlock: async () => ({ armorClass: 13 }) },
     turnOptions: (id) => ({
       options: create(TurnOptionsSchema, {
@@ -237,9 +241,10 @@ describe('CombatView, a refused end of a part stands by the button pressed (#191
 describe('CombatView, the joint part’s question closed by a wait', () => {
   const asked = async () => {
     const over = { turnGroupIds: ['p', 't'] };
-    const view = await mount({ over });
+    // The card of a computer: the pinned bar of a phone is `display: none` in jsdom's window, and takes no focus.
+    const view = await mount({ over, matches: ['(min-width: 1024px)'] });
     document.body.append(view.el);
-    await press(view, button(view.el, 'Encerrar a minha parte'));
+    await press(view, button(view.el, 'Encerrar a minha parte', 'app-turn-panel'));
     const wait = async () => {
       view.state.apply(
         encounter({
@@ -257,9 +262,11 @@ describe('CombatView, the joint part’s question closed by a wait', () => {
 
   it('gives the focus to the button when the question had it', async () => {
     const { view, wait } = await asked();
-    view.el.querySelector<HTMLButtonElement>('app-turn-bar .btn--back')!.focus();
+    view.el.querySelector<HTMLButtonElement>('app-turn-panel .btn--back')!.focus();
     await wait();
-    expect(document.activeElement).toBe(button(view.el, 'Encerrar a minha parte'));
+    expect(document.activeElement).toBe(
+      button(view.el, 'Encerrar a minha parte', 'app-turn-panel'),
+    );
     view.el.remove();
   });
 

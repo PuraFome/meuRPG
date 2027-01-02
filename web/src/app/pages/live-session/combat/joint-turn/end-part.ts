@@ -164,6 +164,7 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
 })
 export class EndPart {
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly doc = inject(DOCUMENT);
   private readonly undecided = inject(Undecided, { optional: true });
   /** The offers still to decide, which the question names (#1917). */
@@ -182,7 +183,7 @@ export class EndPart {
         untracked(() => {
           this.queued.set(false);
           if (this.asking()) {
-            this.back();
+            this.back(this.host.nativeElement.contains(this.doc.activeElement));
           }
         });
       }
@@ -283,14 +284,14 @@ export class EndPart {
     );
   }
 
-  protected back(): void {
+  protected back(focus = true): void {
     this.confirmed.set(false);
     this.asking.set(false);
     this.asked.emit(false);
-    // "Decidir" goes to the card; "Voltar", and a hold that closes the question, to the button.
+    // "Decidir" goes to the card; "Voltar", and a hold that closes a question that had the focus, to the button.
     if (this.pending() && !this.hold()) {
       focusRider(this.doc);
-    } else {
+    } else if (focus) {
       afterNextRender(() => this.open()?.nativeElement.focus(), { injector: this.injector });
     }
   }

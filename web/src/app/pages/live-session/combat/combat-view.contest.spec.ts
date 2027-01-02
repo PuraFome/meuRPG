@@ -394,7 +394,8 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     closes[0].next({ contestId: 'ct1' });
     closes[0].complete();
     await settle(fixture);
-    const bar = el.querySelector('app-turn-bar')!;
+    // jsdom's window is a computer's: the button is the turn card's.
+    const bar = el.querySelector('app-turn-panel')!;
     expect(textOf(bar.querySelector('app-end-hold [role="status"]')!)).toContain(
       'Uma disputa espera a sua resposta.',
     );
