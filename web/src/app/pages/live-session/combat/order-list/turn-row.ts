@@ -38,6 +38,8 @@ export class TurnRow {
   private opened = false;
   /** The heads of the held row that were open, said closed until it is let go. */
   private shut: Element[] = [];
+  /** What a held row put its scroll padding on. */
+  private padded: HTMLElement | null = null;
   /** The item whose margin keeps the room of what a held row closes. */
   private roomed: HTMLElement | null = null;
   private readonly heldTop = signal<HTMLElement | undefined>(undefined);
@@ -66,14 +68,14 @@ export class TurnRow {
     const press = (e: Event) => this.press(e);
     this.observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.update());
-    this.host.addEventListener('scroll', hold, true);
     this.host.addEventListener('focusout', later);
     this.host.addEventListener('click', press, true);
-    window.addEventListener('scroll', hold, { passive: true });
+    // Every scroll is heard: the list's, the page's and that of whatever else holds the list.
+    document.addEventListener('scroll', hold, { capture: true, passive: true });
     window.addEventListener('resize', hold);
     destroy.onDestroy(() => {
       this.observer?.disconnect();
-      window.removeEventListener('scroll', hold);
+      document.removeEventListener('scroll', hold, true);
       window.removeEventListener('resize', hold);
     });
   }
@@ -109,7 +111,7 @@ export class TurnRow {
     if (!item) {
       return false;
     }
-    if (!pageScrolls(list) && !this.inUse()) {
+    if (listScrolls(list) && !this.inUse()) {
       const behavior = this.followed === null ? 'auto' : glide();
       list.scrollTo({ top: placeOf(list, item), behavior });
     }
@@ -133,9 +135,7 @@ export class TurnRow {
       Object.assign(held.style, { top: '', bottom: '' });
     }
     Object.assign(this.roomed?.style ?? {}, { marginTop: '', marginBottom: '' });
-    if (this.list) {
-      Object.assign(this.list.style, { scrollPaddingTop: '', scrollPaddingBottom: '' });
-    }
+    Object.assign(this.padded?.style ?? {}, { scrollPaddingTop: '', scrollPaddingBottom: '' });
   }
 
   /** Lays the turn's row out as it is, and sticks it at an edge when it would leave by it. */
@@ -144,7 +144,7 @@ export class TurnRow {
     const list = this.list;
     const item = list?.querySelector<HTMLElement>('.mo-turn');
     const held = list && item && this.mayHold(item) ? this.stick(list, item) : null;
-    const page = !!list && pageScrolls(list);
+    const page = !!list && !scrollerOf(list);
     this.heldTop.set(page && held === 'top' ? item! : undefined);
     this.heldBottom.set(page && held === 'bottom' ? item! : undefined);
     this.measured();
@@ -157,7 +157,8 @@ export class TurnRow {
   }
 
   private stick(list: HTMLElement, item: HTMLElement): 'top' | 'bottom' | null {
-    const view = viewOf(list);
+    const scroller = scrollerOf(list);
+    const view = viewOf(scroller);
     const box = item.getBoundingClientRect();
     if (!box.height) {
       return null;
@@ -182,16 +183,17 @@ export class TurnRow {
     this.shut = Array.from(item.querySelectorAll('.row__head[aria-expanded="true"]'));
     this.shut.forEach((head) => head.setAttribute('aria-expanded', 'false'));
     this.roomed.style[side] = `${margin + Math.max(0, box.height - closed)}px`;
-    if (pageScrolls(list)) {
-      item.style.top = `${view.top}px`;
-      item.style.bottom = `${window.innerHeight - view.bottom}px`;
-    } else {
-      const { paddingTop, paddingBottom } = getComputedStyle(list);
-      item.style.top = `${-(parseFloat(paddingTop) || 0)}px`;
-      const under = list.getBoundingClientRect().bottom - view.bottom;
-      item.style.bottom = `${under - (parseFloat(paddingBottom) || 0)}px`;
+    // A sticky row's edges are those of what scrolls it, less its padding; the window's, where the page scrolls.
+    const frame = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+    const style = scroller && getComputedStyle(scroller);
+    const over = view.top - frame.top;
+    const under = frame.bottom - view.bottom;
+    item.style.top = `${over - (parseFloat(style?.paddingTop ?? '') || 0)}px`;
+    item.style.bottom = `${under - (parseFloat(style?.paddingBottom ?? '') || 0)}px`;
+    if (scroller) {
       const inset = edge === 'top' ? 'scrollPaddingTop' : 'scrollPaddingBottom';
-      list.style[inset] = `${closed + GAP + (edge === 'top' ? 0 : under)}px`;
+      scroller.style[inset] = `${closed + GAP + (edge === 'top' ? over : under)}px`;
+      this.padded = scroller;
     }
     return edge;
   }
@@ -206,11 +208,12 @@ export class TurnRow {
       return;
     }
     this.release();
-    if (pageScrolls(list)) {
-      const above = (rowAbove(list, held) ?? held).getBoundingClientRect();
-      window.scrollBy({ top: above.top - viewOf(list).top, behavior: glide() });
-    } else {
+    if (listScrolls(list)) {
       list.scrollTo({ top: placeOf(list, held), behavior: glide() });
+    } else {
+      const scroller = scrollerOf(list);
+      const above = (rowAbove(list, held) ?? held).getBoundingClientRect();
+      (scroller ?? window).scrollBy({ top: above.top - viewOf(scroller).top, behavior: glide() });
     }
     if (target.closest('.row__head[aria-expanded="true"]')) {
       event.stopPropagation();
@@ -218,7 +221,18 @@ export class TurnRow {
   }
 }
 
-const pageScrolls = (list: HTMLElement) => getComputedStyle(list).overflowY === 'visible';
+const listScrolls = (list: HTMLElement) => getComputedStyle(list).overflowY !== 'visible';
+
+/** What scrolls the list: the list itself, else its nearest ancestor that does (the rail's panels), else `null`, the page. */
+function scrollerOf(list: HTMLElement): HTMLElement | null {
+  let e: HTMLElement | null = list;
+  if (!listScrolls(list)) {
+    do {
+      e = e.parentElement;
+    } while (e && e !== document.body && !/auto|scroll|hidden/.test(getComputedStyle(e).overflowY));
+  }
+  return e === document.body ? null : e;
+}
 
 const sameTurn = (was: Turn | null, now: Turn) =>
   was?.round === now.round && now.ids.some((id) => was.ids.includes(id));
@@ -226,16 +240,18 @@ const sameTurn = (was: Turn | null, now: Turn) =>
 const glide = (): ScrollBehavior =>
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-function viewOf(list: HTMLElement): Pick<DOMRect, 'top' | 'bottom'> {
-  if (!pageScrolls(list)) {
-    // With the page at its top the column ends under the window's edge.
-    const { top, bottom } = list.getBoundingClientRect();
-    return { top, bottom: Math.min(bottom, window.innerHeight) };
-  }
+/** What is seen of the list: the box of what scrolls it (the window, for the page), cut to the window and the app's bars. */
+function viewOf(scroller: HTMLElement | null): Pick<DOMRect, 'top' | 'bottom'> {
   const bar = (name: string) => document.querySelector(name)?.getBoundingClientRect();
+  const box = scroller?.getBoundingClientRect();
   return {
-    top: bar('.app-bar')?.bottom ?? 0,
-    bottom: bar('.phone__bar')?.top ?? window.innerHeight,
+    top: Math.max(box?.top ?? 0, bar('.app-bar')?.bottom ?? 0),
+    // With the page at its top a column ends under the window's edge.
+    bottom: Math.min(
+      box?.bottom ?? window.innerHeight,
+      bar('.phone__bar')?.top ?? window.innerHeight,
+      window.innerHeight,
+    ),
   };
 }
 

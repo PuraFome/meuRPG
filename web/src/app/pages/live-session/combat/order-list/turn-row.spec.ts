@@ -45,6 +45,9 @@ function fakeLayout(): void {
       if (scroller(this)) {
         return box(0, VIEW);
       }
+      if (this.matches('.rail')) {
+        return box(100, 300);
+      }
       if (this.matches('.app-bar')) {
         return box(0, 64);
       }
@@ -57,7 +60,12 @@ function fakeLayout(): void {
       }
       const row = this.matches('li.row, .strip__list > li') ? this : this.querySelector('li.row');
       const page = (list as HTMLElement).style.overflowY === 'visible';
-      const moved = page ? window.scrollY : (scrolls.get(list) ?? 0);
+      const rail = list.closest('.rail');
+      const moved = page
+        ? rail
+          ? (scrolls.get(rail) ?? 0)
+          : window.scrollY
+        : (scrolls.get(list) ?? 0);
       const height = ROW * Math.max(1, rowsOf(this).length);
       return box(rowsOf(list).indexOf(row!) * ROW - moved, height);
     },
@@ -138,6 +146,11 @@ describe('the row of the turn', () => {
     moves.length = 0;
     pageMoves = 0;
     fakeLayout();
+    // The wide layout, where the list's own column scrolls: jsdom's window is narrower than that.
+    const wide = document.createElement('style');
+    wide.textContent = 'html body .order__scroll.order__scroll { overflow-y: auto }';
+    document.head.append(wide);
+    restore.push(() => wide.remove());
     stub(window, 'scrollBy', { value: () => pageMoves++ });
     stub(window, 'scrollTo', { value: () => pageMoves++ });
   });
@@ -382,6 +395,41 @@ describe('the row of the turn', () => {
     expect(moves).toEqual([]);
   });
 
+  it('holds at the edge of what scrolls a list that does not, and only a press moves it', async () => {
+    const rail = document.createElement('div');
+    rail.className = 'rail';
+    rail.style.overflowY = 'auto';
+    const pressed = vi.fn();
+    rail.scrollBy = pressed;
+    document.body.append(rail);
+    f = await draw(2);
+    rail.append(el(f));
+    list(f).style.overflowY = 'visible';
+    const railTo = async (top: number) => {
+      rail.scrollTop = top;
+      rail.dispatchEvent(new Event('scroll'));
+      await settle(f);
+    };
+    await pass(f, 6);
+    await railTo(0);
+    expect(held(f)?.classList).toContain('mo-held--bottom');
+    expect(held(f)?.style.bottom).toBe('0px');
+    expect(parseFloat(rail.style.scrollPaddingBottom)).toBeGreaterThanOrEqual(ROW);
+    await railTo(500);
+    expect(held(f)?.classList).toContain('mo-held--top');
+    expect(held(f)?.style.top).toBe('0px');
+    expect(parseFloat(rail.style.scrollPaddingTop)).toBeGreaterThanOrEqual(ROW);
+    held(f)!.querySelector<HTMLElement>('.row__head')!.click();
+    await settle(f);
+    expect(pressed).toHaveBeenCalledTimes(1);
+    await railTo(200);
+    expect(held(f)).toBeNull();
+    expect(rail.style.scrollPaddingTop + rail.style.scrollPaddingBottom).toBe('');
+    expect(moves).toEqual([]);
+    expect(pageMoves).toBe(0);
+    rail.remove();
+  });
+
   it('asks the page for room beside the row held where the page scrolls', async () => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -418,7 +466,7 @@ describe('the row of the turn', () => {
     expect(held(f)?.classList).toContain('mo-held--bottom');
     expect(held(f)?.style.bottom).toBe(`${window.innerHeight - 500}px`);
     stub(window, 'scrollY', { get: () => 700 });
-    window.dispatchEvent(new Event('scroll'));
+    document.dispatchEvent(new Event('scroll'));
     await settle(f);
     expect(held(f)?.classList).toContain('mo-held--top');
     expect(held(f)?.style.top).toBe('64px');

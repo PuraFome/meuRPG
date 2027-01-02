@@ -33,6 +33,8 @@ export async function longFight(
   name: string,
   viewport: { width: number; height: number },
   colorScheme: 'light' | 'dark' = 'light',
+  /** Fewer goblins make a short fight: the Capitão, Pensantus and them. */
+  count = GOBLINS,
 ): Promise<LongFight> {
   const master = await newSignedInContext(browser, 'Mestre Teste', { viewport, colorScheme });
   const player = await newSignedInContext(browser, 'Jogador Teste');
@@ -45,15 +47,17 @@ export async function longFight(
   let enc = await startEncounterRPC(m, table, [
     { characterId: table.captainId, count: 1, hidden: false },
     // One participant is at most 10: the rest join before the initiative.
-    { characterId: table.goblinId, count: 10, hidden: false },
+    { characterId: table.goblinId, count: Math.min(count, 10), hidden: false },
   ]);
-  enc = await combatRPC(m, 'AddCombatants', {
-    campaignId,
-    encounterId: enc.id,
-    participants: [{ characterId: table.goblinId, count: GOBLINS - 10, hidden: false }],
-  });
+  if (count > 10) {
+    enc = await combatRPC(m, 'AddCombatants', {
+      campaignId,
+      encounterId: enc.id,
+      participants: [{ characterId: table.goblinId, count: count - 10, hidden: false }],
+    });
+  }
   const goblins = enc.combatants.map((c) => c.label).filter((label) => label.startsWith('Goblin '));
-  expect(goblins).toEqual(expect.arrayContaining(Array.from({ length: GOBLINS }, (_, i) => `Goblin ${i + 1}`)));
+  expect(goblins).toEqual(expect.arrayContaining(Array.from({ length: count }, (_, i) => `Goblin ${i + 1}`)));
   for (const c of enc.combatants) {
     enc = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: enc.id, combatantId: c.id, d20Face: face(c.label) });
   }

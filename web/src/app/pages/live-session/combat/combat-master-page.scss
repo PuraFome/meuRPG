@@ -96,6 +96,7 @@
 }
 
 .tri__turn {
+  --order-max: none; // the order in the rail is as tall as its rows: the rail scrolls
   padding: var(--mr-space-4);
 }
 

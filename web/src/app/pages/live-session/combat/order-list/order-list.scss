@@ -103,8 +103,8 @@
   overflow-anchor: none;
   padding: 4px 4px 12px;
 
-  // Below the laptop's layout the list is as tall as its rows and the page scrolls.
-  @media (max-width: 1023.98px) {
+  // Below 1280px the list is as tall as its rows: the page scrolls, or, from 1024px, the rail that holds the order.
+  @media (max-width: 1279.98px) {
     overflow-y: visible;
   }
 }

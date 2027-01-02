@@ -167,3 +167,50 @@ test('a linha da vez presa fecha a parte aberta e a criatura comandada, em 1366 
     await Promise.all(contexts.map((c) => c.close()));
   }
 });
+
+/**
+ * What is wrong with the order inside the rail, or ''. A held row stands at the edge of what is seen of the rail, or goes
+ * out with its own list; with none held, every row is in its place, one under the other.
+ */
+const faultInRail = (m: Page) =>
+  m.evaluate(() => {
+    const rail = document.querySelector('.tri__rail .rail__panels')!.getBoundingClientRect();
+    const order = document.querySelector('.tri__rail app-order-list .order__scroll')!.getBoundingClientRect();
+    const held = document.querySelector('.tri__rail app-order-list .mo-held');
+    if (held) {
+      const box = held.getBoundingClientRect();
+      const atTop = held.classList.contains('mo-held--top');
+      const edge = atTop ? rail.top : Math.min(rail.bottom, window.innerHeight);
+      const off = atTop ? box.top - edge : box.bottom - edge;
+      const gone = atTop ? box.top < edge && order.bottom - box.bottom <= 16 : box.bottom > edge && box.top - order.top <= 16;
+      return Math.abs(off) <= 1 || gone ? '' : `held ${Math.round(off)}px off the edge`;
+    }
+    const rows = [...document.querySelectorAll('.tri__rail app-order-list li.row')].map((row) => row.getBoundingClientRect());
+    const apart = rows.slice(1).map((row, i) => row.top - rows[i].bottom);
+    return apart.every((gap) => gap >= -1 && gap <= 8) ? '' : `rows ${apart.map(Math.round).join()}px apart`;
+  });
+
+test('na coluna da direita a linha da vez presa fica na borda do que se vê, em 1100 × 800', { tag: ['@MR-013'] }, async ({ browser }) => {
+  test.setTimeout(300_000);
+  // Eight in the fight, and Goblin 4 is the sixth.
+  const t = await longFight(browser, 'A vez na coluna', { width: 1100, height: 800 }, 'light', 6);
+  try {
+    await t.passTo('Goblin 4');
+    await expect(turnItem(t.m)).toContainText('Goblin 4');
+    await letGo(t.m);
+    const rail = t.m.locator('.tri__rail .rail__panels');
+    const end = await rail.evaluate((element) => element.scrollHeight - element.clientHeight);
+    expect(end).toBeGreaterThan(0);
+    const down = Array.from({ length: Math.ceil(end / 60) + 1 }, (_, i) => Math.min(i * 60, end));
+    const seen = new Set<boolean>();
+    for (const to of [...down, ...[...down].reverse()]) {
+      await rail.evaluate((element, top) => (element.scrollTop = top), to);
+      await expect.poll(() => faultInRail(t.m), { message: `the rail at ${to}px` }).toBe('');
+      seen.add((await t.m.locator('.tri__rail app-order-list .mo-held').count()) > 0);
+    }
+    // The row was held at some stop: the walk went past it.
+    expect(seen.has(true)).toBe(true);
+  } finally {
+    await t.done();
+  }
+});
