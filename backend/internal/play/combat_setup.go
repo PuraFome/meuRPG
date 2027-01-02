@@ -507,6 +507,7 @@ func (s *Service) hiddenWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
+	c.relabeled = nil // no undo takes a hide or a show back, so its event keeps no labels
 	return payload, nil
 }
 
