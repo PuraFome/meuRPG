@@ -392,11 +392,7 @@ export class CastSheet {
       { step: () => this.ar.flow?.step(), nobody: this.ar.asks, unmarked: this.s.listAsking },
       { title: this.listTitle, change: this.changePlace, back: this.backToList },
     );
-    effect(() => {
-      if (this.s.error()) {
-        this.frame()?.scrollToTop();
-      }
-    });
+    effect(() => this.s.error() && this.frame()?.scrollToTop());
     // A new stage (the result) opens at its top, not where the last one was
     // scrolled; so does the whole result once the last damage is typed (the
     // player scrolled down to the field).
