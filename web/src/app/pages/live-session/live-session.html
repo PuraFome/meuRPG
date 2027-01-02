@@ -193,6 +193,7 @@
       @if (view.combatOnScreen()) {
         <app-combat-view
           class="combat"
+          [class.combat--moving]="combat.moving()"
           [hidden]="combatGroup()"
           [campaignId]="state.campaignId()"
           [isMaster]="state.isMaster()"
