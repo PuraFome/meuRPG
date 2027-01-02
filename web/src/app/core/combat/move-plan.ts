@@ -8,7 +8,6 @@ import { tieNumbers } from '../format/text';
 import { metersFixed } from '../units';
 import { lineLengthDft } from './jump-plan';
 import { blockSquares, clampCorner } from './space';
-import { sameSquare } from './spell-area';
 import { knows, type Vision } from '../maps/vision';
 import { article } from './combat-log';
 import type { Square } from './combat-grid';
@@ -81,7 +80,7 @@ export function verdictFor(
   if (!index.known) {
     return { kind: 'unknown' };
   }
-  const off = !sameSquare(to, clampCorner(to, side, grid.gridColumns, grid.gridRows));
+  const off = lineLengthDft(to, clampCorner(to, side, grid.gridColumns, grid.gridRows)) > 0;
   const at = off ? -1 : key(to.col, to.row);
   const ok = index.reachable.get(at);
   if (ok) {

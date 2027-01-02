@@ -31,7 +31,7 @@ let nextId = 0;
     <div class="pair" [class.pair--two]="!!offer()">
       <ng-content />
       @if (offer(); as owed) {
-        <button matButton="filled" type="button" disabledInteractive [disabled]="busy()" (click)="open(owed.damage)">
+        <button matButton="filled" type="button" disabledInteractive [disabled]="busy()" (click)="busy() || roll.emit(owed.damage)">
           {{ verb(owed) }}
         </button>
       }
@@ -85,7 +85,7 @@ let nextId = 0;
 export class EndHold {
   readonly hold = input<TurnHold | null>(null);
   readonly busy = input(false);
-  /** "Rolar o dano" of the damage that holds the turn. */
+  /** "Rolar o dano" of the damage that holds the turn. The button that is off still gets the click. */
   readonly roll = output<PendingDamage>();
 
   private readonly undecided = inject(Undecided, { optional: true });
@@ -95,10 +95,7 @@ export class EndHold {
   protected readonly offer = computed(() => (this.hold()?.button ? this.hold()!.owed : null));
   protected readonly verb = owedVerb;
 
-  protected open(damage: PendingDamage): void {
-    // `disabledInteractive` keeps the button focusable, so the click still arrives.
-    if (!this.busy()) {
-      this.roll.emit(damage);
-    }
+  constructor() {
+    this.undecided?.stands();
   }
 }

@@ -62,7 +62,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   The master's wait takes the id that the held rows point to, here or on the card.
   When a damage holds the turn too, the region says the damage and the card keeps the wait.
   What comes to hold the turn closes an open "Encerrar mesmo?" for good.
-  A refused end that the page could not foresee says its sentence by the button that was pressed (the character's, a creature's page's or a joint part's; the rage question's "Deixar a fúria acabar" by the character's), until the next answer of the server or a reason that takes its place; the top of the page does not say it, and the button stays on. With no end button on the screen to say it (the turn passed, or the part ended, by the time the page read the combat again), the top says it, whatever the reason. The master's ends, and any other refused call, are said at the top.
+  A refused end that the page could not foresee says its sentence by the button that was pressed (the character's, a creature's page's or a joint part's; the rage question's "Deixar a fúria acabar" by the character's), until the next answer of the server or a reason that takes its place; the top of the page does not say it, and the button stays on. With no end button on the screen to say it (the turn passed, the part ended, or its "Encerrar mesmo?" stands there), the top says it, whatever the reason. The master's ends, and any other refused call, are said at the top.
 - **An offer still to decide** (a push, a pull, a lasting effect, Stunning Strike, Open Hand) does not hold the turn.
   "Encerrar turno" asks first and names it: "Falta decidir: Explosão Repulsiva em Goblin 1. Encerrar mesmo?".
   What is still left to use is said before it.

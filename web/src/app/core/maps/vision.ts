@@ -148,9 +148,9 @@ export function seenCount(vision: Vision): number {
 
 /** The viewer knows something of every one of `squares`, none past the grid; with no fog, always. */
 export function knows(vision: Vision | null, squares: readonly Square[]): boolean {
-  const at = (s: Square) => vision!.states[s.row * vision!.columns + s.col];
-  const on = (s: Square) => s.col >= 0 && s.col < vision!.columns && at(s) > Sight.Unseen;
-  return !vision?.fogEnabled || squares.every(on);
+  const seen = (v: Vision, s: Square) =>
+    s.col >= 0 && s.col < v.columns && v.states[s.row * v.columns + s.col] > Sight.Unseen;
+  return !vision?.fogEnabled || squares.every((s) => seen(vision, s));
 }
 
 /** A rectangle of squares: `cols` by `rows` from (`col`, `row`). */

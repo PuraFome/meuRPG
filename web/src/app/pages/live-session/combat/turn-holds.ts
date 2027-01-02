@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal, type Signal } from '@angular/core';
+import { DestroyRef, computed, inject, Injectable, signal, type Signal } from '@angular/core';
 
 import type {
   Combatant,
@@ -31,11 +31,17 @@ export interface HoldsContext {
 }
 
 /** What the end buttons' questions name as still to decide, and what their own refused end said; the combat's view
- * provides it and fills it. */
+ * provides it and fills it. `buttons` is how many of them stand on the screen. */
 @Injectable()
 export class Undecided {
   names: Signal<string> = signal('');
   refused: Signal<string> = signal('');
+  readonly buttons = signal(0);
+  /** An end button calls it as it is made, and counts while it stands. */
+  stands(): void {
+    this.buttons.update((n) => n + 1);
+    inject(DestroyRef).onDestroy(() => this.buttons.update((n) => n - 1));
+  }
 }
 
 /** Whose end the button on screen asks for: a creature's page ends its tab's; every other, the character's. */
@@ -79,7 +85,7 @@ export function turnHolds(ctx: HoldsContext): Signal<TurnHold | null> {
     return e && members ? undecidedNames(e, partIds(e, members), ctx.over()) : '';
   });
   shared.refused = computed(() =>
-    ending(ctx) && ctx.calls.endOf() === endKey(ctx.creatureTab()) ? ctx.calls.error() : '',
+    shared.buttons() && ctx.calls.endOf() === endKey(ctx.creatureTab()) ? ctx.calls.error() : '',
   );
   return computed(() => {
     const e = ctx.encounter();

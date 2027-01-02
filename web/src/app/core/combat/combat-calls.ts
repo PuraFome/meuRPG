@@ -123,8 +123,7 @@ export class CombatCalls {
   /** Says every sentence of `error`, and reads the combat again if `err` means the screen is stale: its turn is the one
    * shown after that read. An empty text says nothing. */
   async say(text: string, err?: unknown, ends = ''): Promise<void> {
-    const reason = err ? encounterBlocked(err)?.reason : undefined;
-    const damage = reason === EncounterBlockedReason.PENDING_DAMAGE;
+    const damage = encounterBlocked(err)?.reason === EncounterBlockedReason.PENDING_DAMAGE;
     const said: Said | null = text ? { text, turn: null, damage } : null;
     if (said) {
       this.said = said;
