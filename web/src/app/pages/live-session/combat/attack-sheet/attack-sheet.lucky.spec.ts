@@ -170,6 +170,8 @@ describe('AttackSheet: the halfling’s Lucky question, "Tirou 1: rolar de novo?
     expect(button('Ficar com o 1')).toBeTruthy();
     // The page learns the hold, so reading the screen again does not open a second question.
     expect(onHeld).toHaveBeenCalledWith('hold-1');
+    // The question is on screen, so no pill says that it waits.
+    expect(state.questions.onScreen()).toBe(true);
   });
 
   it('"Rolar de novo" answers with the d20 rolled in the app, then shows the result and "Sortudo: 1 → 14"', async () => {
@@ -212,6 +214,7 @@ describe('AttackSheet: the halfling’s Lucky question, "Tirou 1: rolar de novo?
     const text = flat(el);
     expect(text).toContain('Errou · 1 natural');
     expect(text).not.toContain('Sortudo:');
+    expect(state.questions.onScreen()).toBe(false);
   });
 
   it('with real dice the player types the new d20, 1 to 20', async () => {

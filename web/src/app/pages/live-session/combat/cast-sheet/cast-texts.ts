@@ -9,6 +9,7 @@ import { joinDots } from '../../../../core/format/text';
 import { shapeText } from '../../../../core/combat/area-text';
 import { poolRollText } from '../../../../core/combat/hp-effects';
 import { releaseSubtitle, releaseTitle } from '../../../../core/combat/release-text';
+import { saidWith } from '../../../../core/combat/said-with';
 import { castFailedText } from '../../../../core/combat/combat-log-cast-line';
 import type { CastArea } from './cast-area';
 import type { CastChoices } from './cast-choices';
@@ -36,14 +37,21 @@ function isStatBlockAction(p: PendingDamage | undefined): boolean {
 
 /** What the sheet says about the cast: its title and subtitle, the result as told, the damage still to roll. */
 export class CastTexts {
+  /** The cast's answer and the damage it has rolled so far, once there is one: the result's words are told of these. */
+  private result(): unknown {
+    return this.s.done() && [this.s.cast(), this.damage.pendings()];
+  }
+
   /** "Constrição encerra a concentração em Conjurar Animais.", and what goes with it (`concentrationEnd`). */
-  readonly endsConcentration = computed(() =>
-    concentrationEnd(this.s.data.state.encounter(), {
-      casterId: this.s.data.casterId,
-      concentration: this.s.data.concentration,
-      key: this.s.data.spellKey,
-      name: this.s.data.name,
-    }),
+  readonly endsConcentration = saidWith(
+    () => this.result(),
+    () =>
+      concentrationEnd(this.s.data.state.encounter(), {
+        casterId: this.s.data.casterId,
+        concentration: this.s.data.concentration,
+        key: this.s.data.spellKey,
+        name: this.s.data.name,
+      }),
   );
   /** "Sono conjurado", "Palavra de Poder Atordoar conjurada": the sheet of a spell that
    * reads hit points says what was done, then who it touched. */
@@ -101,13 +109,11 @@ export class CastTexts {
     );
     return data.npcName ? joinDots([data.npcName, facts].filter(Boolean)) : facts;
   });
-  readonly labels = computed(() => {
-    const out = new Map<string, { label: string; state: CombatantState }>();
-    for (const c of this.s.data.state.encounter()?.combatants ?? []) {
-      out.set(c.id, { label: c.label, state: c.state });
-    }
-    return out;
-  });
+  readonly labels = saidWith(
+    () => this.result(),
+    (): ReadonlyMap<string, { label: string; state: CombatantState }> =>
+      new Map((this.s.data.state.encounter()?.combatants ?? []).map((c) => [c.id, c])),
+  );
   readonly resultRows = computed(() => {
     const pendings = this.damage.pendings();
     const named = this.s.conditions();
@@ -147,20 +153,25 @@ export class CastTexts {
       this.s.teleportFt > 0 && this.s.destination() !== null,
     ),
   );
-  readonly after = computed<SlotAfter | null>(() => slotAfter(this.s.cast(), this.choices.rows()));
+  readonly after = saidWith<SlotAfter | null>(
+    () => this.result(),
+    () => slotAfter(this.s.cast(), this.choices.rows()),
+  );
   readonly shieldLost = computed(() =>
     shieldLostText(this.s.cast(), this.s.data.shieldFree, this.s.data.shieldName),
   );
-  readonly notes = computed(() =>
-    castNotes(this.s.cast(), {
-      npcName: this.s.data.npcName,
-      name: this.s.data.name,
-      economy: this.s.data.economy,
-      reaction: this.reactionSpent(),
-      byMaster: !!this.s.data.master,
-      metaOptions: this.choices.metaOptions,
-      sorceryPoints: this.choices.sorceryPoints,
-    }),
+  readonly notes = saidWith(
+    () => this.result(),
+    () =>
+      castNotes(this.s.cast(), {
+        npcName: this.s.data.npcName,
+        name: this.s.data.name,
+        economy: this.s.data.economy,
+        reaction: this.reactionSpent(),
+        byMaster: !!this.s.data.master,
+        metaOptions: this.choices.metaOptions,
+        sorceryPoints: this.choices.sorceryPoints,
+      }),
   );
   /** Off turn a release, or a spell cast as a reaction, spent the reaction. */
   private reactionSpent(): boolean {

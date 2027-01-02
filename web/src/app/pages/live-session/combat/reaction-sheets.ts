@@ -94,6 +94,16 @@ export class ReactionSheets {
     untracked(() => this.reaction(window));
   }
 
+  /** The player asks for the window's sheet again, after closing it. */
+  openAgain(): void {
+    const e = this.ctx.encounter();
+    const window = e && this.openable(e);
+    if (window) {
+      this.reactionHandled.delete(window.id);
+      this.again.update((n) => n + 1);
+    }
+  }
+
   /** The window `openOwn` will open by itself and has not opened yet. */
   private windowWaits(): boolean {
     const e = this.ctx.encounter();

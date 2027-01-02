@@ -3979,6 +3979,12 @@ message Combatant {
   bool initiative_corrected = 156;
   // CorrectInitiative takes this combatant. The master alone.
   bool can_correct_initiative = 157;
+  // The combatants under an effect that this one's concentration holds, itself included, each
+  // once, in no order that means anything. The master gets all of them. The combatant's own
+  // player gets the ones they see, and of those only where they already read it: under an
+  // effect whose name they read there, or marked by this one's mark (the card of a table spell,
+  // or Hunter's Mark), which lists the creature for being seen. Empty for everybody else.
+  repeated string concentration_target_ids = 158;
 }
 
 // When a combatant that came into a running combat has its first turn (Combatant.first_turn).
@@ -5264,6 +5270,9 @@ message PendingDamage {
   // every other damage. Only for who reads the damage's spell: the attacker's player and the master, and the master
   // alone when the damage has no attacker.
   string move_mark_name_pt = 106;
+  // How much of the damage that landed the temporary hit points took. Filled only in the answer of ApplyPendingDamage and
+  // of its repeat, which the master alone reads. In every list it is 0, and a 0 there tells nothing.
+  int32 temporary_taken = 107;
 }
 
 // SecondCreature is a creature that may take the second damage of a cantrip.

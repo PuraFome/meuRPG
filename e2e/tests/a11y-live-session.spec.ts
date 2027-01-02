@@ -1,6 +1,7 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 import { expectLoaded } from './loaded';
+import { favorCheck, grantFavorRPC } from './favor-support';
 import { diceTable, openDice, stepModifier } from './free-dice-support';
 import { chooseReaders, lineOf, messageBoxOf, openConversaTable, say } from './conversa-support';
 import {
@@ -348,6 +349,13 @@ async function scanSceneScreens(browser: Browser, colorScheme: 'light' | 'dark',
     await sheet.getByLabel(/Role 1d20 para Investigação/).fill('11');
     await expect(sheet.getByRole('status').filter({ hasText: '11 + 6 = 17' })).toBeVisible();
     await expectScreenPasses(p, `Rolar a ação, número valido ${where}`);
+    // With the master's Inspiração ticked the sheet asks for both d20; unticked, the number typed is back in its one field.
+    await grantFavorRPC(m, campaignId, table.characterId);
+    await favorCheck(sheet).check();
+    await expect(sheet.getByLabel('Segundo d20')).toBeVisible();
+    await expectScreenPasses(p, `Rolar a ação, dois d20 com a Inspiração ${where}`);
+    await favorCheck(sheet).uncheck();
+    await expect(sheet.getByLabel(/Role 1d20 para Investigação/)).toHaveValue('11');
     await sheet.getByRole('button', { name: 'Confirmar 11' }).click();
     await expect(sheet.getByText('Seu total em Investigação')).toBeVisible();
     await expectScreenPasses(p, `Rolar a ação, resultado ${where}`);
@@ -1993,10 +2001,20 @@ async function scanGroupCheckScreens(browser: Browser, colorScheme: 'light' | 'd
     await expect(open).toContainText('1 de 1 responderam');
     await expectScreenPasses(m, `O teste em grupo aberto do mestre ${where}`);
     await open.getByRole('button', { name: 'Encerrar o teste' }).click();
-    await expect(sheet.getByTestId('group-wait')).toHaveCount(0);
-    await expect(sheet.getByText('O resultado fica com o mestre.')).toBeVisible();
-    await expectScreenPasses(p, `O teste em grupo, o resultado ${where}`);
-    await closeSheet(sheet);
+    // The end closes the sheet of the page that rolled: its result was scanned while it waited.
+    await expect(sheet).toHaveCount(0);
+
+    // A check the master ends with no answer: the sheet goes and the card says why.
+    await m.getByRole('button', { name: 'Pedir teste em grupo' }).click();
+    await ask.getByRole('button', { name: 'Pedir o teste' }).click();
+    await expect(sheet).toContainText('O mestre pede um teste de');
+    await open.getByRole('button', { name: 'Encerrar o teste' }).click();
+    await expect(sheet).toHaveCount(0);
+    const ended = p.getByText('O mestre encerrou o teste.');
+    await expect(ended).toBeVisible();
+    await expectScreenPasses(p, `O teste em grupo encerrado sem resposta, o cartão ${where}`);
+    await p.getByRole('button', { name: 'Dispensar' }).click();
+    await expect(ended).toHaveCount(0);
 
     // The combat's setup: "Quem está surpreso?", then the player's own state.
     let enc = await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 2, hidden: false }]);

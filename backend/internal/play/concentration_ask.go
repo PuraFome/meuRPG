@@ -70,11 +70,14 @@ func (s *Service) concentrationAsked(ctx context.Context, q *playdb.Queries, ses
 // askedAgain is what a retry of a change answers, from its event's payload: the same DC, and the cast only while the
 // character still concentrates on it.
 func askedAgain(ctx context.Context, q *playdb.Queries, characterID string, payload []byte) (concentrationCheck, error) {
-	var was vitalsdiff.Asked
+	var was struct {
+		Before, After vitalsdiff.Numbers
+		vitalsdiff.Asked
+	}
 	if err := json.Unmarshal(payload, &was); err != nil {
 		return concentrationCheck{}, fmt.Errorf("read the event payload: %w", err)
 	}
-	out := concentrationCheck{dc: was.DC}
+	out := concentrationCheck{dc: was.DC, corrected: was.Before.HitPoints() != was.After.HitPoints()}
 	if was.CastID == "" {
 		return out, nil
 	}

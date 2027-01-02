@@ -52,6 +52,8 @@ export interface MemberCard extends DamageRollForm {
   readonly rolls: readonly DamagePartRoll[];
   readonly typeNames: ReadonlyMap<string, string>;
   readonly autoKeys: ReadonlySet<string>;
+  /** What the temporary hit points took of it, once applied. */
+  readonly taken?: string;
 }
 
 export interface MemberView {
@@ -194,7 +196,10 @@ export class DamageGroup {
         ...m,
         id: m.p.id,
         share: m.p.healing ? 'cura' : m.p.half ? 'metade' : 'dano inteiro',
-        steps: m.p.steps.filter((s) => !s.ignored && !leftOut(s, m.ignored)).map(stepLine),
+        steps: m.p.steps
+          .filter((s) => !s.ignored && !leftOut(s, m.ignored))
+          .map(stepLine)
+          .concat(m.v.taken || []),
         hp: m.done === undefined ? m.v.effect.replace(`${m.v.target}: `, '') : now,
       };
     }),

@@ -34,6 +34,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
 import { warnsOnEconomy } from '../../../../core/combat/master-warns';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the sheet of a feature taken with `UseFeature`. */
 export interface UseFeatureSheetData {
@@ -278,6 +279,10 @@ export class UseFeatureSheet {
   private readonly warning = inject(MasterWarning);
 
   constructor() {
+    sheetSends(
+      () => this.busy(),
+      () => this.close(),
+    );
     // A creature picked that the options offer no more goes, and no other is chosen for it.
     effect(() => {
       if (!this.follow.follows()) {

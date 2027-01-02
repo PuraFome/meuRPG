@@ -9,7 +9,12 @@ type OwnKind = 'ready' | 'ended' | 'heartbeat';
 
 /** What each kind of message does to the page's handlers. A handler the page left out is skipped. */
 const ROUTES: { [K in Exclude<Kind, OwnKind>]: (h: LiveStreamHandlers, e: Event<K>) => void } = {
-  vitals: (h, e) => h.onVitals(e.vitals),
+  vitals: (h, e) => {
+    h.onVitals(e.vitals);
+    if (e.corrected) {
+      h.onCorrected?.(e.vitals);
+    }
+  },
   currentMap: (h, e) => h.onCurrentMap?.(e.mapId),
   mapChanged: (h, e) => h.onMapChanged?.(e.mapId),
   tokenMoved: (h, e) => h.onTokenMoved?.(e),

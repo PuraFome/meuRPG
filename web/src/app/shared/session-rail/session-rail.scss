@@ -16,7 +16,9 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    height: calc(100dvh - var(--mr-rail-top, 124px));
+    height: calc(100dvh - var(--mr-rail-top, 124px) - var(--mr-rail-tail, 48px));
+    // A card tall enough to push the rail far down does not squeeze it away: the page scrolls to it.
+    min-height: min(320px, calc(100dvh - var(--mr-rail-top, 124px) - 48px));
     // `clip`, not `hidden`: nothing may scroll the card itself (a focused control inside it scrolls its panel), so the tabs stay put.
     overflow: clip;
   }
@@ -24,5 +26,18 @@
   .rail__panels {
     flex: 1 1 auto;
     overflow-y: auto;
+  }
+
+  // While the conversation is shown, its panel takes the room left under what stays above the panels.
+  :host ::ng-deep .rail__panels:has(> app-conversation),
+  :host ::ng-deep .rail__panels:has(> .rail__panel:not([hidden]) > app-conversation),
+  :host ::ng-deep .rail__panel:not([hidden]):has(> app-conversation) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :host ::ng-deep .rail__panel:not([hidden]):has(> app-conversation) {
+    flex: 1 1 0;
+    min-height: 0;
   }
 }

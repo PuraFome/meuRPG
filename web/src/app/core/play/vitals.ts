@@ -1,4 +1,5 @@
 import { PartyMemberInfoVm, VitalsVm } from './live-session.types';
+import { countsSentence } from '../combat/death-saves';
 import { isUnlimited } from '../combat/unlimited-uses';
 import { dieName } from '../resources/hit-dice-text';
 
@@ -44,12 +45,30 @@ export function applyVitals(current: readonly VitalsVm[], incoming: VitalsVm): V
   // moving, so at the same revision the newer word is taken both ways; an older revision never wins.
   const prepareMoved =
     seen.revision === incoming.revision && !!seen.prepareOpen !== !!incoming.prepareOpen;
-  if (seen.revision >= incoming.revision && !sightDropped && !windowSpent && !prepareMoved) {
+  if (
+    seen.revision >= incoming.revision &&
+    !sightDropped &&
+    !windowSpent &&
+    !prepareMoved &&
+    !countsMoved(seen, incoming)
+  ) {
     return [...current];
   }
   const next = [...current];
   next[index] = incoming;
   return next;
+}
+
+/**
+ * A death save, a damage at 0 hit points or an undo changes the death save counts alone, and the revision stays: at the
+ * same revision other counts are the newer word.
+ */
+function countsMoved(seen: VitalsVm, incoming: VitalsVm): boolean {
+  return (
+    seen.revision === incoming.revision &&
+    ((seen.deathSuccesses ?? 0) !== (incoming.deathSuccesses ?? 0) ||
+      (seen.deathFailures ?? 0) !== (incoming.deathFailures ?? 0))
+  );
 }
 
 /** The HP bar's fill, 0 to 100. */
@@ -60,16 +79,39 @@ export function hitPointsPercent(v: Pick<VitalsVm, 'hitPointsCurrent' | 'hitPoin
   return Math.max(0, Math.min(100, (v.hitPointsCurrent / v.hitPointsMax) * 100));
 }
 
+/** The successes that stabilize a character, and the failures that leave it dying (SRD 5.1). */
+const DEATH_SAVE_GOAL = 3;
+
+export interface HitPointsState {
+  readonly label: string;
+  readonly tone: 'danger' | 'pending' | 'neutral';
+  /** "1 sucesso, 2 falhas", beside "Inconsciente" while the character has marks. */
+  readonly counts?: string;
+}
+
 /**
- * The word for the master's party row, or `null`: "Inconsciente" at 0 HP,
- * "Abaixo da metade" when current × 2 < max (both proposals of the design,
- * README-A). A word, never a colour alone.
+ * The word for how a character is, or `null`: at 0 HP "Estável" at three successes, "Morrendo · 3 falhas" at three
+ * failures for the master alone, else "Inconsciente" with its death save counts; "Abaixo da metade" when
+ * current × 2 < max (a proposal of the design, README-A). A word, never a colour alone.
  */
 export function hitPointsState(
-  v: Pick<VitalsVm, 'hitPointsCurrent' | 'hitPointsMax'>,
-): { label: string; tone: 'danger' | 'pending' } | null {
+  v: Pick<VitalsVm, 'hitPointsCurrent' | 'hitPointsMax' | 'deathSuccesses' | 'deathFailures'>,
+  reader: 'master' | 'player',
+): HitPointsState | null {
   if (v.hitPointsMax > 0 && v.hitPointsCurrent === 0) {
-    return { label: 'Inconsciente', tone: 'danger' };
+    const successes = v.deathSuccesses ?? 0;
+    const failures = v.deathFailures ?? 0;
+    if (successes >= DEATH_SAVE_GOAL) {
+      return { label: 'Estável', tone: 'neutral' };
+    }
+    if (failures >= DEATH_SAVE_GOAL && reader === 'master') {
+      return { label: `Morrendo · ${failures} falhas`, tone: 'danger' };
+    }
+    return {
+      label: 'Inconsciente',
+      tone: 'danger',
+      ...(successes || failures ? { counts: countsSentence(successes, failures) } : {}),
+    };
   }
   if (v.hitPointsCurrent * 2 < v.hitPointsMax) {
     return { label: 'Abaixo da metade', tone: 'pending' };

@@ -78,7 +78,7 @@ export class ReactionFlow {
   readonly held: HeldRollController;
   /** The answer whose Counterspell check waits on the question, to show its result once the question is answered. */
   private heldAnswer: ReactionAnswer | null = null;
-  /** The d4 an effect adds to the typed saving throw (Bênção, Perdição): asked when the server says the roll takes them. */
+  /** The d4 an effect adds to the typed saving throw (Bênção, Perdição): of the effects sent, or as a refusal says. */
   readonly extra = new ExtraDiceState();
   /** What the answer did, once the server told it. */
   readonly answered = signal<Answered | null>(null);

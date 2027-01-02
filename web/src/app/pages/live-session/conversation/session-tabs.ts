@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { WAIT_WORDS } from '../../../core/combat/waiting-question';
 import { unreadWords } from './unread-notice';
 
 export type SessionTab = 'scene' | 'sheet' | 'group' | 'chat';
@@ -21,7 +22,12 @@ const BADGE_MAX = 99;
   imports: [RouterLink],
   template: `
     <nav class="tabs" aria-label="Seções da sessão">
-      <button type="button" class="tab" [attr.aria-current]="tab() === 'scene' ? 'true' : null" (click)="choose.emit('scene')">{{ sceneLabel() }}</button>
+      <button type="button" class="tab" [class.tab--words]="waits()" [attr.aria-current]="tab() === 'scene' ? 'true' : null" [attr.aria-label]="sceneName()" (click)="choose.emit('scene')">
+        {{ sceneLabel() }}
+        @if (waitWord(); as word) {
+          <span class="tab__badge tab__badge--wait" aria-hidden="true">{{ word }}</span>
+        }
+      </button>
       @if (master()) {
         <button
           type="button"
@@ -64,6 +70,8 @@ export class SessionTabs {
   readonly sheetLink = input.required<readonly string[]>();
   /** The first tab's word: "Cena", or "Combate" while the master's combat is on. */
   readonly sceneLabel = input('Cena');
+  /** What the table waits of the player: the amber pill under the first tab's word. */
+  readonly waits = input<keyof typeof WAIT_WORDS | null>(null);
   /** The second tab's word: "Ficha" for a player, "Grupo" for the master's combat (a link to the campaign page, where the party is). */
   readonly sheetLabel = input('Ficha');
   /** "Ficha" opens the player's panel inside the session instead of leaving for a page. */
@@ -77,6 +85,14 @@ export class SessionTabs {
   protected readonly badge = computed(() =>
     this.unread() > BADGE_MAX ? `${BADGE_MAX}+` : String(this.unread()),
   );
+  protected readonly waitWord = computed(() => {
+    const waits = this.waits();
+    return waits ? WAIT_WORDS[waits] : '';
+  });
+  protected readonly sceneName = computed(() => {
+    const word = this.waitWord();
+    return word ? `${this.sceneLabel()}, ${word.toLowerCase()}` : null;
+  });
   protected readonly groupName = computed(() => {
     const n = this.groupCount();
     return n > 0

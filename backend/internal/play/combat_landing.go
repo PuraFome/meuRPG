@@ -244,11 +244,11 @@ func (s *Service) publishVitals(ctx context.Context, campaignID string, v *playv
 }
 
 // vitalsHint is the hint that v changed, for the master and the character's player.
-func vitalsHint(v *playv1.CharacterVitals) live.Event {
+func vitalsHint(v *playv1.CharacterVitals, corrected ...bool) live.Event {
 	return live.Event{
 		Audience: vitalsAudience(v),
 		Message: &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_VitalsChanged_{
-			VitalsChanged: &playv1.WatchGameSessionResponse_VitalsChanged{Vitals: v},
+			VitalsChanged: &playv1.WatchGameSessionResponse_VitalsChanged{Vitals: v, Corrected: slices.Contains(corrected, true)},
 		}},
 	}
 }

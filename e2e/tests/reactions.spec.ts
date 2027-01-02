@@ -2,6 +2,7 @@ import { expect, type Browser, type BrowserContext, type Page } from '@playwrigh
 import { test } from './diagnostics';
 
 import { attackCombatSquares, beginAttackCombatRPC, combatRPC, getEncounterRPC, pensantusCasting, tableForCombat, type CombatTable } from './combat-support';
+import { addEffectRPC } from './effects-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { callRPC, newSignedInContext, viaTargetList } from './support';
 import { setTableRulesRPC } from './table-rules-support';
@@ -284,18 +285,25 @@ test(
 );
 
 test(
-  'o d20 digitado no teste de concentração fica quando chega um ataque de oportunidade, que abre depois da resposta',
-  { tag: ['@PM-04', '@RN-31'] },
+  'o d20 e o d4 da Bênção são digitados juntos no teste de concentração e ficam quando chega um ataque de oportunidade, que abre depois da resposta',
+  { tag: ['@PM-04', '@RN-22', '@RN-31'] },
   async ({ browser }) => {
     test.setTimeout(240_000);
     const { m, p, campaignId, done } = await reactionTable(browser, 'Pergunta na fila', false, { ...attackCombatSquares, 'Capitão Goblin': [6, 7] });
     try {
       await openSessionPage(m, campaignId);
       await openSessionPage(p, campaignId);
+      const begun = await getEncounterRPC(m, campaignId);
+      await addEffectRPC(m, campaignId, begun.id, 'spell:bless', [begun.combatants.find((c) => c.label === 'Pensantus')!.id]);
       await hurtTheConcentrating(m, p, campaignId);
       const save = p.getByRole('alertdialog', { name: /^Concentração em risco: teste de resistência de Constituição/ });
+      await expect(save.getByText(/^Seu modificador: [+−]\d+\.$/)).toBeVisible();
+      const said = await save.getByText(/^Seu modificador/).innerText();
+      const modifier = Number(said.replace('−', '-').match(/[+-]\d+/)![0]);
       await save.getByRole('button', { name: 'Digitar o resultado' }).click();
-      const typed = save.locator('input:not([type=radio])');
+      // Both dice are on the sheet at once, the d4 under the name of what gives it.
+      await save.getByLabel('Resultado do d4 (Bênção)').fill('3');
+      const typed = save.getByLabel(/Role 1d20 para o teste de resistência/);
       await typed.fill('14');
 
       // The Capitão walks out of Pensantus's reach: the offer reaches the player while the save still asks.
@@ -308,8 +316,9 @@ test(
       await expect(offer).toHaveCount(0);
       await expect(p.getByRole('alertdialog')).toHaveCount(1);
 
-      // The answer given, the offer opens.
-      await save.getByRole('button', { name: 'Confirmar 14' }).click();
+      // One answer with both dice, and the offer opens.
+      // The button reads the total, the d4 counted.
+      await save.getByRole('button', { name: `Confirmar ${14 + modifier + 3}`, exact: true }).click();
       await expect(offer).toBeVisible();
       await expect(save).toHaveCount(0);
       await expect(p.getByRole('alertdialog')).toHaveCount(1);

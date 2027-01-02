@@ -72,3 +72,31 @@ func TestBeastDamageRequestSharesTheBlow(t *testing.T) {
 		}
 	}
 }
+
+func TestHitPointsSayWhatMoved(t *testing.T) {
+	t.Parallel()
+	of := func(hp, temp, top, beast int32) *playv1.CharacterVitals {
+		v := &playv1.CharacterVitals{HitPointsCurrent: hp, HitPointsTemporary: temp, HitPointsMax: top}
+		if beast >= 0 {
+			v.WildShape = &playv1.WildShapeState{HitPointsCurrent: beast}
+		}
+		return v
+	}
+	was := NumbersOf(of(20, 3, 30, 11)).HitPoints()
+	for _, tc := range []struct {
+		name string
+		now  *playv1.CharacterVitals
+		want bool
+	}{
+		{"the same", of(20, 3, 30, 11), false},
+		{"current", of(19, 3, 30, 11), true},
+		{"temporary, upwards", of(20, 5, 30, 11), true},
+		{"maximum alone", of(20, 3, 35, 11), true},
+		{"the beast's", of(20, 3, 30, 4), true},
+		{"the form ended", of(20, 3, 30, -1), true},
+	} {
+		if got := NumbersOf(tc.now).HitPoints() != was; got != tc.want {
+			t.Errorf("%s: moved = %t, want %t", tc.name, got, tc.want)
+		}
+	}
+}

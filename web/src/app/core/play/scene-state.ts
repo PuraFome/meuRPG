@@ -235,7 +235,7 @@ function joinedByThemselves(prev: OpenSceneInfo, next: OpenSceneInfo): string[] 
 }
 
 /** The same opening of the same scene (closing and opening it again is another). */
-function sameScene(a: OpenSceneInfo, b: OpenSceneInfo): boolean {
+export function sameScene(a: OpenSceneInfo, b: OpenSceneInfo): boolean {
   return (
     a.pointId === b.pointId &&
     a.openedAt?.seconds === b.openedAt?.seconds &&

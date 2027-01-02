@@ -15,6 +15,33 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 ## The turn
 
 - **Order and turn card:** the player's turn is a 2 px `accent` frame: the token, "Sua vez, Pensantus", "Rodada 3 · Emboscada na estrada · em seguida: Toren" and one line of the character's own numbers ("PV 23 de 23 · CA 12 · 1º ○○○● 2º ○○": hit points, armor class and the slots; never another creature's numbers, RN-20). Off turn the card says whose turn it is and who comes next.
+- **Temporary hit points** are words apart from the hit points, never in the sum, and only while there are some.
+  The player's vitals in a fight have the tag "+8 temporários" under the bar, and under the two reserves of a beast form.
+  On the own turn the card's line of numbers has "+8 temporários" after the hit points.
+  The master's order row has "+8 temp." before "24/24", and open it reads "CA 12 · 24 de 24 PV · 8 temporários".
+  The master's card "Vez do Pensantus" has a line in the tile of the hit points.
+  Another player sees nothing of them.
+- **The player's own block** (`app-own-numbers`): off the turn the card has the hit points, the temporary ones, the armor class and the slots.
+  Under 1024 px it is 78 px high in every state, and the slots take the card's whole width; from 1024 px it is one row of 20 px.
+  For 8 seconds after a hit its sentence takes the place of the armor class and the slots.
+- **On the own turn** the line of numbers wraps as its numbers need.
+  A hit stands beside the hit points, over the temporary ones, the armor class and the slots, and the line keeps its height.
+  A "+N temporários" that the line has shown stays as "+0 temporários" when the last point goes, so nothing under the line moves.
+  It has a short form: "7 de dano do Lobo Sombrio", "7 de dano de alguém", "14 de dano de fogo", "ajuste do mestre".
+  Only the end of a long name is cut, and a screen reader gets the whole sentence.
+  From 1024 px the sentence takes the place of "Em seguida" on the turn's bar.
+- **With a creature's tab open** the character's line of numbers stands under the creature's card, on any turn.
+  The character's name stands right over it, in one line that ends with "…" when it does not fit, so the numbers are not read as the creature's.
+  It says a hit and a correction as on the own turn, for the same 8 seconds, and nothing on the page moves when they come or go.
+- **The master corrects the hit points:** "O mestre ajustou os seus PV." stands in the same place for 8 seconds.
+  The page reads it from the stream's message of the new numbers (`vitals_changed`, field `corrected`), so a message told again says nothing twice.
+- **The 8 seconds** count only while the page is visible, and a newer hit starts them again.
+- **A change of the hit points is said once:** by the card or, on "Ficha", by the strip; the vitals add only what those leave out.
+  The strip says no cure, so a cure that comes while the player is on "Conversa" is not said.
+- **The sentence of a hit** is said to the target's player.
+  With an attack roll it reads "O Goblin 1 acertou você: 5 de dano cortante."; a hidden attacker is "Alguém".
+  With no attack roll it names nobody: "Você levou 14 de dano de fogo.".
+  When the temporary hit points took some, it ends ", 8 nos PV temporários." or ", tudo nos PV temporários (resta 1).".
 - **A damage that waits** (`app-owed-damages`, `core/combat/owed-damage.ts`): the turn card says it above "Sua reação", at every width, a fallen or dead character's too, and a fallen character's on their own turn (there is no action banner then). With a creature's tab open the page draws the same notices under the creature's card, without the damages the creature's own banner already says, on any turn. One notice for each attack or cast ("Falta rolar o dano", "Arco longo em Goblin 2"), with one line for each target; a spell's damages are one notice by attacker and `cast_id`, or by attacker and spell when there is none (a zone's damage), and two damages on one target join their dice ("4d6 + 4d6"). A spell's line says the dice gathered ("Crescer Espinhos em Goblin 2: 6d4"); a creature's starts with its name ("Lobo 1: Mordida em Goblin 2"). A healing has its own notice and words ("Falta rolar a cura", "Rolar a cura"). The button opens the sheet at that damage and is off while the page is busy. With two or more buttons each has its own accessible name, starting with the words on it ("Rolar o dano: Arco longo em Goblin 2"; a creature's "Rolar o dano: Lobo 1", or "Lobo 1, Mordida em Goblin 2" when it has two). When the master took a part out, it asks for the sum again ("Digitar a soma"). Rolled on a player's character, it reads "Esperando o mestre aplicar 12 de dano" (or "de cura"), with no button. The character's notices come first, then each creature's, each list oldest first; a player with only a creature in the fight still reads the creature's. A target the page does not have gets no line. The region is a `role="status"` even when empty. A character who is up on their own turn reads nothing of their own there: the banner of the actions says it.
   The notices of their creatures show on that turn too, under the turn bar from 1024 px, and in the turn card under 1024 px.
   A creature of theirs that left the fight keeps its damage in this notice ("Mordida em Goblin 1", no creature's name), on their own turn too; the sheet it opens says only the attack's name and the target.
@@ -54,6 +81,19 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   It holds a "Perguntar" radiogroup of three 44 px rows, the switch "Também nas jogadas de aliados" with "Vale só para este combate." and one `role="status"` line.
   There is no "Salvar": each change calls `SetCuttingWords` with only what changed, shows at once, and the sheet is `aria-busy` with "Salvando..." until the answer.
   A refusal puts the control back and shows a danger notice at the top with the value it went back to.
+- **How long a refusal stays** (`CombatCalls.follow`, every viewer): the notice at the top stays until another call of the screen answers, the turn passes, or the fight ends or is another.
+  Every sentence of that notice is said through `CombatCalls.say`, why a drag stopped at a door included.
+  The turn is the one the page shows after the refusal's own read of the combat.
+  "Ainda falta rolar ou aplicar o dano do ataque antes de passar o turno." also goes when a damage that the page showed is over, whoever applied it.
+  If the page never showed one, it stays.
+  The initiative card and the "Mover" page drop their copy with it.
+- **An offer left without an answer** (`app-combat-view`, `data-testid="rider-gone"`): the pushes, pulls and effects that went with the turn share one notice at the top, with one "Entendi".
+  "A vez passou. Ficou sem resposta: Onda de Choque em Goblin 1.", or "Ficaram sem resposta: A em B, C em D."
+  It names what fits in two lines of a phone, at least one, and counts the rest ("e mais 2").
+  One that stopped counting within its turn reads "X não vale mais." in the same notice; when it does not fit after the unanswered ones it reads "Outra não vale mais." ("Outras 2 não valem mais.").
+  It stays through the turn that follows the one it came in and goes with the one after; another lapse joins it and starts that again.
+  A joint turn counts once: neither its members arriving after the turn nor one of them ending their part is another turn.
+  If it leaves by itself with the focus inside, the focus goes where "Entendi" sends it.
 - **Turn alert** (`core/combat/turn-alert.ts`): when the turn passes to a combatant the player plays, the screen warns once: vibration where the browser has it, a two-note Web Audio chime (only after the first tap on the page), a 0.5 s shake of the turn panel (`.mr-nudge`) and, while the tab is hidden, the title "● Sua vez · MeuRPG". It never fires on page load, on a repeated stream update, or for the master's or an NPC's turn. Under reduced motion the shake is a still 2 px outline. The switch "Avisar na minha vez (som e vibração)" turns off sound and vibration only and is kept in memory.
 - **Master's nudge:** "Chamar a atenção" (`app-nudge-button`) fires the alert on one player's screen and shows "O mestre está chamando você." (`app-calling-notice`), which leaves by itself after 10 s.
 - **Joint turn:** combatants with the same initiative play one turn. The "Turno conjunto" box is a 1.5 px `control-line` frame (never a side stripe); each member shows "Ainda age" or "Encerrou" as icon and word; each player ends their own part ("Encerrar a minha parte", outlined, asks in place and names any beam, strike or attack of the action still to make before what is left, and a tap while the turn's options are read again is kept, with the button off and `aria-busy`, and asks once they are fresh; a confirmation made meanwhile is kept and ends the part once they are read, whatever they say is left); there is no "end the group's turn". The combat bar keeps "Próximo turno" in its place, dashed and `aria-disabled`, with the reason "Cada um encerra a parte no painel Turno" under it, on the desktop bar and the phone's pinned bar, so "Encerrar combate" never moves into its spot.
@@ -185,7 +225,30 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 **The sheets of a fight** (attack, cast, table action, reaction and the rest, the player's and the master's, `shared/sheet/fight-sheets.ts`):
 
 - One closes when its fight ends or another fight is on screen, also with an answer on its way; the answer, when it arrives, opens nothing, throws no dice and does not change the fight on screen, and the result is in the log.
-- A change inside the same fight closes none.
+- On the master's page, also while he acts for a character, a change inside the same fight closes none.
+- On a player's page, one also closes when the turn it was opened for passes.
+- The turn is that of anyone the player plays, their character or a creature of theirs; in a joint turn it ends with their part.
+- An undo that gives the turn back closes none and says nothing, and a sheet that says what the master undid stays until the person closes it.
+- One opened off turn waits for the player's own turn and closes after it passes.
+- One with something still to send closes, and the page says "A vez passou." in the notice of the offers left without an answer (`rider-gone`), with its "Entendi" and its life.
+- With offers left too, one sentence follows the other: "A vez passou. Ficou sem resposta: ...".
+- The server's word about a window is not touched.
+- A die's face typed and not sent goes with the sheet.
+- One stays while its request is on the way, while a held d20 asks, while a cast or a contest waits for the other side or while its damage is still to roll.
+- A damage the master rolls, applies or discards is no longer waited for.
+- With nothing left to read when that is settled (the damage is the master's now, the question is gone, the wait ended), it closes if its turn has passed.
+- One that shows its result closes with the turn that showed it and says nothing.
+- What an attack or a spell spent ("Sua ação foi usada.", "Sua reação foi usada.") stays as it was told when the turn passes.
+- A result that comes after its turn passed stays to be read, and closes with the turn that is on screen when it comes.
+- A window or an offer (a reaction, an opportunity attack, a readied action, a saving throw, a contest to answer) is not ended by the turn while it asks.
+- Its result closes with the turn that showed it.
+- The answer to a save at a turn's end lets that turn pass, so its result closes with the turn that follows.
+- A spell's description goes with the sheet under it; opened from the page it is not ended by the turn.
+- "Ver pelos olhos", in a fight, stands as the other sheets that send one thing: it waits for its request, else it closes with its turn.
+- "Palavras de Interrupção" is not ended by the turn.
+- The attack's and the spell's result keep the words they were first shown with.
+- What befalls the target later does not change them.
+- The same answer's damage and held roll are still added to the result.
 - The log, the XP and the highlights are not sheets of a turn and stay.
 
 **What an area did at the change of turn** (RN-37) is told on the master's page, in sight under every tab.
@@ -389,6 +452,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A row of "Magias" still opens the spell's sheet, where a spell that rolls to hit waits for the options too.
   When the screen holds another creature's options (the master's, once the turn went on), a sheet keeps the last ones it read, says "A vez passou. Feche a folha e abra de novo." and sends nothing, but for the cast sheet of a spell that does not roll to hit, which says nothing and still offers "Conjurar".
   It follows the options again when the turn comes back.
+  A player's sheet closes with its turn instead ("The sheets of a fight").
   On the "Agarrar" sheet, a maneuver that can no longer be used goes back to "Só agarrar" and to the list, where the golpes are, and the sheet says "O golpe escolhido não pode mais ser usado. Escolha outro."
   A target and a maneuver that go together are both said.
   "Escapar" stays possible while the server offers it.
@@ -400,6 +464,8 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   The block says "contra CA N" of the class the attack was compared with last: after Escudo, the raised one, whether it stopped the hit or not.
   A stopped attack says it only when it is higher than the total, so a Parry's says none.
   The log adds "(CA N)" after "o Escudo Arcano segurou" only when N is higher than the attack's total, so a Parry's line has no class.
+  After applying on a player's character, the sentence says what the temporary hit points took and how many are left: "Dano de 12 aplicado, 8 nos PV temporários. Pensantus: 20 de 24 PV · sem temporários.".
+  A trap's damage applied in a fight says it too: "Dano de 5 aplicado a Toren, tudo nos PV temporários (restam 3).".
   While a save or a reaction holds the damage, "Aplicar" is off, keeps the focus, and the line under it says whom it waits for ("Espere o teste de concentração de Lira.").
   A rolled damage that would kill a player's character outright (RN-03, `instant_death`) carries the "Morte instantânea" mark (`app-instant-death-mark`) between the hit points line, or the typed field, and the buttons: a danger notice with `skull`, what is left over against the maximum, and what "Aplicar" does.
   The amount it reads is the one on "Aplicar", worked out again from the steps when the master ignores a resistance, vulnerability, immunity or reduction (`amountIgnoring`); the server's number is the one that lands.
@@ -417,6 +483,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   Under a step of a row that waits is the tick of the card of one damage ("Ignorar a resistência", a vulnerability, an immunity or a reduction too), for that target alone: its number, its hit points after, "Aplicar só em X" and "Aplicar nos N" follow it, and the bar does not.
   The row's ⋮ offers "Aplicar só em Brisa", "Aplicar outro valor em Brisa" and "Não aplicar em Brisa".
   A row that is done says "39 aplicado" or "não aplicado", and the focus goes to the next row's ⋮.
+  When the temporary hit points took some, a line of the row says "8 nos PV temporários" or "tudo nos PV temporários".
   Its steps leave out the ones the master ignored.
   "Voltar" returns the focus to the button that opened the question or the field.
   The buttons that give a reason for being off do nothing when pressed.

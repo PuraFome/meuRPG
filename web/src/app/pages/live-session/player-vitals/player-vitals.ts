@@ -43,7 +43,8 @@ import { openHitDice } from '../hit-dice-sheet/hit-dice-sheet';
 import { PrepareNotice } from '../prepare-notice/prepare-notice';
 import { WildPools } from '../../../shared/wild-shape/wild-pools';
 import { PlayerSheetVm, VitalsVm } from '../../../core/play/live-session.types';
-import type { OwnHit } from '../../../core/combat/own-hit';
+import type { SaidElsewhere } from '../../../core/combat/hit-news';
+import { type OwnHit, ownHitSentence } from '../../../core/combat/own-hit';
 import { SlotDots } from '../../../shared/slot-dots/slot-dots';
 import {
   betterArmorClass,
@@ -51,7 +52,9 @@ import {
   hitPointsPercent,
   slotLevelLabel,
   slotRowLabel,
+  hitPointsState,
 } from '../../../core/play/vitals';
+import type { OwnFight } from '../own-fight';
 
 /** How long "Acordado · testes contra a morte zerados" stays under the cards. */
 const WOKE_NOTICE_MS = 30000;
@@ -105,7 +108,7 @@ export class PlayerVitals {
   readonly armorClassBonus = input<number | null>(null);
   /** The Escudo Arcano is up (`arcaneShieldUp`); `null` outside a combat, which is not the shield ending. */
   readonly arcaneShield = input<boolean | null>(null);
-  /** The death saves of the player's own combatant while a combat runs; `null` without one (the pill then says only "Inconsciente"). */
+  /** The death saves of the player's own combatant while a combat runs; `null` without one (the vitals then give the word and the counts). */
   readonly ownDeathSaves = input<{ successes: number; failures: number } | null>(null);
 
   /** Whether it is the character's own turn in the combat: the death save is rolled then (SRD 5.1), so off turn the card says so. */
@@ -114,6 +117,8 @@ export class PlayerVitals {
   readonly combatStatus = input(0);
   /** Whether the character is among the combatants. */
   readonly inCombat = input(false);
+  /** The running fight the character is in: hit dice are for between fights, so their button is not drawn. */
+  readonly fight = input<OwnFight | null>(null);
   /** The states that are on, each with the rounds left in words ("2 rodadas"; nothing for one that lasts until it ends). */
   protected readonly states = computed(() =>
     (this.vitals().states ?? []).map((s) => ({
@@ -187,10 +192,15 @@ export class PlayerVitals {
   protected readonly exhaustionLabel = exhaustionLabel;
   /** At 0 hit points in the character's own shape: "Inconsciente" and the death save counts. */
   protected readonly down = computed(() => this.vitals().hitPointsCurrent <= 0);
-  /** "1 sucesso, 1 falha", or empty when no combat tells the counts. */
+  /** The word at 0 hit points. While a combat tells the counts it stays "Inconsciente"; after it, the vitals say. */
+  protected readonly downState = computed(() => {
+    const state = this.ownDeathSaves() ? null : hitPointsState(this.vitals(), 'player');
+    return state ?? { label: 'Inconsciente', tone: 'danger' as const };
+  });
+  /** "1 sucesso, 1 falha": the combat's while it runs, else the vitals'; empty without marks. */
   protected readonly deathSaves = computed(() => {
     const s = this.ownDeathSaves();
-    return s ? countsSentence(s.successes, s.failures) : '';
+    return s ? countsSentence(s.successes, s.failures) : (this.downState().counts ?? '');
   });
   /** Ajuda raised the hit points of a character at 0: it is awake and the death saves are cleared, for a while. */
   protected readonly woke = signal(false);
@@ -284,6 +294,11 @@ export class PlayerVitals {
   });
 
   protected readonly slotRowLabel = slotRowLabel;
+  /** "+8 temporários" under the bar, in a fight only and while there are some (outside it the card has their tile). */
+  protected readonly temporaryTag = computed(() => {
+    const n = this.vitals().hitPointsTemporary;
+    return this.compact() && n > 0 ? `+${n} temporários` : '';
+  });
 
   /** "1º nível" as the card reads it: "1º" (the row's name for a screen reader keeps the whole). */
   protected levelShort(label: string): string {
@@ -295,6 +310,8 @@ export class PlayerVitals {
   protected readonly announcement = signal('');
   /** The latest attack that hurt this character, from the combat log (`null` outside a combat or without one). */
   readonly lastHit = input<OwnHit | null>(null);
+  /** What else says the change in a fight, so it is said once. */
+  readonly saidElsewhere = input<SaidElsewhere>(false);
   private hitStarted = false;
   private hitSeen = '';
   private hitSeenAt = 0;
@@ -337,10 +354,13 @@ export class PlayerVitals {
         hit && hit.id !== this.hitAnnounced && this.changedAt - this.hitSeenAt < HIT_WINDOW_MS;
       if (hit && fresh) {
         this.hitAnnounced = hit.id;
-        this.announcement.set(`${hit.text} ${numbers}`);
+        this.sayHit(hit, v.hitPointsTemporary, numbers);
         return;
       }
-      this.announcement.set(`O mestre ajustou: ${numbers}`);
+      const elsewhere = untracked(() => this.saidElsewhere());
+      this.announcement.set(
+        elsewhere === 'card' ? '' : elsewhere ? numbers : `O mestre ajustou: ${numbers}`,
+      );
     });
     // The log can arrive after the hit points: the adjustment just announced was the attack's damage.
     effect(() => {
@@ -358,9 +378,17 @@ export class PlayerVitals {
       this.hitSeenAt = Date.now();
       if (hit.id !== this.hitAnnounced && this.hitSeenAt - this.changedAt < HIT_WINDOW_MS) {
         this.hitAnnounced = hit.id;
-        this.announcement.set(`${hit.text} ${this.numbers}`);
+        const left = untracked(() => this.vitals()).hitPointsTemporary;
+        this.sayHit(hit, left, this.numbers);
       }
     });
+  }
+
+  private sayHit(hit: OwnHit, temporaryLeft: number, numbers: string): void {
+    const elsewhere = untracked(() => this.saidElsewhere());
+    const full = `${ownHitSentence(hit, temporaryLeft)} ${numbers}`;
+    // Beside the bar, which says only the sentence, the numbers are said here.
+    this.announcement.set(!elsewhere ? full : elsewhere === 'bar' ? numbers : '');
   }
 
   /** From 0 to above 0 while Ajuda is on: the "Acordado" pill, for WOKE_NOTICE_MS; back to 0 or no Ajuda clears it. */

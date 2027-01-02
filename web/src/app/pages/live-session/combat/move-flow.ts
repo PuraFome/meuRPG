@@ -269,10 +269,7 @@ export class MoveFlow {
           if (forced && !this.space.squeezed()) {
             this.forcedNote.set(forcedText(c.label));
           }
-          const said = stoppedText(res);
-          if (said) {
-            calls.error.set(said);
-          }
+          void calls.say(stoppedText(res));
         },
         failed: (saved, err) => {
           if (legendary) {
@@ -285,14 +282,14 @@ export class MoveFlow {
           if (!forced && !legendary && this.over.offer(c, drop, err)) {
             return;
           }
-          if (!this.space.refuse(e, c, drop, err)) {
-            calls.error.set(
-              fearRefusal(err, e) ||
-                creatureRefusal(err, c) ||
-                combatErrorMessage(err, 'mover o token'),
-            );
-          }
-          void calls.refreshAfter(err);
+          void calls.say(
+            this.space.refuse(e, c, drop, err)
+              ? ''
+              : fearRefusal(err, e) ||
+                  creatureRefusal(err, c) ||
+                  combatErrorMessage(err, 'mover o token'),
+            err,
+          );
         },
       },
     );
@@ -420,8 +417,8 @@ export class MoveFlow {
       }
       return true;
     } catch (err) {
-      calls.error.set(this.release.refusedAsClosed(err) ? '' : this.release.refusal(err, from));
-      await calls.refreshAfter(err);
+      const words = this.release.refusedAsClosed(err) ? '' : this.release.refusal(err, from);
+      await calls.say(words, err);
       return false;
     } finally {
       calls.busy.set(false);

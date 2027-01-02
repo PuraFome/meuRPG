@@ -18,7 +18,13 @@ import { combatant, encounter, reactionWindow, spellZone } from './combat-testin
 import { ContestPurpose, ContestStatus } from '../../../gen/meurpg/play/v1/contest_types_pb';
 import { contestView } from './contest-testing';
 import { sheetWindow } from './reactions';
-import { contestQuestion, contestsMayAsk, waitingQuestion } from './waiting-question';
+import {
+  contestQuestion,
+  contestsMayAsk,
+  pageQuestion,
+  tableWaits,
+  waitingQuestion,
+} from './waiting-question';
 
 const plain = (s: string) => s.replace(/\u00a0/g, ' ');
 
@@ -340,5 +346,61 @@ describe('the answer to a grapple or a shove', () => {
       title: 'Empurrar o Goblin 1',
       line: 'Você venceu a disputa. Escolha o que fazer com o Goblin 1.',
     });
+  });
+});
+
+const toren = combatant({ id: 'them', label: 'Toren' });
+const fight = (over: object = {}) =>
+  encounter({
+    status: EncounterStatus.ACTIVE,
+    combatants: [lyra, toren],
+    currentCombatantId: 'them',
+    ...over,
+  } as never);
+
+describe('what waits for the player on the session page', () => {
+  const held = { holdId: 'h1', attackKey: 'a', question: { case: 'die', value: { sides: 8 } } };
+
+  it('is the window, then the held roll of their own sheets', () => {
+    const me = combatant({ id: 'me', label: 'Lyra', mine: true, heldRollOffer: held as never });
+    const e = fight({ combatants: [me, toren] });
+    expect(pageQuestion(e, [])).toMatchObject({ title: 'Usar a Inspiração de Bardo (d8)?' });
+    expect(pageQuestion(fight(), [])).toBeNull();
+  });
+
+  it('is never another player\u2019s window, the master\u2019s check or a contest between others', () => {
+    const theirs = win(
+      'shield',
+      { spellNamePt: 'Escudo Arcano', slots: [] },
+      {
+        reactorId: 'them',
+        forYou: false,
+      },
+    );
+    const e = fight({ reactionWindows: [theirs], reactionWait: { label: 'Toren' } });
+    const between = contestView({ youAnswer: false, youChoose: false });
+    expect(pageQuestion(e, [between])).toBeNull();
+  });
+
+  it('is a question before the turn, and neither while its sheet is on screen', () => {
+    const question = { icon: 'x', title: 't', line: 'l' };
+    const mine = fight({ currentCombatantId: 'me' });
+    expect(tableWaits(mine, question, false)).toBe('question');
+    expect(tableWaits(mine, question, true)).toBe('turn');
+    expect(tableWaits(mine, null, false)).toBe('turn');
+    expect(tableWaits(fight(), question, true)).toBeNull();
+    expect(tableWaits(null, null, false)).toBeNull();
+  });
+
+  it('is nothing once the fight is over, even with a question that was never answered', () => {
+    const question = { icon: 'x', title: 't', line: 'l' };
+    const over = fight({ status: EncounterStatus.ENDED, currentCombatantId: 'me' });
+    expect(tableWaits(over, question, false)).toBeNull();
+  });
+
+  it('is not the turn of somebody whose part of a joint turn ended', () => {
+    const done = combatant({ id: 'me', label: 'Lyra', mine: true, turnPartEnded: true });
+    const e = fight({ combatants: [done, toren], turnGroupIds: ['me', 'them'] });
+    expect(tableWaits(e, null, false)).toBeNull();
   });
 });

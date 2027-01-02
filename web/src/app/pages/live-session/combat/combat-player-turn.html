@@ -53,7 +53,23 @@
       (asked)="r.partAsking.set($event)"
       (endPart)="r.endTab(ct)"
     />
-    <!-- The turn panel is not drawn here, so the damages that wait are said under the creature's card. -->
+    <!-- The turn panel is not drawn here, so the character's line, which says a hit, and the damages that wait are said under the creature's card. -->
+    @if (own(); as me) {
+      <div>
+        <!-- For the eye alone: under a creature’s card it says whose the numbers are. -->
+        <b class="player__name" aria-hidden="true" data-testid="numbers-of">{{ me.label }}</b>
+        <app-own-numbers
+          role="status"
+          aria-atomic="false"
+          [own]="me"
+          [armorClass]="r.armorClass()"
+          [slots]="r.ownSlots()"
+          [hitPoints]="r.ownHitPoints()"
+          [hurt]="r.state().hurt()"
+          [says]="r.state().numbersSaid"
+        />
+      </div>
+    }
     <app-owed-damages [notices]="tabOwed()" [joined]="own()" [bannered]="bannered()" [busy]="r.busy()" (roll)="r.rollOwed($event)" />
   } @else {
     <app-turn-panel
@@ -73,6 +89,8 @@
       [waiting]="r.waiting()"
       [moveNote]="r.moves.moveNote()"
       [trapNote]="r.trapNote()"
+      [hurt]="r.state().hurt()"
+      [numbersSaid]="r.state().numbersSaid"
       [concentration]="r.ownConcentration()"
       [theatre]="r.theatre()"
       [orderBelow]="r.orderBelow()"

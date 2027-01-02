@@ -48,6 +48,7 @@ import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import type { CastMapData } from '../cast-sheet/cast-sheet';
 import { CastTargets } from '../cast-sheet/cast-targets';
 import { MoveSummary } from './move-summary';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the move picker of a zone. */
 export interface ZoneMoveSheetData {
@@ -241,6 +242,10 @@ export class ZoneMoveSheet {
   });
 
   constructor() {
+    sheetSends(
+      () => this.busy(),
+      () => this.close(),
+    );
     effect(() => this.sheet.lock(this.busy()));
     // The combat changed under the sheet, or the screen became or stopped being a phone's: the square is asked about again.
     effect(() => {

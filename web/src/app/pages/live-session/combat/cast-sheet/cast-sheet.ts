@@ -102,6 +102,7 @@ import { DamageTypePicker } from './damage-type-picker';
 import { MetamagicPicker } from './metamagic-picker';
 import { SculptPicker } from './sculpt-picker';
 import { TableOptionPicker } from './table-option-picker';
+import { castStands } from './cast-standing';
 
 export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types';
 
@@ -352,6 +353,7 @@ export class CastSheet {
   );
 
   constructor() {
+    castStands(this.s, this.damage, this.waiting, this.notice, () => void this.close());
     void this.mark?.enter();
     // Esc, the backdrop or a swipe close the sheet without "Voltar": the mark still comes off, unless the window is gone or the cast was made.
     this.destroyRef.onDestroy(() => {

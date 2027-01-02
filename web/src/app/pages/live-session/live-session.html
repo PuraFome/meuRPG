@@ -220,7 +220,7 @@
           (doorOpened)="toasts.push('door_open', 'Você abriu a porta.', 'Ela aparece aberta no mapa.')"
         >
           @if (state.ownVitals(); as v) {
-            <app-player-vitals [vitals]="v" [sheet]="state.ownSheet()" [beastAc]="state.beastAc()" [campaignId]="state.campaignId()" [armorClassBonus]="view.ownArmorBonus()" [arcaneShield]="view.ownArcaneShield()" [ownDeathSaves]="view.ownDeathSaves()" [onTurn]="view.ownTurn()" [lastHit]="view.ownHit()" [effectCards]="ownEffects.cards()" [conditionNames]="ownEffects.conditions()" [compact]="true" />
+            <app-player-vitals [vitals]="v" [sheet]="state.ownSheet()" [beastAc]="state.beastAc()" [campaignId]="state.campaignId()" [armorClassBonus]="view.ownArmorBonus()" [arcaneShield]="view.ownArcaneShield()" [ownDeathSaves]="view.ownDeathSaves()" [onTurn]="view.ownTurn()" [lastHit]="view.ownHit()" [saidElsewhere]="view.cardSaid()" [effectCards]="ownEffects.cards()" [conditionNames]="ownEffects.conditions()" [compact]="true" />
           }
           @if (state.isMaster() && !view.inTheatre() && view.fogMaster()) {
             <app-fog-master-panel
@@ -586,6 +586,7 @@
       <!-- The player's "Ficha" on a phone: a panel inside the session, the stream and the badges live while it is open (C6-09). -->
       @if (!state.isMaster() && slot.phone()) {
         <section class="sheet-view" [hidden]="!slot.sheetOpen()" aria-label="Ficha">
+          <app-table-strip [open]="slot.sheetOpen()" [state]="state" [combat]="combat" [waits]="waits()" (go)="goToTable($event)" />
           <ng-container [ngTemplateOutlet]="sheetPanel" />
         </section>
       }
@@ -623,7 +624,8 @@
           [unread]="conversation.unread()"
           [sheetLink]="slot.sheetLink()"
           [sheetPanel]="!state.isMaster()"
-          [sceneLabel]="state.isMaster() && view.combatOnScreen() ? 'Combate' : 'Cena'"
+          [sceneLabel]="(state.isMaster() ? view.combatOnScreen() : view.combatRunning()) ? 'Combate' : 'Cena'"
+          [waits]="waits()"
           [sheetLabel]="state.isMaster() ? 'Grupo' : 'Ficha'"
           [master]="state.isMaster()"
           [groupCount]="board.counts().castsWaiting"
@@ -702,7 +704,9 @@
       [bare]="playerRail()"
       [active]="slot.shown()"
       (back)="slot.choose('scene')"
-    />
+    >
+      <app-table-strip [open]="slot.chatOpen()" [state]="state" [combat]="combat" [waits]="waits()" (go)="goToTable($event)" />
+    </app-conversation>
   }
 </ng-template>
 
@@ -719,10 +723,12 @@
         [armorClassBonus]="view.ownArmorBonus()" [arcaneShield]="view.ownArcaneShield()"
         [ownDeathSaves]="view.ownDeathSaves()"
         [lastHit]="view.ownHit()"
+        [saidElsewhere]="view.sheetSaid()"
         [effectCards]="ownEffects.cards()"
         [conditionNames]="ownEffects.conditions()"
         [combatStatus]="combat.encounter()?.status ?? 0"
         [inCombat]="fights(v.characterId)"
+        [fight]="view.ownFight()"
         [diceMode]="state.campaign()?.diceMode ?? 1"
         [dicePreference]="state.campaign()?.dicePreference ?? 1"
         [foot]="false"
@@ -735,6 +741,7 @@
         [tick]="state.castsTick()"
         [diceMode]="state.campaign()?.diceMode ?? 1"
         [preference]="state.campaign()?.dicePreference ?? 1"
+        [fight]="view.ownFight()"
       >
         @if (state.playerSheet()?.revivify) {
           <button matButton="outlined" type="button" class="revivify" (click)="sheets.openRevivify()">

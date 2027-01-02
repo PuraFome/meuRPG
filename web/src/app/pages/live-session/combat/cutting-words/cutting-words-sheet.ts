@@ -14,6 +14,7 @@ import { CUTTING_WORDS_ASKS, CUTTING_WORDS_NAME } from '../../../../core/charact
 import type { CuttingWordsControl } from '../../../../core/combat/cutting-words-control';
 import { SwitchField } from '../../../../shared/form-fields/switch-field';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
+import { sheetStands } from '../../../../shared/sheet/turn-standing';
 
 /** What the settings sheet reads: the control, how to close it and whether it is the anchored panel or the phone's bottom sheet. */
 export interface CuttingWordsSheetData {
@@ -93,6 +94,8 @@ export class CuttingWordsSheet {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
+    // Nothing of the turn is in it.
+    sheetStands(() => 'apart');
     // A panel capped to a short screen scrolls inside: a status or a refusal that appears is brought into its view.
     let first = true;
     effect(() => {

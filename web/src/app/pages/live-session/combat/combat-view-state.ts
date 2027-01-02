@@ -16,7 +16,7 @@ import {
   DestroyRef,
   untracked,
 } from '@angular/core';
-import { FightSheets, fightOn } from '../../../shared/sheet/fight-sheets';
+import { FightSheets, fightOn, playerTurn } from '../../../shared/sheet/fight-sheets';
 import { MasterHides } from './contest-master/master-hides';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { CombatClient } from '../../../core/combat/combat-client';
@@ -185,11 +185,16 @@ export abstract class CombatViewStateDirective {
   protected readonly encounter = computed(() => this.state().shown());
   constructor() {
     effect(() => {
-      const fight = fightOn(this.encounter());
-      untracked(() => this.fightSheets.show(fight));
+      const e = this.encounter();
+      const fight = fightOn(e);
+      const turn = !this.isMaster() && e?.status === EncounterStatus.ACTIVE ? playerTurn(e) : null;
+      untracked(() => this.fightSheets.show(fight, turn, () => this.turnPassed()));
     });
     inject(DestroyRef).onDestroy(() => this.fightSheets.show(''));
   }
+
+  /** Says that a sheet with something unsent closed with its turn. */
+  protected abstract turnPassed(): void;
 
   /** The fight is on a map with no fog: the light does not count, and the master's roll mode picker says so. */
   private readonly combatFog = inject(CombatFog);
@@ -314,7 +319,7 @@ export abstract class CombatViewStateDirective {
   /** The player's own hit points, from its vitals (the form's pool in a form): the turn card and the order read them. */
   protected readonly ownHitPoints = computed(() => {
     const v = this.ownVitals();
-    return v ? vitalsPool(v) : null;
+    return v ? { ...vitalsPool(v), temporary: v.hitPointsTemporary } : null;
   });
   /** The player's own slots, for the rows above the spell list. */
   protected readonly ownSlots = computed(() => {

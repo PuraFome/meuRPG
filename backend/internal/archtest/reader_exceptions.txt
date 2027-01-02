@@ -432,7 +432,6 @@ internal/play/lasting_effects_view.go (*effectViewer).cardModifiers flag 1
 internal/play/lasting_effects_view.go (*effectViewer).clockText flag 2
 internal/play/lasting_effects_view.go (*effectViewer).conditionHidden flag 1
 internal/play/lasting_effects_view.go (*effectViewer).decorate flag 2
-internal/play/lasting_effects_view.go (*effectViewer).decorateCard flag 1
 internal/play/lasting_effects_view.go (*effectViewer).labelFor flag 1
 internal/play/lasting_effects_view.go (*effectViewer).readsEffect flag 1
 internal/play/lasting_effects_view.go (*effectViewer).readsSpent flag 1

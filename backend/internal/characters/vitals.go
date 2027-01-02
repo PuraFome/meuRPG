@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
@@ -210,6 +211,8 @@ func vitalsToProto(row vitalsRow, m vitalsMax) *playv1.CharacterVitals {
 	if row.HitPointsCurrent != nil {
 		v.HitPointsCurrent = min(*row.HitPointsCurrent, v.HitPointsMax)
 	}
+	v.DeathSuccesses, v.DeathFailures = conv.OrZero(row.DeathSuccesses), conv.OrZero(row.DeathFailures)
+	countsOnlyAtZero(v)
 	// The hit dice spent, by size: the sum is the count the older clients read.
 	spent := hitDiceUsedOf(row, m)
 	v.HitDiceUsed = i32(spent.Total())
@@ -381,6 +384,7 @@ func (s *Service) AdjustVitals(ctx context.Context, tx pgx.Tx, campaignID, chara
 	if err := s.saveStateChange(ctx, tx, r.row.ID, before, after); err != nil {
 		return nil, nil, err
 	}
+	after.DeathSuccesses, after.DeathFailures = saved.DeathSuccesses, saved.DeathFailures // a fall at exhaustion 6 writes three
 	after.Revision = saved.Revision
 	after.UpdatedAt = timestamppb.New(saved.UpdatedAt)
 	return before, after, nil
@@ -534,6 +538,13 @@ func (s *Service) carryHitPoints(ctx context.Context, q *charactersdb.Queries, c
 	return now.hitPoints > was.hitPoints, nil
 }
 
+// countsOnlyAtZero takes the death save counts off a copy of the vitals that has hit points.
+func countsOnlyAtZero(v *playv1.CharacterVitals) {
+	if v.GetHitPointsCurrent() > 0 {
+		v.DeathSuccesses, v.DeathFailures = 0, 0
+	}
+}
+
 // SetHitPointsMaxBonus puts the bonus Aid adds to a character's maximum hit
 // points at bonus (0 or more; 0 ends the spell) inside tx, and returns the vitals
 // before and after. The current hit points follow the bonus: a bonus that grew
@@ -576,6 +587,7 @@ func (s *Service) SetHitPointsMaxBonus(ctx context.Context, tx pgx.Tx, campaignI
 	}
 	after = proto.CloneOf(before)
 	after.HitPointsMaxBonus, after.HitPointsMax, after.HitPointsCurrent = bonus, newMax, current
+	countsOnlyAtZero(after)
 	after.Revision, after.UpdatedAt = saved.Revision, timestamppb.New(saved.UpdatedAt)
 	return before, after, nil
 }
@@ -662,4 +674,16 @@ func positive(n int32) *int32 {
 		return nil
 	}
 	return &n
+}
+
+// resourceOf is the resource of the vitals with the key, nil when there is none.
+func resourceOf(v *playv1.CharacterVitals, key string) *playv1.ResourceUsage {
+	if key == "" {
+		return nil
+	}
+	i := slices.IndexFunc(v.GetResources(), func(r *playv1.ResourceUsage) bool { return r.GetKey() == key })
+	if i < 0 {
+		return nil
+	}
+	return v.GetResources()[i]
 }

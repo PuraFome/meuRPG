@@ -138,5 +138,6 @@ export function rowFacts(c: Combatant, shield: number, aidTag: string): string {
     : '';
   const hp = pool ? `${pool.current} de ${pool.max} PV${beast}${aidTag ? ` · ${aidTag}` : ''}` : '';
   const druid = own ? `${article(c.label)} ${c.label} tem ${own.current} de ${own.max}` : '';
-  return joinDots([ac, hp, druid].filter(Boolean));
+  const temporary = c.hitPointsTemporary ? `${c.hitPointsTemporary} temporários` : '';
+  return joinDots([ac, hp, temporary, druid].filter(Boolean));
 }

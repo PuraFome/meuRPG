@@ -41,6 +41,11 @@
   margin: 0;
 }
 
+.tile__temp {
+  display: block;
+  font-size: var(--mr-font-14);
+}
+
 .tile {
   box-sizing: border-box;
   padding: var(--mr-space-2) var(--mr-space-3);

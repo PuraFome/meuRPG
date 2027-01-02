@@ -334,6 +334,32 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     expect(opened.filter((o) => o.component === ContestAnswerSheet)).toHaveLength(1);
   });
 
+  it('"Responder" opens the question its title names: a window before a contest (#1920)', async () => {
+    const shield = reactionWindow({
+      id: 'w-shield',
+      kind: ReactionKind.SHIELD,
+      reactorId: 't',
+      prompt: { case: 'shield', value: { spellNamePt: 'Escudo Arcano', slots: [] } } as never,
+    });
+    const { fixture, opened, closes, view } = setup({
+      current: 'h',
+      windows: [shield],
+      contests: contestState({ contests: [defending()] }),
+    });
+    // Both sheets are closed without an answer, whichever opens first: each with what its sheet closes with.
+    for (let i = 0; i < 2; i++) {
+      await settle(fixture);
+      const answering = opened[i]?.component === ContestAnswerSheet;
+      closes[i]?.next(answering ? { contestId: 'ct1' } : undefined);
+      closes[i]?.complete();
+    }
+    await settle(fixture);
+    const before = opened.length;
+    (view as unknown as { answerAsked(): void }).answerAsked();
+    await settle(fixture);
+    expect(opened.slice(before).map((o) => o.component)).toEqual([ReactionSheet]);
+  });
+
   it('keeps a way back to the question when the sheet is closed without answering', async () => {
     const { fixture, el, opened, closes } = setup({
       current: 'h',

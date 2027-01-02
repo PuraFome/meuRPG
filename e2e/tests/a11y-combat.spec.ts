@@ -4,7 +4,7 @@ import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { test } from './diagnostics';
 import { pickerState, watchReads, type ReadAges } from './a11y-diagnostics';
 import { expectLoaded } from './loaded';
-import { openSheetTab, endOpenSessionRPC, openSessionPage, clickStartCombat, expectStartCombatOffered } from './live-session-support';
+import { openSheetTab, endOpenSessionRPC, openSessionPage, clickStartCombat, expectStartCombatOffered, showMasterTab } from './live-session-support';
 import { placeTokenRPC } from './maps-support';
 import {
   type Encounter,
@@ -1792,6 +1792,32 @@ async function scanAidScreens(browser: Browser, colorScheme: 'light' | 'dark', w
     await expect(p.locator('app-combat-stats').getByText('5 de 28')).toBeVisible({ timeout: 30_000 });
     await expectLoaded(p);
     await expectScreenPasses(p, `A ficha com Ajuda ${where}`);
+
+    // After a fight, the stable and the dying on the player's panel and on the master's "Grupo".
+    await openSessionPage(p, campaignId);
+    let fight = await getEncounterRPC(m, campaignId);
+    await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id });
+    for (const after of [
+      { faces: [14, 14, 14], phone: 'Estável', master: 'Estável' },
+      { faces: [1, 5], phone: 'Testes contra a morte: 0 sucessos, 3 falhas', master: 'Morrendo · 3 falhas' },
+    ]) {
+      await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 1 });
+      await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });
+      await beginAttackCombatRPC(m, table, { Pensantus: 20, Brisa: 15, 'Capitão Goblin': 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+      for (const d20Face of after.faces) {
+        fight = await passTurnsTo(m, campaignId, 'Pensantus');
+        const own = fight.combatants.find((c) => c.label === 'Pensantus')!.id;
+        await combatRPC(m, 'RollDeathSave', { campaignId, encounterId: fight.id, combatantId: own, d20Face });
+        fight = await combatRPC(m, 'EndTurn', { campaignId, encounterId: fight.id, expectedCombatantId: own });
+      }
+      await waitForEncounterRevision(m, await combatRPC(m, 'EndEncounter', { campaignId, encounterId: fight.id }));
+      await m.getByRole('button', { name: 'Voltar à sessão' }).click(); // the summary of the fight stands over the tabs
+      await showMasterTab(m, 'grupo');
+      await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
+      await expect(m.locator('app-party-panel').getByText(after.master, { exact: true })).toBeVisible();
+      await expectScreenPasses(p, `Depois do combate, ${after.master} no jogador ${where}`);
+      await expectScreenPasses(m, `Depois do combate, ${after.master} no Grupo ${where}`);
+    }
   } finally {
     await close();
     if (campaignId) {
@@ -1811,6 +1837,71 @@ test('a Ajuda a 0 PV, no jogador, na ficha e na ordem do mestre, passa no axe e 
   test.setTimeout(420_000);
   await scanAidScreens(browser, 'dark', 390);
 });
+
+// Temporary hit points apart from the hit points: the player's vitals and turn card, the master's row and card.
+async function scanTemporaryScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    // A level 3 wizard: two levels of slots share the line of the turn card with the temporary hit points.
+    const table = await tableForCombat(m, p, `Acessibilidade PV temporários ${Date.now()}`, true, true, { sheet: pensantusCasting });
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { Pensantus: 15, 'Capitão Goblin': 20, 'Goblin 1': 5, 'Goblin 2': 4 });
+    await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsTemporary: 8 });
+    await openSessionPage(p, campaignId);
+    await openSessionPage(m, campaignId);
+
+    await expect(p.getByRole('heading', { name: 'Vez do Capitão Goblin' })).toBeVisible();
+    await expect(p.locator('app-player-vitals').getByText('+8 temporários').filter({ visible: true })).toBeVisible();
+    await expectScreenPasses(p, `PV temporários nos números do jogador ${where}`);
+
+    const order = m.locator('app-order-list');
+    const orderTab = m.getByRole('tab', { name: /^Ordem/ });
+    await order.or(orderTab).first().waitFor();
+    if (await orderTab.isVisible()) {
+      await orderTab.click();
+    }
+    await expect(order.getByText('+8 temp.')).toBeVisible();
+    await expectScreenPasses(m, `A linha fechada do mestre com PV temporários ${where}`);
+    await openOrderRow(m, 'Pensantus');
+    await expect(order.getByText(/23 de 23 PV\s·\s8 temporários/)).toBeVisible();
+    await expectScreenPasses(m, `A linha aberta do mestre com PV temporários ${where}`);
+
+    await passTurnsToAndWait(m, campaignId, 'Pensantus', p);
+    await openTurn(m);
+    await expect(m.getByTestId('act-as-card').getByText('+8 temporários')).toBeVisible();
+    await expectScreenPasses(m, `O cartão da vez no mestre com PV temporários ${where}`);
+
+    await expect(p.getByRole('heading', { name: 'Sua vez, Pensantus' })).toBeVisible();
+    // From 1024 px these numbers are in the column of the vitals alone.
+    if (width < 1024) {
+      const numbers = p.locator('app-own-numbers');
+      await expect(numbers.getByText('+8 temporários')).toBeVisible();
+      await expect(numbers.locator('.slot')).toHaveCount(2);
+    }
+    await expectScreenPasses(p, `A linha dos números na vez com PV temporários ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`os PV temporários, no jogador e no mestre, passam no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanTemporaryScreens(browser, scheme, width);
+  });
+}
 
 // Crítico Brutal: the critical's sum before the roll, the typed sheet with its total on the button, and the log line.
 async function scanBrutalScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
@@ -3932,7 +4023,7 @@ async function scanSavePushCard(page: Page, { m, campaignId, encounterId, torenI
   await page.unroute(call);
 
   await combatRPC(m, 'EndTurn', { campaignId, encounterId, expectedCombatantId: torenId });
-  await expect(page.getByTestId('rider-gone')).toContainText('A vez passou: Onda de Choque em Goblin 1 ficou sem resposta.');
+  await expect(page.getByTestId('rider-gone')).toContainText('A vez passou. Ficou sem resposta: Onda de Choque em Goblin 1.');
   await expect(card).toHaveCount(0);
   await expectScreenPasses(page, `O aviso do empurrão que ficou sem resposta, na página do jogador ${where}`);
 }

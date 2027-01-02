@@ -18,6 +18,7 @@ import {
 } from './combat-support';
 import { aurora, auroraSheet, beginPlacedCombatRPC, nael, naelSheet, orla, orlaSheet } from './rests-support';
 import { duplicateField, goblinsAway, nextTurnOfPensantus, openCombatCast, spellsTable } from './duplicates-support';
+import { addEffectRPC, effectsRPC } from './effects-support';
 import { castSheet, choiceCard, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, shareRays, tableForCasting, tableForRays } from './casting-support';
 import { pickRadio } from './move-support';
 import { salvia, salviaSheet } from './creatures-combat-support';
@@ -206,6 +207,8 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     await rollDamageRPC(m, campaignId, enc3.id, second.pendingDamage.id);
     const waiting = card2.getByRole('button', { name: /^Aplicar \d+ de dano$/ });
     await expect(waiting).toHaveCount(2);
+    // Bênção on the one who concentrates, for the save's sheet with its d4; it ends once the save is made.
+    await addEffectRPC(m, campaignId, enc3.id, 'spell:bless', [enc3.combatants.find((c) => c.label === 'Pensantus')!.id]);
     await card2.getByRole('button', { name: 'Aplicar 1 de dano' }).click();
     await expect(card2.getByText(/1 de dano aplicado/).first()).toBeVisible();
     // The damage on a concentrating character asks its owner for the save (PM-04): the prompt, the master's card, the result.
@@ -217,10 +220,16 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     await expect(waiting).toBeDisabled();
     await expect(waiting).toHaveAccessibleDescription(/\S/);
     await expectScreenPasses(m, `Concentração em risco, o cartão do mestre com um dano que espera ${where}`);
+    await expect(save.getByText(/^Seu modificador: [+−]\d+\.$/)).toBeVisible();
+    await save.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await expect(save.getByLabel('Resultado do d4 (Bênção)')).toBeVisible();
+    await expectScreenPasses(p, `Concentração em risco, o modificador e o d4 da Bênção ${where}`);
     await save.getByRole('button', { name: 'Rolar no app' }).click();
     await expect(save.getByRole('button', { name: 'Fechar' })).toBeVisible();
     await expectScreenPasses(p, `Concentração em risco, o resultado ${where}`);
     await save.getByRole('button', { name: 'Fechar' }).click();
+    const lasting = (await effectsRPC(m, 'ListLastingEffects', { campaignId, encounterId: enc3.id })) as { effects: { id: string; sourceKey: string }[] };
+    await effectsRPC(m, 'EndLastingEffect', { campaignId, encounterId: enc3.id, effectId: lasting.effects.find((e) => e.sourceKey === 'spell:bless')!.id, scope: 'EFFECT_END_SCOPE_THIS' });
     await expect(waiting).toBeEnabled();
     await card2.getByRole('button', { name: 'Não aplicar' }).click();
     await card2.getByRole('button', { name: 'Descartar' }).click();

@@ -46,6 +46,7 @@ import {
 import { ContestSheet, type ContestSheetData } from './contest-sheet';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 
 const plain = (s: string | null | undefined) =>
   (s ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -299,6 +300,7 @@ describe('ContestSheet', () => {
     });
 
     it('shows the own d20 and total, and waits for the master with the combat’s own wait', async () => {
+      const standing = watchStanding();
       const { el, button, settle, text, state } = await toRoll();
       api.contest = contestView({ initiatorRoll: checkRoll() });
       api.encounterAnswer = encounter({
@@ -324,6 +326,8 @@ describe('ContestSheet', () => {
       expect(button('Fechar a folha')).toBeTruthy();
       // The answer's combat went to the page's copy.
       expect(state.encounter()?.reactionWait?.titlePt).toBe('Esperando o mestre');
+      // The turn does not close it while the other side has still to answer.
+      expect(standing()).toBe('waits');
       // Nothing of the other side: no DC, no total but the own.
       expect(text()).not.toMatch(/CD |Atletismo \(\+\d|escape/);
     });
@@ -713,6 +717,23 @@ describe('ContestSheet', () => {
       expect(text()).toContain('Esperando o mestre. O turno continua quando ele responder.');
       expect(state.encounter()?.reactionWait?.titlePt).toBe('Esperando o mestre');
     });
+  });
+  it('tells the turn it is unsent before the roll, and stands with its result once settled', async () => {
+    const standing = watchStanding();
+    const s = setup();
+    expect(standing()).toBe('unsent');
+    await s.mark();
+    api.contest = contestView({ initiatorRoll: checkRoll() });
+    s.button('Rolar a disputa')!.click();
+    await s.settle();
+    s.button('Rolar no app')!.click();
+    expect(standing()).toBe('waits');
+    await s.settle();
+    s.contests.applyContest(
+      contestView({ status: ContestStatus.RESOLVED, initiatorRoll: checkRoll() }),
+    );
+    await s.settle();
+    expect(standing()).toBe('result');
   });
 });
 

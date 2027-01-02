@@ -1511,12 +1511,14 @@ describe("CombatView calls: moving a token (the master's drag and a player's dro
 
   it('says a locked door stopped the token, and where to go from there', async () => {
     const e = moved(4, 3);
-    const { view } = mountCombatView({
+    const { view, fixture } = mountCombatView({
       enc: grid('g', toren(), goblin()),
       master: true,
       api: { move: moveAnswer(e, { lockedDoor: true }) },
     });
     await view.moves.drop({ id: 'g', col: 5, row: 3 });
+    // The stop's own answer must not take the sentence off the page.
+    await settle(fixture, 3);
     expect(view.error()).toBe(
       'Uma porta trancada parou o movimento. Destranque a porta (toque nela no mapa) e mova de novo.',
     );
@@ -1524,25 +1526,48 @@ describe("CombatView calls: moving a token (the master's drag and a player's dro
   });
 
   it('says a barred or secret door stopped the token', async () => {
-    const { view } = mountCombatView({
+    const { view, fixture } = mountCombatView({
       enc: grid('g', toren(), goblin()),
       master: true,
       api: { move: moveAnswer(moved(4, 3), { stoppedEarly: true }) },
     });
     await view.moves.drop({ id: 'g', col: 5, row: 3 });
+    // The stop's own answer must not take the sentence off the page.
+    await settle(fixture, 3);
     expect(view.error()).toBe(
       'Uma grade levadiça ou uma porta secreta parou o movimento. Abra a porta (toque nela no mapa) e mova de novo.',
     );
   });
 
   it('a locked door wins when the answer says both', async () => {
-    const { view } = mountCombatView({
+    const { view, fixture } = mountCombatView({
       enc: grid('g', toren(), goblin()),
       master: true,
       api: { move: moveAnswer(moved(4, 3), { stoppedEarly: true, lockedDoor: true }) },
     });
     await view.moves.drop({ id: 'g', col: 5, row: 3 });
+    // The stop's own answer must not take the sentence off the page.
+    await settle(fixture, 3);
     expect(view.error()).toContain('Uma porta trancada');
+  });
+
+  it("a drag's refusal, or its stop, goes with the turn", async () => {
+    for (const move of [
+      refuse(Code.PermissionDenied),
+      moveAnswer(moved(4, 3), { lockedDoor: true }),
+    ]) {
+      const { view, fixture, state } = mountCombatView({
+        enc: grid('g', toren(), goblin()),
+        master: true,
+        api: { move },
+      });
+      await view.moves.drop({ id: 'g', col: 5, row: 3 });
+      await settle(fixture, 3);
+      expect(view.error()).not.toBe('');
+      state.applyRead(state.beginRead(), { ...grid('t', toren(), goblin()), revision: 30 });
+      await settle(fixture, 3);
+      expect(view.error()).toBe('');
+    }
   });
 
   it('a refusal puts the token back where it was and says why', async () => {

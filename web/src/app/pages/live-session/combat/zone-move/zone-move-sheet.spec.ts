@@ -18,6 +18,7 @@ import { combatant, encounter, spellZone } from '../../../../core/combat/combat-
 import { CombatMap } from '../../../../shared/combat-map/combat-map';
 import { settle, stubScrollIntoView } from '../../../../../test-settle';
 import { ZoneMoveSheet, type ZoneMoveSheetData } from './zone-move-sheet';
+import { watchStanding } from '../../../../shared/sheet/turn-standing-testing';
 
 const plain = (t: string | null | undefined) =>
   (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -475,5 +476,15 @@ describe('ZoneMoveSheet', () => {
     byText('Cancelar').click();
     expect(close).toHaveBeenCalledWith(false);
     expect(move).not.toHaveBeenCalled();
+  });
+});
+
+describe('ZoneMoveSheet: what it tells the turn', () => {
+  it('is unsent, then waiting for its answer', async () => {
+    const standing = watchStanding();
+    const s = await openList({ answer: () => new Promise(() => undefined) });
+    expect(standing()).toBe('unsent');
+    s.confirm().click();
+    expect(standing()).toBe('waits');
   });
 });

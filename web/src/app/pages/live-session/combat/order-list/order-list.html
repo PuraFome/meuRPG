@@ -135,7 +135,7 @@
         </span>
         <span class="row__hp">
           @if (pool(c); as hp) {
-            <span class="row__hp-n">{{ hp.current }}<span class="row__hp-of">/{{ hp.max }}</span>@if (aid(c) > 0) {<span class="row__aid">{{ aidTag(aid(c)) }}</span>}</span>
+            <span class="row__hp-n"><span class="row__temp">{{ hp.temporary }}</span>{{ hp.current }}<span class="row__hp-of">/{{ hp.max }}</span>@if (aid(c) > 0) {<span class="row__aid">{{ aidTag(aid(c)) }}</span>}</span>
             <span
               class="row__bar"
               role="img"

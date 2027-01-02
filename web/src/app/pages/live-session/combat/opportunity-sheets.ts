@@ -73,6 +73,12 @@ export class OpportunitySheets {
     }
   }
 
+  /** The player asks for the offer's prompt again, after closing it. */
+  openAgain(): void {
+    this.offersHandled.clear();
+    this.again.update((n) => n + 1);
+  }
+
   /** A sheet with the screen taken while it is up (`state.questions`). */
   private ask<R>(sheet: Observable<R | undefined>): Observable<R | undefined> {
     return this.ctx.state().questions.hold(sheet);

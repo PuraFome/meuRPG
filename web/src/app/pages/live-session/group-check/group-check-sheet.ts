@@ -27,7 +27,7 @@ import {
   RollModeKind,
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { effectivePreference } from '../../../core/campaigns/dice-labels';
-import { ActionKey } from '../../../core/connect/idempotency';
+import { ActionKey, answerLost } from '../../../core/connect/idempotency';
 import { ExtraDiceState } from '../../../core/effects/extra-dice-state';
 import { HeldFollow } from '../../../core/held-rolls/held-follow';
 import { HeldRollController } from '../../../core/held-rolls/held-roll-controller';
@@ -217,7 +217,28 @@ export class GroupCheckSheet {
       : '';
   });
 
+  /** The check this sheet was opened for, and whether it had the roll to make then. */
+  private readonly openedFor = this.check()?.id;
+  private readonly openedToRoll = this.stage() === 'roll';
+  /** This page sent the roll: it keeps the result until the check ends. */
+  private rolledHere = false;
+
   constructor() {
+    // Nothing is left here once the check is over, or when the player answered it on another page. A request in the air and
+    // a question about the held d20 keep the sheet until they are settled; the card says the rest.
+    effect(() => {
+      const check = this.check();
+      const answered = !!this.own()?.answered;
+      if (this.busy() || this.held.offer()) {
+        return;
+      }
+      const over = !check || check.id !== this.openedFor || !check.open;
+      const elsewhere =
+        this.openedToRoll && answered && !this.rolledHere && !this.follow.vanish.notice();
+      if (over || elsewhere) {
+        untracked(() => this.sheet.close(!elsewhere && this.stage() === 'result'));
+      }
+    });
     // The master answers the question for the roller: the sheet drops it, so it never offers an answer that is no longer open.
     effect(() => {
       this.data.heldTick?.();
@@ -265,6 +286,7 @@ export class GroupCheckSheet {
       this.fav.spent();
       if (made.$typeName === 'meurpg.play.v1.HeldRollOffer') {
         // Held for the Lucky question: the d20 alone tumbles, nothing is written yet.
+        this.rolledHere = true;
         this.held.ask(made);
         const held = showOfDice(`Teste de ${this.skill()}`, made.d20);
         if (held) {
@@ -272,8 +294,11 @@ export class GroupCheckSheet {
         }
         return;
       }
+      this.rolledHere = true;
       this.settle(made);
     } catch (err) {
+      // With the answer lost the roll may have been written: the sheet keeps what the next read brings.
+      this.rolledHere ||= answerLost(err);
       this.rollFailed(err, noDie, dice);
     } finally {
       this.busy.set(false);

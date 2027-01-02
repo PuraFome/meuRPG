@@ -80,6 +80,7 @@ import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
 import type { ContestSheetData } from './contest-sheet-view';
 import { FightSheets } from '../../../../shared/sheet/fight-sheets';
+import { contestStands } from './contest-standing';
 
 export type { ContestSheetData };
 
@@ -329,6 +330,7 @@ export class ContestSheet {
   protected readonly ofNamed = ofNamed;
 
   constructor() {
+    contestStands(this.busy, this.held, this.view, this.contest, () => this.close());
     // A request in the air: Esc and the backdrop do not close the sheet under it.
     effect(() => this.sheet.lock(this.busy()));
     // Choosing and rolling are the player's own action: the sheet takes the screen only with a call on its way or a roll

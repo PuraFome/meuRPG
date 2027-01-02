@@ -11,6 +11,25 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
+// fogSeen is the record of who saw an NPC a line names (a hit of a spell, a target of an effect, a save or a heal of
+// Channel Divinity) when the line was written on a map with the fog of war: Fogged says the NPC was in the fog, and
+// SeenMask, bits of the event's CoverUsers, says to which players it was in sight. combatTx.markSeen sets the bits;
+// combatTx.markNPC (the entries of a Channel Divinity action and the targets of an effect) and the stamp of a placed cast
+// (its hits) set Fogged. unseenBy reads it.
+type fogSeen struct {
+	Fogged   bool   `json:"fogged,omitempty"`
+	SeenMask uint64 `json:"seen_mask,omitempty"`
+}
+
+// unseenBy says the target was an NPC in the fog that this player did not see when the line was written.
+func (s fogSeen) unseenBy(users []string, userID string) bool {
+	if !s.Fogged {
+		return false
+	}
+	j := slices.Index(users, userID)
+	return j < 0 || s.SeenMask&(1<<j) == 0
+}
+
 // ---- the log: who could see it when it happened ----
 
 // stamp writes into an event who could see its NPCs when it happened: Fogged, and

@@ -260,25 +260,6 @@ type castHit struct {
 	DeathRound   *int32 `json:"death_round,omitempty"`
 }
 
-// fogSeen is the record of who saw an NPC a line names (a hit of a spell, a target of an effect, a save or a heal of
-// Channel Divinity) when the line was written on a map with the fog of war: Fogged says the NPC was in the fog, and
-// SeenMask, bits of the event's CoverUsers, says to which players it was in sight. combatTx.markSeen sets the bits;
-// combatTx.markNPC (the entries of a Channel Divinity action and the targets of an effect) and the stamp of a placed cast
-// (its hits) set Fogged. unseenBy reads it.
-type fogSeen struct {
-	Fogged   bool   `json:"fogged,omitempty"`
-	SeenMask uint64 `json:"seen_mask,omitempty"`
-}
-
-// unseenBy says the target was an NPC in the fog that this player did not see when the line was written.
-func (s fogSeen) unseenBy(users []string, userID string) bool {
-	if !s.Fogged {
-		return false
-	}
-	j := slices.Index(users, userID)
-	return j < 0 || s.SeenMask&(1<<j) == 0
-}
-
 // What a spell that reads hit points did to a target, as a cast event stores it.
 const (
 	fxAffected   = "affected"
@@ -585,10 +566,11 @@ type actionEvent struct {
 
 	// A death save, or damage at 0 hit points: the counts before and after,
 	// the outcome and the failures the damage caused.
-	Death         *deathState `json:"death,omitempty"`
-	DeathBefore   *deathState `json:"death_before,omitempty"`
-	DeathOutcome  string      `json:"death_outcome,omitempty"`
-	FailuresAdded int32       `json:"failures_added,omitempty"`
+	Death          *deathState `json:"death,omitempty"`
+	DeathBefore    *deathState `json:"death_before,omitempty"`
+	DeathOutcome   string      `json:"death_outcome,omitempty"`
+	FailuresAdded  int32       `json:"failures_added,omitempty"`
+	TemporaryTaken int32       `json:"temporary_taken,omitempty"` // what the temporary hit points took of an applied damage
 	// DeathHidden says the table hid the death saves when this event was written
 	// (RN-24): the owner and the master read its rolls and failures, nobody else, and
 	// a later change of the rule never rewrites it, as the fog's SeenBy does not.

@@ -198,7 +198,7 @@ func (s *Service) tiredBack(ctx context.Context, c *combatTx, run *undoRun, t *t
 		run.vitals = append(run.vitals, after)
 		if err := s.writeDeathSaves(ctx, c, who, playdb.SetCombatantDeathSavesParams{
 			DeathSuccesses: was.Successes, DeathFailures: was.Failures, DeathSaveRolled: who.DeathSaveRolled, Defeated: was.Row.Defeated,
-		}); err != nil {
+		}, run.vitals...); err != nil {
 			return fmt.Errorf("put back the death saves: %w", err)
 		}
 	}

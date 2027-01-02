@@ -307,7 +307,7 @@ SELECT c.id, c.name, c.player_user_id, c.sheet,
        v.hit_points_current, v.hit_points_temporary, v.spell_slots_used,
        v.pact_slots_used, v.hit_dice_used, v.hit_dice_used_by_die, v.spell_slots_created, v.resources_used, v.revision, v.updated_at,
        ws.beast AS wild_shape_beast, ws.hp AS wild_shape_hp, v.familiar_sight_creature_id, v.familiar_sight_in_combat,
-       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open
+       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open, v.death_successes, v.death_failures
 FROM characters AS c
 LEFT JOIN character_vitals AS v ON v.character_id = c.id
 LEFT JOIN character_wild_shapes AS ws ON ws.character_id = c.id
@@ -322,7 +322,7 @@ SELECT c.id, c.name, c.player_user_id, c.sheet,
        v.hit_points_current, v.hit_points_temporary, v.spell_slots_used,
        v.pact_slots_used, v.hit_dice_used, v.hit_dice_used_by_die, v.spell_slots_created, v.resources_used, v.revision, v.updated_at,
        ws.beast AS wild_shape_beast, ws.hp AS wild_shape_hp, v.familiar_sight_creature_id, v.familiar_sight_in_combat,
-       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open
+       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open, v.death_successes, v.death_failures
 FROM characters AS c
 LEFT JOIN character_vitals AS v ON v.character_id = c.id
 LEFT JOIN character_wild_shapes AS ws ON ws.character_id = c.id
@@ -337,7 +337,7 @@ SELECT c.id, c.name, c.player_user_id, c.sheet,
        v.hit_points_current, v.hit_points_temporary, v.spell_slots_used,
        v.pact_slots_used, v.hit_dice_used, v.hit_dice_used_by_die, v.spell_slots_created, v.resources_used, v.revision, v.updated_at,
        ws.beast AS wild_shape_beast, ws.hp AS wild_shape_hp, v.familiar_sight_creature_id, v.familiar_sight_in_combat,
-       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open
+       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open, v.death_successes, v.death_failures
 FROM characters AS c
 LEFT JOIN character_vitals AS v ON v.character_id = c.id
 LEFT JOIN character_wild_shapes AS ws ON ws.character_id = c.id
@@ -376,7 +376,7 @@ ON CONFLICT (character_id) DO UPDATE SET
         WHEN excluded.hit_points_current = 0 AND character_vitals.exhaustion_level >= 6 THEN 3 ELSE 0 END,
     revision = character_vitals.revision + 1,
     updated_at = excluded.updated_at
-RETURNING revision, updated_at;
+RETURNING revision, updated_at, death_successes, death_failures;
 
 -- name: GetResourcesUsed :one
 -- The stored used counts of a character's resources, as a JSON object {key: n}. No row when the
@@ -820,7 +820,8 @@ SELECT death_successes, death_failures FROM character_vitals WHERE character_id 
 
 -- name: SetKeptDeathSaves :exec
 -- Keeps the death save counts with a character at 0 hit points; a character with hit points
--- keeps none. It leaves the revision alone: the counts are no number of the vitals the API shows.
+-- keeps none. The vitals show the counts, and this leaves the revision alone: a copy at the same
+-- revision with other counts is the newer one, and whoever writes them tells the vitals again.
 UPDATE character_vitals
 SET death_successes = sqlc.arg(death_successes), death_failures = sqlc.arg(death_failures)
 WHERE character_id = sqlc.arg(character_id) AND hit_points_current = 0;

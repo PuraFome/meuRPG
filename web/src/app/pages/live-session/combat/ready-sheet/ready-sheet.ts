@@ -49,6 +49,7 @@ import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ConditionPicker } from '../../casting/condition-picker/condition-picker';
 import { ResourcePick } from '../resource-pick/resource-pick';
+import { sheetSends } from '../../../../shared/sheet/turn-standing';
 
 /** What the page hands the Ready sheet. */
 export interface ReadySheetData {
@@ -200,6 +201,10 @@ export class ReadySheet {
   private readonly callKey = new ActionKey();
 
   constructor() {
+    sheetSends(
+      () => this.busy(),
+      () => this.close(),
+    );
     this.fill();
     const gone = (id?: string) =>
       this.error.set(readyGoneText(this.rows().find((r) => r.id === id)?.blocked ?? ''));

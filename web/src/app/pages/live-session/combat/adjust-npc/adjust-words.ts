@@ -34,6 +34,12 @@ export function ofBeast(name: string): string {
 
 const temporaryWords = (n: number) => (n > 0 ? ` · ${n} temporários` : '');
 
+/** What is left of the temporary hit points after a damage: " · 3 temporários", " · sem temporários" when there were
+ * some and none is left, nothing when there were none. */
+export function temporaryTail(left: number, had: boolean): string {
+  return left > 0 || !had ? temporaryWords(left) : ' · sem temporários';
+}
+
 /** "Agora: ...", for a sheet that changes no hit points. */
 export function nowLine(pools: AdjustPools): string {
   const { own, beast, label } = pools;
@@ -51,7 +57,7 @@ function temporaryLeft(pools: AdjustPools, typed: AdjustTyped): string {
       : typed.mode === 'damage'
         ? Math.max(0, pools.temporary - typed.amount)
         : pools.temporary;
-  return left > 0 || pools.temporary === 0 ? temporaryWords(left) : ' · sem temporários';
+  return temporaryTail(left, pools.temporary !== 0);
 }
 
 function after(pool: Pool, typed: AdjustTyped, temporary: number): number {

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
@@ -28,20 +29,29 @@ describe('SceneRollSheet: the Inspiração', () => {
     Element.prototype.scrollTo = vi.fn() as never;
   });
 
-  function setup(holders: Record<string, string> = { pens: 'Pensantus' }, fail?: unknown) {
+  function setup(
+    holders: Record<string, string> = { pens: 'Pensantus' },
+    fail?: unknown,
+    diceMode = DiceMode.PLAYERS_CHOOSE,
+  ) {
     TestBed.resetTestingModule();
     const api = new FakeSceneClient();
-    const sent: { key: string; spend: boolean | undefined; maneuver: string | undefined }[] = [];
+    const sent: {
+      die: unknown;
+      key: string;
+      spend: boolean | undefined;
+      maneuver: string | undefined;
+    }[] = [];
     api.roll = (async (
       _c: string,
       _a: string,
-      _die: unknown,
+      die: unknown,
       key: string,
       _extra?: readonly number[],
       maneuver?: string,
       spend?: boolean,
     ) => {
-      sent.push({ key, spend, maneuver });
+      sent.push({ die, key, spend, maneuver });
       if (fail) {
         throw fail;
       }
@@ -54,7 +64,7 @@ describe('SceneRollSheet: the Inspiração', () => {
     const data: SceneRollSheetData = {
       campaignId: 'c1',
       action: playerScene().actions[0],
-      diceMode: DiceMode.PLAYERS_CHOOSE,
+      diceMode,
       preference: DicePreference.APP,
       state,
     };
@@ -80,7 +90,28 @@ describe('SceneRollSheet: the Inspiração', () => {
         fixture.detectChanges();
       }
     };
-    return { fixture, el, sent, box, rollInApp };
+    const labels = () =>
+      Array.from(el.querySelectorAll('form label, .type label'), (l) => plain(l.textContent));
+    const typeAndConfirm = async (...faces: string[]) => {
+      const fields = el.querySelectorAll<HTMLInputElement>('input.type__field');
+      faces.forEach((face, i) => {
+        fields[i].value = face;
+        fields[i].dispatchEvent(new Event('input'));
+      });
+      fixture.detectChanges();
+      [...el.querySelectorAll('button')]
+        .find((b) => plain(b.textContent).includes('Confirmar'))!
+        .click();
+      for (let i = 0; i < 3; i++) {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+    };
+    const tick = () => {
+      box()!.click();
+      fixture.detectChanges();
+    };
+    return { fixture, el, sent, box, rollInApp, labels, typeAndConfirm, tick };
   }
 
   it('shows no box when the player has none', () => {
@@ -117,5 +148,34 @@ describe('SceneRollSheet: the Inspiração', () => {
       'A Inspiração não mudaria esta rolagem.',
     );
     expect(s.box()!.checked).toBe(false);
+  });
+
+  describe('with physical dice', () => {
+    const one = 'Role 1d20 para Investigação (+6)';
+    const takesOne = () =>
+      new ConnectError('the roll takes 1 d20: type 1 face(s) in d20_faces', Code.InvalidArgument);
+
+    it('asks for one d20 unticked and for two ticked, and sends both in one call', async () => {
+      const s = setup(undefined, undefined, DiceMode.PHYSICAL);
+      expect(s.labels()).toEqual([one]);
+      s.tick();
+      expect(s.labels()).toEqual(['Primeiro d20', 'Segundo d20']);
+      await s.typeAndConfirm('7', '15');
+      expect(s.sent).toHaveLength(1);
+      expect(s.sent[0]).toMatchObject({ die: { faces: [7, 15] }, spend: true });
+    });
+
+    it('goes back to one box with the first face, spends nothing, when the roll takes one d20', async () => {
+      const s = setup(undefined, takesOne(), DiceMode.PHYSICAL);
+      const refresh = vi.spyOn(TestBed.inject(FavorState), 'refresh').mockResolvedValue();
+      s.tick();
+      await s.typeAndConfirm('7', '15');
+      expect(s.labels()).toEqual([one]);
+      expect(s.el.querySelector<HTMLInputElement>('input.type__field')!.value).toBe('7');
+      expect(plain(s.el.querySelector('[role=alert]')?.textContent)).toContain(
+        'Não deu para rolar a ação: confira o número e tente de novo.',
+      );
+      expect(refresh).not.toHaveBeenCalled();
+    });
   });
 });

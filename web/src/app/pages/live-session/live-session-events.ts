@@ -117,6 +117,11 @@ export class LiveSessionEvents {
           this.loader.scheduleVision();
         }
       },
+      onCorrected: (v) => {
+        if (!state.isMaster() && isOwn(state, v.characterId)) {
+          parts.combat.corrected.set(v.revision);
+        }
+      },
       onCreaturesChanged: () => state.creaturesTick.update((n) => n + 1),
       onCallingYou: () => this.callingYou(),
       onRevivifyChanged: () => state.revivifyTick.update((n) => n + 1),

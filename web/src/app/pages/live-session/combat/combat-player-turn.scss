@@ -9,6 +9,13 @@
   min-width: 0;
 }
 
+.player__name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 1023.98px) {
   .player__turn {
     order: 2;

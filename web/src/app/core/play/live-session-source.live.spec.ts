@@ -433,10 +433,25 @@ describe('LiveSessionSourceLive.watch', () => {
     expect(
       await eventsOf({
         case: 'attackHit',
-        value: { id: 'p1', actorLabel: '', amount: 5, damageTypePt: 'cortante' },
+        value: {
+          id: 'p1',
+          actorLabel: '',
+          amount: 5,
+          damageTypePt: 'cortante',
+          noAttackRoll: true,
+          temporaryTaken: 3,
+        },
       }),
     ).toEqual([
-      { kind: 'attackHit', id: 'p1', actorLabel: '', amount: 5, damageTypePt: 'cortante' },
+      {
+        kind: 'attackHit',
+        id: 'p1',
+        actorLabel: '',
+        amount: 5,
+        damageTypePt: 'cortante',
+        noAttackRoll: true,
+        temporaryTaken: 3,
+      },
     ]);
   });
 

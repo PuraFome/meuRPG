@@ -658,6 +658,7 @@
   },
   "death_outcome": "x",
   "failures_added": 1,
+  "temporary_taken": 1,
   "death_hidden": true,
   "overridden": true,
   "rolled": 1,

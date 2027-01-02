@@ -9,10 +9,12 @@ import {
   settledLine,
 } from '../../../../core/combat/damage-cards';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { temporaryTakenWords } from '../../../../core/combat/own-hit';
 import { goneError } from '../../../../core/combat/gone-errors';
 import { applyHeldReason } from '../../../../core/combat/reaction-master';
 import { newKey } from '../../../../core/connect/idempotency';
 import { runBusy } from '../../../../shared/sheet/run-busy';
+import { temporaryTail } from '../adjust-npc/adjust-words';
 import { Reminders } from './concentration-reminders';
 import { landedAmount, totalOf } from './pending-damage-card';
 
@@ -51,6 +53,8 @@ export class DamageCalls {
   readonly focusedLine = signal('');
   /** What became of the damages settled here or applied by the roll. */
   readonly done = signal<ReadonlyMap<string, Done>>(new Map());
+  /** What the temporary hit points took of each applied damage: "8 nos PV temporários". */
+  readonly taken = signal<ReadonlyMap<string, string>>(new Map());
   private listed: ReadonlySet<string> = new Set();
 
   constructor(private readonly h: DamageCallsHost) {}
@@ -85,7 +89,9 @@ export class DamageCalls {
     );
   }
 
-  record(id: string, what: Done): void {
+  record(id: string, what: Done, taken = 0): void {
+    const words = what === 'skipped' ? '' : temporaryTakenWords(what, taken).slice(2);
+    this.taken.update((all) => new Map(all).set(id, words));
     this.done.update((all) => new Map(all).set(id, what));
   }
 
@@ -113,14 +119,15 @@ export class DamageCalls {
       const target = res.encounter.combatants.find((c) => c.id === p.targetId);
       const hp =
         target?.hitPointsMax !== undefined
-          ? ` ${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV.`
+          ? ` ${target.label}: ${target.hitPointsCurrent ?? 0} de ${target.hitPointsMax} PV${temporaryTail(target.hitPointsTemporary ?? 0, res.pending.temporaryTaken > 0)}.`
           : '';
+      const taken = temporaryTakenWords(done, res.pending.temporaryTaken);
       const words = damageWords(p.healing);
       const plural = p.healing || done === 1 ? words.applied : 'aplicados';
       this.h.settled.set(
         amount === undefined || amount === total
-          ? `${words.title} de ${done} ${words.applied}.${hp}`
-          : `${done} de ${words.noun} ${plural} (o dado deu ${total}).${hp}`,
+          ? `${words.title} de ${done} ${words.applied}${taken}.${hp}`
+          : `${done} de ${words.noun} ${plural}${taken} (o dado deu ${total}).${hp}`,
       );
     });
   }
@@ -185,7 +192,7 @@ export class DamageCalls {
     landed: number,
   ): void {
     this.renewKey(name);
-    this.record(p.id, landed);
+    this.record(p.id, landed, res.pending.temporaryTaken);
     this.h.state().apply(res.encounter);
     this.h.other.set(null);
     const target = res.encounter.combatants.find((c) => c.id === p.targetId);

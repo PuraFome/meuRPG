@@ -42,6 +42,12 @@ export function needsTwoD20(err: unknown): boolean {
   return e.code === Code.InvalidArgument && /takes 2 d20/.test(e.rawMessage);
 }
 
+/** The server refused two typed d20 because the roll takes one ("the roll takes 1 d20"): the form goes back to one field. */
+export function needsOneD20(err: unknown): boolean {
+  const e = ConnectError.from(err, Code.Unavailable);
+  return e.code === Code.InvalidArgument && /takes 1 d20/.test(e.rawMessage);
+}
+
 /** Whether a result's mode makes the next physical roll take two d20. */
 export function takesTwo(mode: RollMode): boolean {
   return mode === RollMode.ADVANTAGE || mode === RollMode.DISADVANTAGE;

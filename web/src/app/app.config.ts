@@ -16,6 +16,7 @@ import { AuthService } from './core/auth/auth.service';
 import { SESSION_REFRESHER } from './core/auth/session-refresher';
 import { preloadBrowserReporter } from './core/system/browser-report-loader';
 import { ChunkReload, ChunkReloadErrorHandler } from './core/system/chunk-reload';
+import { ReadMark } from './core/system/read-mark';
 import { PageTitleStrategy } from './core/title/page-title';
 
 export const appConfig: ApplicationConfig = {
@@ -25,9 +26,10 @@ export const appConfig: ApplicationConfig = {
     // Every failure reaches the ErrorHandler after the router has settled `history.state`: a lazy route
     // through the initial navigation's catch or the `unhandledrejection` listener, a `@defer` block directly.
     { provide: ErrorHandler, useClass: ChunkReloadErrorHandler },
-    // Reads the reload marker before the router's first navigation rewrites `history.state`.
+    // Reads the reload marker and the mark of the lines read before the router's first navigation rewrites `history.state`.
     provideAppInitializer(() => {
       inject(ChunkReload);
+      inject(ReadMark);
     }),
     // A guard that refuses the browser's back button puts the history back where it was (`computed`), instead of
     // replacing the entry of the page before with the page the person stayed on.
