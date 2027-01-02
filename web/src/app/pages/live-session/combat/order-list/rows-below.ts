@@ -6,10 +6,11 @@ export function rowsBelow(el: HTMLElement | undefined): number {
   if (!el || el.scrollHeight <= el.clientHeight + 1) {
     return 0;
   }
-  // The turn's row held at the foot takes its height off the room, and is in sight itself.
+  // The turn's row held at the foot ends the room, and is in sight itself.
   const held = el.querySelector<HTMLElement>('.mo-held');
-  const covered = held?.classList.contains('mo-held--bottom') ? held.offsetHeight : 0;
-  const bottom = el.getBoundingClientRect().bottom - covered;
+  const foot = held?.classList.contains('mo-held--bottom') ? held.offsetHeight : 0;
+  const end = el.getBoundingClientRect().bottom;
+  const bottom = foot ? Math.min(end, window.innerHeight) - foot : end;
   return Array.from(el.querySelectorAll<HTMLElement>('li.row')).filter(
     (row) => !held?.contains(row) && row.getBoundingClientRect().top >= bottom - SUBPIXEL,
   ).length;

@@ -65,7 +65,6 @@ export class TurnRow {
     this.observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.update());
     this.host.addEventListener('scroll', hold, true);
-    this.host.addEventListener('focusin', later);
     this.host.addEventListener('focusout', later);
     this.host.addEventListener('click', press, true);
     window.addEventListener('scroll', hold, { passive: true });
@@ -183,9 +182,10 @@ export class TurnRow {
     } else {
       const { paddingTop, paddingBottom } = getComputedStyle(list);
       item.style.top = `${-(parseFloat(paddingTop) || 0)}px`;
-      item.style.bottom = `${-(parseFloat(paddingBottom) || 0)}px`;
+      const under = list.getBoundingClientRect().bottom - view.bottom;
+      item.style.bottom = `${under - (parseFloat(paddingBottom) || 0)}px`;
       const side = edge === 'top' ? 'scrollPaddingTop' : 'scrollPaddingBottom';
-      list.style[side] = `${closed + GAP}px`;
+      list.style[side] = `${closed + GAP + (edge === 'top' ? 0 : under)}px`;
     }
     return edge;
   }
@@ -222,7 +222,9 @@ const glide = (): ScrollBehavior =>
 
 function viewOf(list: HTMLElement): Pick<DOMRect, 'top' | 'bottom'> {
   if (!pageScrolls(list)) {
-    return list.getBoundingClientRect();
+    // With the page at its top the column ends under the window's edge.
+    const { top, bottom } = list.getBoundingClientRect();
+    return { top, bottom: Math.min(bottom, window.innerHeight) };
   }
   const bar = (name: string) => document.querySelector(name)?.getBoundingClientRect();
   return {

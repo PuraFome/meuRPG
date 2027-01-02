@@ -166,6 +166,11 @@
 // The turn's row held at an edge (`turn-row.ts`): no shadow, a line on its side, closed to its head or the box's first line.
 li.mo-turn:not(.row) {
   display: flow-root;
+
+  // The box's line stands in the list's own edge, clear of the box's icon.
+  &.mo-held::before {
+    inset-inline-start: -4px;
+  }
 }
 
 .mo-held {
