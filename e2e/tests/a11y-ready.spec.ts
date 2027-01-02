@@ -1188,19 +1188,29 @@ async function expectChipIconWhole(m: Page): Promise<void> {
 async function expectChipInTwoLines(m: Page): Promise<void> {
   const chip = m.locator('.phone__bar > .mr-tag');
   await expect(chip).toContainText('passa sozinho em');
-  const box = (await chip.boundingBox())!;
+  // One read of it all: the clock ticks, and the chip grows as "2 min" becomes "1 min 59 s".
+  const { box, icon, dot, lines } = await chip.evaluate((el) => {
+    const read = (of: Element) => {
+      const { x, y, width, height } = of.getBoundingClientRect();
+      return { x, y, width, height, text: of.textContent ?? '' };
+    };
+    return {
+      box: read(el),
+      icon: read(el.querySelector('.mat-icon')!),
+      dot: read(el.querySelector('.phone__sep')!),
+      lines: [...el.querySelectorAll('.phone__wait > span:not(.phone__sep)')].map(read),
+    };
+  });
   expect(box.height).toBeLessThan(50);
   // The clock's part starts the second line, and the "·" before it is not drawn.
-  const parts = chip.locator('.phone__wait > span:not(.phone__sep)');
-  await expect(parts.nth(1)).toHaveText(/^\s*passa sozinho/);
-  const [state, clock] = [(await parts.nth(0).boundingBox())!, (await parts.nth(1).boundingBox())!];
+  expect(lines).toHaveLength(2);
+  const [state, clock] = lines;
+  expect(clock.text).toMatch(/^\s*passa sozinho/);
   expect(clock.y).toBeGreaterThanOrEqual(state.y + state.height - 1);
-  expect((await chip.locator('.phone__sep').boundingBox())!.width).toBeLessThanOrEqual(1);
+  expect(dot.width).toBeLessThanOrEqual(1);
   // Each line of the words has 6px free at both sides of the chip, the icon's side included.
-  const icon = (await chip.locator('.mat-icon').boundingBox())!;
   expect(icon.x - box.x).toBeGreaterThanOrEqual(6);
-  for (const line of await chip.locator('.phone__wait > span:not(.phone__sep)').all()) {
-    const words = (await line.boundingBox())!;
+  for (const words of lines) {
     expect(box.x + box.width - (words.x + words.width)).toBeGreaterThanOrEqual(6);
   }
 }
