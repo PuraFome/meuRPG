@@ -2131,3 +2131,29 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
     });
   }
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`o botão do descanso curto diz o nome da recuperação de espaços, e passa na acessibilidade (${colorScheme})`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport: { width: 390, height: 844 } });
+    try {
+      const [m, p] = [await master.newPage(), await player.newPage()];
+      await m.goto('/');
+      await p.goto('/');
+      const { campaignId } = await tableForCombat(m, p, `Recuperação de espaços ${Date.now()}`, true, true, { build: { ...pensantus, level: 3 } });
+      await openSessionPage(p, campaignId);
+      for (const width of [320, 390, 768, 1280]) {
+        await p.setViewportSize({ width, height: 844 });
+        await openSheetTab(p);
+        const button = p.getByRole('button', { name: 'Gastar dados de vida Recuperação Arcana: até 2 níveis de espaços' });
+        await expect(button).toBeVisible();
+        expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+        await expectScreenPasses(p, `Gastar dados de vida, com a recuperação de espaços (${colorScheme}, ${width}px)`);
+      }
+    } finally {
+      await master.close();
+      await player.close();
+    }
+  });
+}
