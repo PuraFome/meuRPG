@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 
 import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { type Square, stepSquare } from '../../../../core/combat/combat-grid';
+import type { Square } from '../../../../core/combat/combat-grid';
 import { type SquareWindow, type Vision, fightWindow } from '../../../../core/maps/vision';
 import { frameOf } from '../../../../shared/combat-map/map-window';
 import { MapScroll } from './move-page-scroll';
@@ -110,12 +110,5 @@ export class MovePageMap {
           (this.atMin() ? this.size() : null));
     this.centreNext = delta > 0 && this.atMin() && next !== null;
     this.size.set(next);
-  }
-
-  /** The square one arrow key away, inside the window. */
-  step(from: Square, key: string): Square {
-    const { col, row, cols, rows } = this.frame();
-    const to = stepSquare({ col: from.col - col, row: from.row - row }, key, cols, rows);
-    return { col: to.col + col, row: to.row + row };
   }
 }

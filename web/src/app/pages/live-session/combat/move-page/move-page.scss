@@ -276,10 +276,6 @@
 
 // A short phone or tablet: arrows and button share a row, "Cancelar" is the arrow at the top. Under 360px "Mover para cá" stands on two lines.
 @media (max-width: 1023.98px) and (max-height: 699.98px) {
-  .bar {
-    margin-bottom: 4px;
-  }
-
   @media (max-width: 359.98px) {
     app-move-adjust {
       --mr-adj-gap: 4px;

@@ -20,7 +20,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { Vision } from '../../../../core/maps/vision';
-import type { Square } from '../../../../core/combat/combat-grid';
+import { type Square, arrowStep } from '../../../../core/combat/combat-grid';
 import {
   HEIGHT_STEP_DFT,
   type JumpMode,
@@ -403,7 +403,9 @@ export class MovePage {
   }
 
   protected nudge(key: string): void {
-    this.choose(this.map.step(this.chosen() ?? this.origin(), key));
+    const at = this.chosen() ?? this.origin();
+    const { dc, dr } = arrowStep(key)!;
+    this.choose({ col: at.col + dc, row: at.row + dr });
   }
 
   protected setMode(mode: 'walk' | 'jump'): void {
