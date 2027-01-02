@@ -514,7 +514,7 @@ for (const width of [390, 320]) {
         await openSessionPage(t.p, t.campaignId);
         await t.p.getByRole("button", { name: "Mover", exact: true }).click();
         await tapSquare(t.p, 3, 7);
-        const warning = t.p.getByText(/^\s*Sair do alcance do Goblin 1/);
+        const warning = t.p.getByText(/^\s*Sair do alcance do Goblin\s1/);
         await expect(warning).toBeAttached();
         // The first line of the words, inside what the box shows without scrolling it.
         const seen = await warning.evaluate((el) => {
