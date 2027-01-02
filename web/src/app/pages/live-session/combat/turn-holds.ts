@@ -79,7 +79,7 @@ export function turnHolds(ctx: HoldsContext): Signal<TurnHold | null> {
     return e && members ? undecidedNames(e, partIds(e, members), ctx.over()) : '';
   });
   shared.refused = computed(() =>
-    ctx.calls.endOf() === endKey(ctx.creatureTab()) ? ctx.calls.error() : '',
+    ending(ctx) && ctx.calls.endOf() === endKey(ctx.creatureTab()) ? ctx.calls.error() : '',
   );
   return computed(() => {
     const e = ctx.encounter();

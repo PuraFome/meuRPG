@@ -130,8 +130,7 @@ export class CombatCalls {
       this.said = said;
       this.answers = this.ctx.state().answers();
       this.error.set(text);
-      // A save against death takes the end button away.
-      this.endOf.set(reason === EncounterBlockedReason.DEATH_SAVE_DUE ? '' : ends);
+      this.endOf.set(ends);
     }
     if (err !== undefined) {
       await this.refreshAfter(err);
