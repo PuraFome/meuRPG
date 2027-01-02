@@ -251,16 +251,16 @@ test('o teste em grupo é encerrado pelo mestre sem mostrar a CD, e a surpresa m
     await expect(sheet).toContainText('O mestre pede um teste de Furtividade.');
     await typeD20(sheet, 15);
     await expect(sheet.getByText(/Esperando o mestre/)).toBeVisible();
+    await expect(sheet.getByText('O resultado fica com o mestre.')).toBeVisible();
     await expect(sheet).not.toContainText(/CD/);
 
     const open = m.getByTestId('group-open');
     await expect(open).toContainText('1 de 1');
     await expect(open).not.toContainText('Veredito do grupo');
     await open.getByRole('button', { name: 'Encerrar o teste' }).click();
-    await expect(sheet.getByTestId('group-wait')).toHaveCount(0);
-    await expect(sheet.getByText('O resultado fica com o mestre.')).toBeVisible();
+    // The end closes the sheet of the page that rolled, and says no DC.
+    await expect(sheet).toHaveCount(0);
     await expect(p.locator('body')).not.toContainText(/CD 13|CD: 13/);
-    await closeSheet(sheet);
 
     // The combat opens: the master marks who is surprised in the start screen, the player reads only her own state.
     let enc = await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 2, hidden: false }]);
