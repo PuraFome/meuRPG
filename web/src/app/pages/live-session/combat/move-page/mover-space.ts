@@ -4,6 +4,7 @@ import type { SquareVerdict } from '../../../../core/combat/move-plan';
 import { clampCorner, spaceSide } from '../../../../core/combat/space';
 import { chosenSpace } from '../../../../core/combat/space-choice';
 import type { MapLayers } from '../../../../core/maps/layers';
+import type { SquareWindow } from '../../../../core/maps/vision';
 import type { Chosen } from '../../../../shared/combat-map/combat-map';
 
 /** The frame of the square chosen, with the outline of the whole space when the mover takes more than one square. */
@@ -32,13 +33,14 @@ export function spaceFrame(
   return space ? { ...frame, space } : frame;
 }
 
-/** A square chosen, as the top left of the mover's space: the space of a big mover stops at the edge. */
+/** A square chosen, as the top left of the mover's space: the space of a big mover stops at the window's edge. */
 export function onMap(
   mover: Combatant | null | undefined,
   at: Square,
-  { gridColumns, gridRows }: Encounter,
+  { col, row, cols, rows }: SquareWindow,
 ): Square {
-  return clampCorner(at, sideOf(mover), gridColumns, gridRows);
+  const within = clampCorner({ col: at.col - col, row: at.row - row }, sideOf(mover), cols, rows);
+  return { col: within.col + col, row: within.row + row };
 }
 
 /** The side of the mover's space, in squares: 1 while there is no mover. */

@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  afterNextRender,
   computed,
   effect,
   input,
@@ -21,7 +20,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { Vision } from '../../../../core/maps/vision';
-import { type Square, stepSquare } from '../../../../core/combat/combat-grid';
+import type { Square } from '../../../../core/combat/combat-grid';
 import {
   HEIGHT_STEP_DFT,
   type JumpMode,
@@ -72,16 +71,11 @@ import {
 import { creatureJump, creatureSubject } from '../../../../core/combat/commanded-words';
 import { MoveChoices } from './move-choices';
 import { MoveDrag } from './move-drag';
-import { MapScroll } from './move-page-scroll';
+import { MovePageMap } from './move-page-map';
 import { PageWays } from './move-page-ways';
 import { onMap, sideOf, spaceFrame } from './mover-space';
 import { MoveStatus, type MoveSummary } from './move-status';
 import { SpellAreas } from './spell-areas';
-
-/** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
-const ZOOM_PX = { far: 22, near: 30, closer: 40, closest: 52 } as const;
-const ZOOMS = [ZOOM_PX.far, ZOOM_PX.near, ZOOM_PX.closer, ZOOM_PX.closest] as const;
-const DEFAULT_ZOOM = 1;
 
 export type { JumpRequest } from './move-page-view';
 
@@ -102,6 +96,8 @@ export type { JumpRequest } from './move-page-view';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-move-page',
+  // Below 1024px the page is as high as the screen, and the map takes what is left.
+  host: { '[class.fill]': '!readOnly() && !soloHeight() && !goneView()' },
   imports: [
     CombatMap,
     JumpPanel,
@@ -169,7 +165,6 @@ export class MovePage {
   protected readonly mode = signal<'walk' | 'jump'>('walk');
   protected readonly kind = signal<JumpMode>('long');
   protected readonly height = signal(0);
-  protected readonly zoom = signal(DEFAULT_ZOOM);
   /** Desengajar was chosen for the jump: the action is spent with the jump, not before it. */
   private readonly disengageChoice = signal(false);
   /** The question about the known trap is open in the footer. */
@@ -186,13 +181,6 @@ export class MovePage {
 
   /** From 1024px the map fits the left column and the controls sit beside it. */
   protected readonly wide = mediaQuery('(min-width: 1024px)');
-  protected readonly cell = computed(() => ZOOMS[this.zoom()]);
-  private readonly scroll = new MapScroll(
-    this.scroller,
-    this.cell,
-    this.wide,
-    computed(() => sideOf(this.own())),
-  );
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
   protected readonly sessionLabel = computed(() => tieNumbers(`Sessão ${this.sessionNumber()}`));
   /** The height of a high jump has no map: the page is one column, with the content where the eye starts. */
@@ -214,6 +202,17 @@ export class MovePage {
     hidden: computed(() => this.readOnly()),
     options: this.options,
     own: computed(() => this.own()),
+  });
+  protected readonly map = new MovePageMap({
+    scroller: this.scroller,
+    encounter: this.encounter,
+    fog: this.fog,
+    isMaster: this.isMaster,
+    readOnly: this.readOnly,
+    wide: this.wide,
+    origin: this.origin,
+    chosen: this.chosen,
+    side: computed(() => sideOf(this.own())),
   });
   protected readonly standUpFirst = computed(() => !!this.jumps()?.standUpFirst);
   protected readonly leftDft = computed(() => this.ways_.left());
@@ -351,10 +350,8 @@ export class MovePage {
   protected readonly trapText = computed(() => trapQuestion(this.trapName()));
 
   constructor() {
-    // The map is bigger than the frame it scrolls in: open with the token in the middle of it.
-    afterNextRender(() => this.scroll.centreOn(this.origin()));
     // A chosen square never scrolls out of sight, under the app bar or under the cost card.
-    this.scroll.follow(this.chosen, this.dock);
+    this.map.follow(this.chosen, this.dock);
     // A drop on the main map starts here, on the square it was dropped on.
     effect(() => {
       const start = this.start();
@@ -405,12 +402,11 @@ export class MovePage {
     if (this.jumping() && this.kind() === 'high') {
       return;
     }
-    this.chosen.set(onMap(this.own(), square, this.encounter()));
+    this.chosen.set(onMap(this.own(), square, this.map.frame()));
   }
 
   protected nudge(key: string): void {
-    const { gridColumns, gridRows } = this.encounter();
-    this.choose(stepSquare(this.chosen() ?? this.origin(), key, gridColumns, gridRows));
+    this.choose(this.map.step(this.chosen() ?? this.origin(), key));
   }
 
   protected setMode(mode: 'walk' | 'jump'): void {
@@ -447,10 +443,6 @@ export class MovePage {
 
   protected step(direction: 1 | -1): void {
     this.height.update((h) => stepHeight(h, direction, this.cap()));
-  }
-
-  protected zoomBy(delta: 1 | -1): void {
-    this.zoom.update((z) => Math.min(ZOOMS.length - 1, Math.max(0, z + delta)));
   }
 
   protected go(): void {

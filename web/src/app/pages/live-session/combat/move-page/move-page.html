@@ -32,11 +32,11 @@
     }
 
     @if (!soloHeight() && !goneView()) {
-      <div class="move__map" [class.move__map--release]="!!release()" [style.--move-ratio]="encounter().gridColumns / encounter().gridRows">
+      <div class="move__map" [style.--move-ratio]="map.frame().cols / map.frame().rows">
         <div #scroller class="move__scroll">
           <app-combat-map
             [fog]="fog()"
-            [windowed]="readOnly()"
+            [view]="map.view()"
             [image]="image()"
             [mapName]="mapName()"
             [columns]="encounter().gridColumns"
@@ -51,7 +51,7 @@
             [pickSquares]="!readOnly()"
             [showTurn]="readOnly()"
             [ownMoveId]="readOnly() ? null : (own()?.id ?? null)"
-            [cellPx]="wide() ? null : cell()"
+            [cellPx]="map.cellPx()"
             (choose)="choose($event)"
             (confirm)="go()"
           >
@@ -87,10 +87,10 @@
         </app-map-layers-legend>
         @if (!wide()) {
           <div class="move__zoom" role="group" aria-label="Zoom do mapa">
-            <button type="button" aria-label="Afastar o mapa" [attr.aria-disabled]="zoom() === 0 ? 'true' : null" (click)="zoomBy(-1)">
+            <button type="button" aria-label="Afastar o mapa" [attr.aria-disabled]="map.atMin() ? 'true' : null" (click)="map.zoomBy(-1)">
               <mat-icon aria-hidden="true">remove</mat-icon>
             </button>
-            <button type="button" aria-label="Aproximar o mapa" [attr.aria-disabled]="zoom() === 3 ? 'true' : null" (click)="zoomBy(1)">
+            <button type="button" aria-label="Aproximar o mapa" [attr.aria-disabled]="map.atMax() ? 'true' : null" (click)="map.zoomBy(1)">
               <mat-icon aria-hidden="true">add</mat-icon>
             </button>
           </div>

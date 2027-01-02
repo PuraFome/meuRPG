@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { combatant, spellZone } from '../../core/combat/combat-testing';
 import { zoneView, type ZoneView } from '../../core/combat/zones';
-import { decodeVision, type Vision } from '../../core/maps/vision';
+import { decodeVision, type Vision, fightWindow } from '../../core/maps/vision';
 import { visionResponse } from '../../core/maps/vision-testing';
 import { CombatMap, type TokenDrop } from './combat-map';
 import { ZoneLayer } from './zone-layer/zone-layer';
@@ -41,7 +41,7 @@ function setup([columns, rows]: readonly [number, number], mover = me) {
   ref.setInput('rows', rows);
   ref.setInput('fog', seen(columns, rows));
   ref.setInput('combatants', [mover]);
-  ref.setInput('windowed', true);
+  ref.setInput('view', fightWindow(seen(columns, rows), [mover], false));
   ref.setInput('ownMoveId', 'p');
   const drops: TokenDrop[] = [];
   fixture.componentInstance.tokenDrop.subscribe((d) => drops.push(d));
@@ -94,6 +94,12 @@ describe('CombatMap in a window', () => {
       const { fixture, el } = setup([columns, rows], { ...me, col: 2 + by, row: 2 + by });
       fixture.componentRef.setInput('fog', seen(columns, rows, by));
       fixture.componentRef.setInput('isMaster', master);
+      const view = fightWindow(
+        seen(columns, rows, by),
+        [{ ...me, col: 2 + by, row: 2 + by }],
+        master,
+      );
+      fixture.componentRef.setInput('view', view);
       fixture.detectChanges();
       return /Pensantus, coluna -?\d+, linha -?\d+/.exec(el.textContent ?? '')?.[0];
     };
@@ -160,7 +166,7 @@ describe('CombatMap in a window', () => {
       [rows]="rows()"
       [fog]="fog()"
       [combatants]="[]"
-      [windowed]="true"
+      [view]="window()"
     >
       <app-zone-layer [columns]="columns()" [rows]="rows()" [zones]="zones" />
     </app-combat-map>
@@ -170,6 +176,7 @@ class WithZone {
   readonly columns = input.required<number>();
   readonly rows = input.required<number>();
   readonly fog = input.required<Vision>();
+  protected readonly window = computed(() => fightWindow(this.fog(), [], false));
   /** A zone of one square on the side of the window's last column but one. */
   readonly zones: ZoneView[] = [
     zoneView(spellZone({ id: 'z', squares: [{ col: 7, row: 2 }] }), {

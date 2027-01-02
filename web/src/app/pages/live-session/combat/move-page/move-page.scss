@@ -2,6 +2,47 @@
   display: block;
 }
 
+// Below 1024px "Mover" is one column as high as the screen between the app bar and the pinned tabs: the map takes what the rest
+// leaves, never under 176px, and only then does the page scroll.
+@media (max-width: 1023.98px) {
+  :host(.fill) {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: calc(
+      100dvh - var(--mr-app-bar-height) - var(--mr-space-4) - var(--mr-session-nav, 0px)
+    );
+    // The page's bottom padding is under the dock, not between it and the tabs.
+    margin-bottom: calc(-1 * var(--mr-space-8));
+
+    .move,
+    .move__main {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+    }
+
+    .move__map {
+      flex: 1 1 0;
+      min-height: 176px;
+    }
+
+    // Its own size never depends on the map's: the map is measured by it.
+    .move__scroll {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: flex-start;
+      max-height: none;
+    }
+
+    app-combat-map {
+      flex: none;
+      margin: 0 auto;
+    }
+  }
+}
+
 // One line, instead of the session's header: back, the session, "Ao vivo"
 // and the round (E6-10).
 .bar {
@@ -101,12 +142,9 @@
   @media (min-width: 768px) {
     margin: 0;
   }
-}
 
-// On the readied-move release page, from 1024px the whole map is shown, and on a window as short as 1280x800 its legend and the nudge line under it stay in view, as the boards
-// draw them: the map is no wider than what fits the height left under the title, the band and the budget (the grid's width over its height
-// is `--move-ratio`). A taller window or a wider grid than the column leaves the column's own width.
-.move__map--release {
+  // From 1024px the whole map is shown, no wider than what fits the height left under what stands over it (the window's
+  // width over its height is `--move-ratio`). A taller screen or a wider window of squares takes the column's width.
   @media (min-width: 1024px) {
     max-width: max(320px, calc((100dvh - 380px) * var(--move-ratio, 1.5)));
   }

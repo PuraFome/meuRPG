@@ -177,11 +177,10 @@ describe('MovePage: a readied move released off the readier’s turn (#856, boar
     );
   });
 
-  it('caps the map width on the release page only, and names the mover in the legend only for the master', () => {
+  it("caps the map width by the window's shape, and names the mover in the legend only for the master", () => {
     const player = setup();
-    expect(player.el.querySelector('.move__map')?.classList.contains('move__map--release')).toBe(
-      true,
-    );
+    const map = player.el.querySelector<HTMLElement>('.move__map')!;
+    expect(map.style.getPropertyValue('--move-ratio')).not.toBe('');
     expect(plain(player.el.querySelector('.move__legend')?.textContent)).toContain('Você alcança');
     const master = setup({ master: true });
     expect(plain(master.el.querySelector('.move__legend')?.textContent)).toMatch(/\S+ alcança/);
