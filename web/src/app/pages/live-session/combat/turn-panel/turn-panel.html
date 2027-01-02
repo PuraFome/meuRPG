@@ -1,5 +1,5 @@
 @if (compact() && own(); as me) {
-  <section #bar class="banner" aria-label="Vez no combate">
+  <section #bar class="banner" [class.banner--still]="choosing()" aria-label="Vez no combate">
     <!-- The same band as the master's: where we are on the left, a rule, whose turn it is, and the one filled button at the right (584-02). -->
     <div class="banner__round">
       <span class="mr-label">Combate · {{ encounter().name }}</span>

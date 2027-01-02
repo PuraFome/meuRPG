@@ -248,22 +248,3 @@ export const LANDS_OUT_OF_REACH = 'Cai fora do alcance';
 export function trapQuestion(name: string): string {
   return `Isso entra no ${name}. Mover assim mesmo?`;
 }
-
-/** The line under the title: "Restam 6,0 m de 9,0 m (4 quadrados de 1,5 m). Você já se moveu 3,0 m."
- * `squares` is the count of whole squares left, or `null` to leave it out. */
-export function leftLine(
-  leftDft: number,
-  totalDft: number,
-  usedDft: number,
-  squares: number | null = null,
-  who = '',
-): string {
-  const count =
-    squares === null
-      ? ''
-      : ` (${squares} ${squares === 1 ? 'quadrado' : 'quadrados'} de 1,5\u00a0m)`;
-  const moved = usedDft > 0 ? ` ${who || 'Você'} já se moveu ${metersFixed(usedDft / 10)}.` : '';
-  // A total of 0 is one the server did not tell (the other way of a creature that may choose): it is left out.
-  const total = totalDft > 0 ? ` de ${metersFixed(totalDft / 10)}` : '';
-  return `Restam ${metersFixed(leftDft / 10)}${total}${count}.${moved}`;
-}

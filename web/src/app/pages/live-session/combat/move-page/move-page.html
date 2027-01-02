@@ -1,32 +1,26 @@
 <div class="bar">
-  <button type="button" class="bar__back" aria-label="Voltar à sessão" (click)="back.emit()">
+  <button type="button" class="bar__back" aria-label="Voltar ao combate" (click)="back.emit()">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
   </button>
-  <span class="bar__title">{{ sessionLabel() }}</span>
-  <app-live-pill />
-  <span class="bar__round">{{ round() }}</span>
+  <h1 class="mr-page-title bar__title">{{ readOnly() ? mapName() : title() }}</h1>
+  <span class="bar__sub">
+    <b>{{ mine() ? 'Sua vez' : '' }}</b>{{ mine() ? ' · ' : '' }}{{ round() }}
+  </span>
+  @if (!readOnly() && !goneView() && !ways_.unread()) {
+    <span class="bar__left">Restam {{ leftText() }}</span>
+  }
 </div>
 
 <div class="move" [class.move--solo]="soloHeight()">
   <div class="move__main">
     @if (readOnly()) {
-      <h1 class="mr-page-title move__title">{{ mapName() }}</h1>
       <p class="move__lead">Quadrados de 1,5 m. Role de lado para ver o resto do mapa.</p>
     } @else {
-      <h1 class="mr-page-title move__title">{{ title() }}</h1>
-      @if (!goneView()) {
-        <!-- The player reads the band, then the budget (857-06); the master the budget, then the band (857-07). -->
-        @if (release(); as r) {
-          @if (r.foot) {
-            <p class="move__lead">{{ lead() }}</p>
-            <app-release-band [band]="r.band" />
-          } @else {
-            <app-release-band [band]="r.band" />
-            <p class="move__lead">{{ lead() }}</p>
-          }
-        } @else {
-          <p class="move__lead">{{ lead() }}</p>
-        }
+      @if (goneView() ? null : release(); as r) {
+        <app-release-band [band]="r.band" />
+      }
+      @if (moved()) {
+        <p class="move__lead">{{ moved() }}</p>
       }
       <app-move-choices [choice]="ways_.choice()" [jumps]="!!jumps() && !release()" [standUpFirst]="!release() && standUpFirst()" [jumping]="jumping()" [kind]="kind()" (wayChange)="setWay($event)" (modeChange)="setMode($event)" (kindChange)="setKind($event)" />
     }
@@ -102,9 +96,6 @@
             Dentro do círculo, o que fica sem cor não dá para alcançar: parede, inimigo ou custo a mais.
           </p>
         }
-        @if (!wide()) {
-          <app-move-adjust (nudge)="nudge($event)" />
-        }
       }
     }
   </div>
@@ -159,6 +150,7 @@
             [busy]="busy()"
             [note]="release()?.note ?? ''"
             [chosen]="disengaging()"
+            [idle]="idle()"
             (disengage)="chooseDisengage()"
             (undo)="takeBackDisengage()"
           />
@@ -174,7 +166,7 @@
             <p>Não deu para ler o alcance. Dá para tentar um quadrado: o servidor diz se vale.</p>
           </div>
         }
-        @if (wide() && !soloHeight()) {
+        @if (!soloHeight()) {
           <app-move-adjust (nudge)="nudge($event)" />
         }
         }
@@ -189,7 +181,7 @@
       </div>
     </div>
   } @else if (!readOnly()) {
-    <div class="move__foot">
+    <div class="move__foot" [class.move__foot--beside]="!release() && !trapAsk() && !soloHeight()">
       @if (release()?.foot; as foot) {
         <p class="move__release-foot" role="status" data-testid="release-foot">{{ foot }}</p>
       } @else if (release()?.wait; as wait) {
@@ -205,6 +197,9 @@
         </div>
       } @else {
         <div class="move__buttons" [class.move__buttons--stack]="!!release()">
+          @if (!release()) {
+            <button matButton="outlined" type="button" class="move__cancel" (click)="back.emit()">Cancelar</button>
+          }
           <button
             #goButton
             matButton="filled"
@@ -217,12 +212,12 @@
           >
             <mat-icon aria-hidden="true">{{ goIcon() }}</mat-icon>{{ goLabel() }}
           </button>
-          <button matButton="outlined" type="button" class="move__cancel" (click)="back.emit()">
-            @if (release()) {
+          @if (release()) {
+            <button matButton="outlined" type="button" class="move__cancel" (click)="back.emit()">
               <mat-icon aria-hidden="true">arrow_back</mat-icon>
-            }
-            {{ release() ? 'Voltar' : 'Cancelar' }}
-          </button>
+              Voltar
+            </button>
+          }
         </div>
       }
     </div>

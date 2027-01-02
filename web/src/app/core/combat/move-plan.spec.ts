@@ -14,7 +14,6 @@ import {
   extraBreakdown,
   extrasOf,
   indexOptions,
-  leftLine,
   ofThe,
   jumpCardText,
   provokeWarning,
@@ -193,13 +192,6 @@ describe("the move page reads the server's options", () => {
     expect(plain(jumpCardText(150, null))).toBe('Cai 4,5 m adiante.');
     // A trap the character does not know has no name on the card: the server sends none.
     expect(jumpCardText(150, 50, '')).not.toMatch(/Fosso|armadilha/i);
-  });
-
-  it('writes what is left of a part, and what was walked', () => {
-    expect(plain(leftLine(300, 300, 0, 6))).toBe('Restam 9,0 m de 9,0 m (6 quadrados de 1,5 m).');
-    expect(plain(leftLine(200, 300, 100, null))).toBe(
-      'Restam 6,0 m de 9,0 m. Você já se moveu 3,0 m.',
-    );
   });
 });
 

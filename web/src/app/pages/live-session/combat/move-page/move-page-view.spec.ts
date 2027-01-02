@@ -18,7 +18,6 @@ import {
   jumpRequestOf,
   jumpSummary,
   keepInViewScroll,
-  leadOf,
   reachOf,
   trapNameOf,
   walkSummary,
@@ -172,10 +171,7 @@ describe('move page view', () => {
     });
   });
 
-  it('words the lead, the button and its icon', () => {
-    expect(leadOf(true, 'high', 300, 300, 0)).not.toContain('Toque');
-    expect(leadOf(true, 'long', 300, 300, 0)).toContain('onde quer cair');
-    expect(leadOf(false, 'long', 300, 300, 30)).toContain('Você já se moveu');
+  it('words the button and its icon', () => {
     expect(goLabelOf(false, 'long', false, 0)).toBe('Mover para cá');
     expect(goLabelOf(true, 'long', true, 0)).toBe('Saltar e desengajar');
     expect(goLabelOf(true, 'high', false, 30)).toBe('Saltar 0,9\u00a0m para cima');

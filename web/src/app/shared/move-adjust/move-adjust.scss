@@ -38,3 +38,15 @@
   color: var(--mr-ink-muted);
   cursor: default;
 }
+
+// In the dock of a short phone or tablet the arrows share a row with the button: the caption is for a screen reader alone.
+:host-context(.move__dock--live) .adj__cap {
+  @media (max-width: 1023.98px) and (max-height: 699.98px) {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

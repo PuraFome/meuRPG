@@ -59,6 +59,7 @@ export type CombatPlayerTurnReads = Pick<
   | 'trapNote'
   | 'turn'
   | 'turnAlert'
+  | 'targeting'
   | 'waiting'
   | 'turnKey'
   | 'creatureAttacksLeft'

@@ -66,8 +66,10 @@ export interface MoveSummary {
         </div>
       }
       @default {
-        <!-- Nothing chosen: the page's lead says what to do; the live region is here for what comes. -->
-        <p class="mr-visually-hidden" role="status"></p>
+        <!-- Nothing chosen: the box says what to do, and stays as the live region for what comes. -->
+        <div role="status" [class]="idle() ? 'status' : 'mr-visually-hidden'">
+          <p class="status__text">{{ idle() }}</p>
+        </div>
       }
     }
     @if (summary().kind === 'ok' && summary().squeeze) {
@@ -131,6 +133,8 @@ export class MoveStatus {
     closedDoorAmong(this.layers(), this.options()?.reachable ?? []),
   );
   readonly summary = input.required<MoveSummary>();
+  /** What the box says while nothing is chosen. */
+  readonly idle = input('');
   readonly canDisengage = input(false);
   readonly busy = input(false);
   /** A readied move spends no travel: its note ("É o movimento preparado…") stands in the card for "Depois restam…" (board 857-06). */

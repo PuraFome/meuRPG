@@ -133,6 +133,11 @@
   background: var(--mr-surface);
 }
 
+// Nothing stands over the map while a target is chosen on it.
+.banner--still {
+  position: static;
+}
+
 .banner__main {
   flex: 1 1 220px;
   min-width: 0;

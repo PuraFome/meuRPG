@@ -16,12 +16,12 @@ import {
   extrasOf,
   jumpCardText,
   knownTrapAt,
-  leftLine,
   provokeWarning,
   provokedBy,
   refusalText,
 } from '../../../../core/combat/move-plan';
-import { metersFixed, reachSquares } from '../../../../core/units';
+import { creatureSubject } from '../../../../core/combat/commanded-words';
+import { metersFixed } from '../../../../core/units';
 import type { Segment } from '../../../../shared/segmented/segmented';
 import type { Reach } from '../../../../shared/combat-map/combat-map';
 import type { MoveSummary } from './move-status';
@@ -226,21 +226,19 @@ export function frameOf(
   };
 }
 
-/** The line under the title: what is left to move, and what to tap. */
-export function leadOf(
-  jumping: boolean,
-  kind: JumpMode,
-  left: number,
-  total: number,
-  used: number,
-  who = '',
-): string {
-  let ask = 'Toque num quadrado destacado.';
-  if (jumping) {
-    ask = kind === 'long' ? 'Toque no quadrado onde quer cair.' : '';
+/** What was moved this turn, said over the map; `''` when nothing was. */
+export function movedLine(own: Combatant | null): string {
+  const used = own?.movementUsedDft ?? 0;
+  const who = creatureSubject(own) || 'Você';
+  return used > 0 ? `${who} já se moveu ${metersFixed(used / DFT_PER_FT)}.` : '';
+}
+
+/** What the box says while nothing is chosen. */
+export function idleLine(jumping: boolean, kind: JumpMode): string {
+  if (!jumping) {
+    return 'Toque num quadrado destacado';
   }
-  const squares = jumping ? null : reachSquares(left / DFT_PER_FT);
-  return [leftLine(left, total, used, squares, who), ask].filter(Boolean).join(' ');
+  return kind === 'long' ? 'Toque no quadrado onde quer cair' : '';
 }
 
 /** The footer button's words. */

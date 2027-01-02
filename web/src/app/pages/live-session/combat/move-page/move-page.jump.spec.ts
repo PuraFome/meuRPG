@@ -128,10 +128,10 @@ describe('MovePage: the jump card and the lines of the page', () => {
 
   it('says the long jump is to a square, and asks to tap where to land', () => {
     const { el } = jumpMode();
-    expect(plain(el.querySelector('.move__lead')?.textContent)).toContain(
-      'Toque no quadrado onde quer cair.',
+    expect(plain(el.querySelector('app-move-status')?.textContent)).toContain(
+      'Toque no quadrado onde quer cair',
     );
-    expect(plain(el.querySelector('.move__title')?.textContent)).toBe('Saltar Toren');
+    expect(plain(el.querySelector('h1')?.textContent)).toBe('Saltar Toren');
   });
 
   it('refuses the square the jumper stands on', () => {
@@ -174,7 +174,7 @@ describe('MovePage: the jump card and the lines of the page', () => {
     expect(plain(el.querySelector('.status')?.textContent)).toContain(
       'Você sobe sem mudar de quadrado, para agarrar uma borda.',
     );
-    expect(plain(el.querySelector('.move__lead')?.textContent)).not.toContain('Toque');
+    expect(plain(el.querySelector('app-move-status')?.textContent)).not.toContain('Toque');
   });
 
   it('says there is no high jump when not even a step fits the movement left', () => {
@@ -196,14 +196,11 @@ describe('MovePage: the jump card and the lines of the page', () => {
     expect(plain(walk.el.querySelector('.move__go')?.textContent)).toContain('Mover para cá');
   });
 
-  it('says how much is left to walk, with the squares, and nothing about squares when jumping', () => {
+  it('asks for a square of the walk in the box', () => {
     const walk = open(300);
-    expect(plain(walk.el.querySelector('.move__lead')?.textContent)).toContain(
-      'Toque num quadrado destacado.',
+    expect(plain(walk.el.querySelector('app-move-status')?.textContent)).toContain(
+      'Toque num quadrado destacado',
     );
-    expect(plain(walk.el.querySelector('.move__lead')?.textContent)).toContain('quadrados');
-    const jump = jumpMode();
-    expect(plain(jump.el.querySelector('.move__lead')?.textContent)).not.toContain('quadrados');
   });
 
   it('keeps the zoom between the first and the last step', () => {

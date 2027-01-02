@@ -130,6 +130,8 @@ export class TurnPanel {
   /** A Cutting Words window of the player's own bard is open (the view works it out once), for the bard's row. */
   readonly cuttingWindow = input(false);
   readonly busy = input(false);
+  /** A target is being chosen on the map: the bar scrolls away with the page. */
+  readonly choosing = input(false);
   /** The master put the turn back to who was before this player (`TurnLeft`). */
   readonly turnLeft = input<TurnLeftLine | null>(null);
   /** Extra Attack: how many attacks remain after the first spent the action

@@ -63,3 +63,19 @@
   align-self: flex-start;
   margin-inline-start: -12px;
 }
+
+// A short phone or tablet: the box is one line.
+@media (max-width: 1023.98px) and (max-height: 699.98px) {
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--mr-space-2);
+    padding: 8px 12px;
+  }
+
+  .status__title {
+    font-size: var(--mr-font-17);
+    line-height: 22px;
+  }
+}

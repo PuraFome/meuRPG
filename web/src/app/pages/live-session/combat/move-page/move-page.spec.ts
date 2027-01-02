@@ -87,7 +87,6 @@ function setup(
   );
   ref.setInput('image', { url: '/images/x', width: 2000, height: 1400 });
   ref.setInput('mapName', 'A caverna do Vale Seco');
-  ref.setInput('sessionNumber', 6);
   ref.setInput('options', over.options === undefined ? options : over.options);
   ref.setInput('optionsFailed', over.failed ?? false);
   ref.setInput('layers', over.layers ?? layers);
@@ -219,8 +218,9 @@ describe('MovePage', () => {
   it('says what is left before anything is chosen', () => {
     const { el } = setup();
     expect(plain(el.querySelector('h1')?.textContent)).toBe('Mover Toren');
-    expect(plain(el.querySelector('.move__lead')?.textContent)).toBe(
-      'Restam 9,0 m de 9,0 m (6 quadrados de 1,5 m). Toque num quadrado destacado.',
+    expect(plain(el.querySelector('.bar__left')?.textContent)).toBe('Restam 9,0 m');
+    expect(plain(el.querySelector('app-move-status')?.textContent)).toBe(
+      'Toque num quadrado destacado',
     );
     expect(el.querySelector<HTMLButtonElement>('.move__go')?.getAttribute('aria-disabled')).toBe(
       'true',

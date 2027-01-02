@@ -36,7 +36,7 @@ import {
   verdictFor,
 } from '../../../../core/combat/move-plan';
 import type { WayChoice } from '../../../../core/combat/move-ways';
-import { ownCombatant, roundLabel } from '../../../../core/combat/combat-view';
+import { ownCombatant, roundLabel, turnBanner } from '../../../../core/combat/combat-view';
 import { type MapLayers, NO_LAYERS } from '../../../../core/maps/layers';
 import { metersFixed } from '../../../../core/units';
 import { tieNumbers } from '../../../../core/format/text';
@@ -45,7 +45,6 @@ import {
   type CombatMapImage,
   type Reach,
 } from '../../../../shared/combat-map/combat-map';
-import { LivePill } from '../../../../shared/live-pill/live-pill';
 import { MapLayersLegend } from '../../../../shared/map-layers/map-layers-legend';
 import { mediaQuery } from '../../../../shared/map-view/media-query';
 import type { MoveReleaseView } from '../../../../core/combat/move-release';
@@ -61,6 +60,8 @@ import {
   goLabelOf,
   jumpSummary,
   goIconOf,
+  idleLine,
+  movedLine,
   type JumpRequest,
   jumpRequestOf,
   provokesOnJump,
@@ -101,7 +102,6 @@ export type { JumpRequest } from './move-page-view';
   imports: [
     CombatMap,
     JumpPanel,
-    LivePill,
     MapLayersLegend,
     MatButtonModule,
     MatIconModule,
@@ -118,7 +118,6 @@ export class MovePage {
   readonly encounter = input.required<Encounter>();
   readonly image = input.required<CombatMapImage>();
   readonly mapName = input('');
-  readonly sessionNumber = input(0);
   /** "Ver mapa": the same page without the reach and the buttons. */
   readonly readOnly = input(false);
   /** What the player sees of the map with the fog on: the page draws it instead of the image (MR-036). */
@@ -182,7 +181,10 @@ export class MovePage {
   /** From 1024px the map fits the left column and the controls sit beside it. */
   protected readonly wide = mediaQuery('(min-width: 1024px)');
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
-  protected readonly sessionLabel = computed(() => tieNumbers(`Sessão ${this.sessionNumber()}`));
+  /** "Sua vez": the player's own turn, for the character and for a creature; a release is off it. */
+  protected readonly mine = computed(
+    () => !this.isMaster() && !this.release() && turnBanner(this.encounter()).mine,
+  );
   /** The height of a high jump has no map: the page is one column, with the content where the eye starts. */
   protected readonly soloHeight = computed(() => this.jumping() && this.kind() === 'high');
   protected readonly own = computed(() => {
@@ -334,8 +336,11 @@ export class MovePage {
   protected readonly title = computed(
     () => `${this.jumping() ? 'Saltar' : 'Mover'} ${this.own()?.label ?? ''}`,
   );
-  protected readonly lead = computed(() =>
-    this.ways_.lead(this.jumping(), this.kind(), this.leftDft()),
+  protected readonly moved = computed(() =>
+    this.ways_.unread() || this.goneView() || this.release() ? '' : movedLine(this.own()),
+  );
+  protected readonly idle = computed(() =>
+    this.ways_.unread() ? '' : idleLine(this.jumping(), this.kind()),
   );
   protected readonly leftText = computed(() => metersFixed(this.leftDft() / 10));
   protected readonly limitText = computed(() => metersFixed(this.cap() / 10));
