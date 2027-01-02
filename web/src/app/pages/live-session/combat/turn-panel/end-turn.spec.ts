@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { EndPart } from '../joint-turn/end-part';
 import { EndTurn } from './end-turn';
 
 describe('EndTurn', () => {
@@ -234,5 +235,33 @@ describe('EndTurn', () => {
     expect(el.querySelector('[role="alertdialog"]')?.textContent).toContain(
       'Ainda faltam 2 raios de Rajada Mística. Encerrar mesmo?',
     );
+  });
+
+  const held = { lead: 'Falta rolar o dano:', rest: '', owed: null, master: false, button: true };
+
+  it('closes its question for good when something comes to hold the turn', () => {
+    const { fixture, el, end } = setup({ actionUsed: false, bonusActionUsed: false });
+    end().click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alertdialog"]')).not.toBeNull();
+    for (const hold of [held, null]) {
+      fixture.componentRef.setInput('hold', hold);
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alertdialog"]')).toBeNull();
+    }
+  });
+
+  it('as the button of a part does', () => {
+    const fixture = TestBed.createComponent(EndPart);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alertdialog"]')).not.toBeNull();
+    for (const hold of [held, null]) {
+      fixture.componentRef.setInput('hold', hold);
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alertdialog"]')).toBeNull();
+    }
   });
 });

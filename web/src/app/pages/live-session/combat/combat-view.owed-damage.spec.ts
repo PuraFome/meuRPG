@@ -486,8 +486,8 @@ describe('CombatView, a damage of a creature on its player’s own turn', () => 
     tab.click();
     await settle(view.fixture);
     expect(view.el.querySelector('app-creature-hero')).not.toBeNull();
-    // The creature's own banner, and the button by its end button (#1917).
-    expect(names(view.el).sort()).toEqual(['Rolar o dano', 'Rolar o dano: Lobo 1']);
+    // The creature's own banner alone: its end button only says why (#1917).
+    expect(names(view.el)).toHaveLength(1);
   });
 });
 

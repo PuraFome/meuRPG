@@ -34,6 +34,15 @@ const pen = combatant({
   bonusActionUsed: true,
 });
 const toren = combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER, placed: false });
+const cannon = combatant({
+  id: 'c',
+  label: 'Canhão',
+  kind: CombatantKind.CREATURE,
+  controlledByMe: true,
+  ownerCharacterId: 'pen-c',
+  actsOnOwnerBonus: true,
+  placed: false,
+});
 const goblin = combatant({ id: 'g', label: 'Goblin 1', placed: false });
 const wolf = combatant({
   id: 'w',
@@ -71,7 +80,7 @@ const WIDE = ['(min-width: 1024px)'];
 async function mount({ mine = [], creature = [], over, matches, api }: Setup = {}) {
   const view = mountCombatView({
     enc: encounter({
-      combatants: [pen, toren, goblin, wolf],
+      combatants: [pen, toren, goblin, wolf, cannon],
       currentCombatantId: 'p',
       ...over,
     }),
@@ -82,7 +91,7 @@ async function mount({ mine = [], creature = [], over, matches, api }: Setup = {
       options: create(TurnOptionsSchema, {
         attacks: [{ attack: { key: 'attack:eldritch-blast', namePt: 'Rajada Mística' } }],
       }),
-      pendingDamages: id === 'w' ? creature : mine,
+      pendingDamages: id === 'w' || id === 'c' ? creature : mine,
     }),
   });
   await settle(view.fixture);
@@ -171,13 +180,30 @@ describe('CombatView, why the turn cannot end (#1917)', () => {
         reactionWait: create(ReactionWaitSchema, { titlePt: 'Esperando a reação de Toren' }),
       },
     });
-    expect(why(view.el)).toBe('Esperando a reação de Toren: a vez continua quando responderem.');
+    expect(why(view.el)).toBe('Esperando a reação de Toren.');
+    expect(view.el.querySelector('[data-testid="reaction-wait"]')).toBeNull();
   });
 
   it('does not hold the character for a wolf’s damage', async () => {
     const view = await mount({ creature: [damage({ id: 'c', attackerId: 'w' })] });
     expect(why(view.el)).toBe('');
     expect(off(end(view.el))).toBe(false);
+  });
+
+  it('says the damage by the button and leaves the master’s wait to the card', async () => {
+    const view = await mount({ mine: [damage()], over: { reactionWait: master } });
+    expect(why(view.el)).toContain('Falta rolar o dano:');
+    expect(view.el.querySelectorAll('#master-wait-note')).toHaveLength(1);
+    expect(view.el.querySelector('app-turn-panel app-master-wait')).not.toBeNull();
+  });
+
+  it('holds the owner’s turn for the damage of a commanded creature', async () => {
+    const view = await mount({
+      creature: [damage({ id: 'd', attackerId: 'c', actionNamePt: 'Canhão de força' })],
+    });
+    expect(why(view.el)).toBe('Falta rolar o dano: Canhão, Canhão de força em Goblin 1.');
+    expect(off(end(view.el))).toBe(true);
+    expect(roll(view.el)).toBeDefined();
   });
 
   it('holds the creature’s own button', async () => {
@@ -189,8 +215,8 @@ describe('CombatView, why the turn cannot end (#1917)', () => {
       'Falta rolar o dano: Lobo 1, Mordida em Goblin 1.',
     );
     expect(off(end(view.el, 'app-creature-bar', 'Encerrar a vez do Lobo 1'))).toBe(true);
-    roll(view.el, 'Rolar o dano', 'app-creature-bar')!.click();
-    expect(view.opened[0].config.data['attackerId']).toBe('w');
+    // The creature's block and the page's notices have the button (one control, one place).
+    expect(roll(view.el, 'Rolar o dano', 'app-creature-bar')).toBeUndefined();
   });
 
   it('holds the part of a joint turn', async () => {
