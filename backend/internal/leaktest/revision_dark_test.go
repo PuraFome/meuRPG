@@ -82,75 +82,73 @@ func TestRN10_TheRevisionStaysForWhatTheMasterDoesInTheDark(t *testing.T) {
 	ctx := t.Context()
 	m, campaign, enc := d.w.master, d.w.campaign, d.encounter
 	var added []string
-	undo := func(t *testing.T) {
+	undo := func() {
 		log := must(m.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: campaign, EncounterId: enc})))
 		must(m.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{CampaignId: campaign, EncounterId: enc, ExpectedEventId: log.GetUndoableEventId(), IdempotencyKey: newKey()})))
 	}
 	rows := []struct {
 		name string
-		call func(t *testing.T)
+		call func()
 	}{
-		{"add monsters, hidden", func(t *testing.T) { added = d.addMonsters(t, true, 1) }},
-		{"add monsters, shown", func(t *testing.T) { added = append(added, d.addMonsters(t, false, 1)...) }},
-		{"add combatants", func(t *testing.T) {
+		{"add monsters, hidden", func() { added = d.addMonsters(t, true, 1) }},
+		{"add monsters, shown", func() { added = append(added, d.addMonsters(t, false, 1)...) }},
+		{"add combatants", func() {
 			ch, _ := d.w.npc("dark-added", &charactersv1.BasicSheet{HitPointsMax: 10, ArmorClass: 12, SpeedFt: 30})
 			shown := false
 			must(m.combat.AddCombatants(ctx, rq(&playv1.AddCombatantsRequest{
 				CampaignId: campaign, EncounterId: enc, IdempotencyKey: newKey(), Participants: []*playv1.Participant{{CharacterId: ch.GetId(), Hidden: &shown}},
 			})))
 		}},
-		{"show by the row's button", func(t *testing.T) { d.setHiddenCall(t, false, d.hidden) }},
-		{"hide again", func(t *testing.T) { d.setHiddenCall(t, true, d.hidden) }},
-		{"show a band", func(t *testing.T) { d.setHiddenCall(t, false, "", d.hidden, added[0]) }},
-		{"hide a band", func(t *testing.T) { d.setHiddenCall(t, true, "", d.hidden, added[0]) }},
-		{"side", func(t *testing.T) {
+		{"show by the row's button", func() { d.setHiddenCall(t, false, d.hidden) }},
+		{"hide again", func() { d.setHiddenCall(t, true, d.hidden) }},
+		{"show a band", func() { d.setHiddenCall(t, false, "", d.hidden, added[0]) }},
+		{"hide a band", func() { d.setHiddenCall(t, true, "", d.hidden, added[0]) }},
+		{"side", func() {
 			must(m.combat.SetCombatantSide(ctx, rq(&playv1.SetCombatantSideRequest{CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Side: playv1.CombatantSide_COMBATANT_SIDE_PARTY})))
 		}},
-		{"late initiative", func(t *testing.T) {
+		{"late initiative", func() {
 			d.exec(t, `UPDATE combatants SET initiative = NULL, initiative_face = NULL WHERE id = $1`, d.shown)
 			must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
 				CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: 3},
 			})))
 		}},
-		{"correct an initiative", func(t *testing.T) {
+		{"correct an initiative", func() {
 			req := &playv1.CorrectInitiativeRequest{CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Total: new(int32(2)), DryRun: true}
 			answer := must(m.combat.CorrectInitiative(ctx, rq(req))).GetCorrection()
 			req.DryRun, req.Expected, req.IdempotencyKey = false, answer, newKey()
 			must(m.combat.CorrectInitiative(ctx, rq(req)))
 		}},
-		{"order of a tie", func(t *testing.T) {
+		{"order of a tie", func() {
 			d.exec(t, `UPDATE combatants SET initiative = 1, initiative_bonus = 0 WHERE id IN ($1, $2)`, d.shown, d.hidden)
 			must(m.combat.SetInitiativeOrder(ctx, rq(&playv1.SetInitiativeOrderRequest{CampaignId: campaign, EncounterId: enc, IdempotencyKey: newKey(), CombatantIds: []string{d.hidden, d.shown}})))
 		}},
-		{"conditions", func(t *testing.T) {
+		{"conditions", func() {
 			must(m.combat.SetCombatantConditions(ctx, rq(&playv1.SetCombatantConditionsRequest{
 				CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Conditions: &playv1.ConditionList{Keys: []string{"condition:prone"}},
 			})))
 		}},
-		{"hit points", func(t *testing.T) {
+		{"hit points", func() {
 			must(m.combat.AdjustCombatantHitPoints(ctx, rq(&playv1.AdjustCombatantHitPointsRequest{
 				CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Change: &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: 1},
 			})))
 		}},
 		{"undo hit points", undo},
-		{"cover", func(t *testing.T) {
+		{"cover", func() {
 			must(m.combat.SetCombatantCover(ctx, rq(&playv1.SetCombatantCoverRequest{CampaignId: campaign, EncounterId: enc, CombatantId: d.shown, IdempotencyKey: newKey(), Cover: playv1.CoverDegree_COVER_DEGREE_HALF})))
 		}},
-		{"move", func(t *testing.T) { d.w.placeForced(m, enc, placement{d.shown, 21, 1}) }},
-		{"remove", func(t *testing.T) {
+		{"move", func() { d.w.placeForced(m, enc, placement{d.shown, 21, 1}) }},
+		{"remove", func() {
 			must(m.combat.RemoveCombatant(ctx, rq(&playv1.RemoveCombatantRequest{CampaignId: campaign, EncounterId: enc, CombatantId: added[1], IdempotencyKey: newKey()})))
 		}},
 	}
 	for _, row := range rows {
-		t.Run(row.name, func(t *testing.T) {
-			d.mustNotSee(t, append(slices.Clone(added), d.shown, d.hidden)...)
-			before := d.revisions(t)
-			row.call(t)
-			if after := d.revisions(t); after != before {
-				t.Errorf("the revision of Ana and Caio went from %v to %v", before, after)
-			}
-			d.mustNotSee(t, append(slices.Clone(added), d.shown, d.hidden)...)
-		})
+		d.mustNotSee(t, append(slices.Clone(added), d.shown, d.hidden)...)
+		before := d.revisions(t)
+		row.call()
+		if after := d.revisions(t); after != before {
+			t.Errorf("%s: the revision of Ana and Caio went from %v to %v", row.name, before, after)
+		}
+		d.mustNotSee(t, append(slices.Clone(added), d.shown, d.hidden)...)
 	}
 }
 
@@ -179,5 +177,54 @@ func TestRN10_ABandRaisesTheRevisionByWhatAppears(t *testing.T) {
 	}
 	if before, after := darkBand(t, true, 3); after-before != 2 {
 		t.Errorf("two creatures appear: the revision went from %d to %d", before, after)
+	}
+}
+
+// TestRN10_TheRevisionStaysForAHiddenCreature hides a creature that is hidden already, on a square Ana sees.
+func TestRN10_TheRevisionStaysForAHiddenCreature(t *testing.T) {
+	d := newDarkTable(t)
+	d.w.placeForced(d.w.master, d.encounter, placement{d.hidden, 11, 5})
+	before := d.revisions(t)
+	d.setHiddenCall(t, true, d.hidden)
+	if after := d.revisions(t); after != before {
+		t.Errorf("the revision of Ana and Caio went from %v to %v", before, after)
+	}
+}
+
+// TestRN10_TheRevisionAfterTheStart is the same whatever the start hides.
+func TestRN10_TheRevisionAfterTheStart(t *testing.T) {
+	d := newDarkTable(t)
+	npc, _ := d.w.npc("dark-start", &charactersv1.BasicSheet{HitPointsMax: 10, ArmorClass: 12, SpeedFt: 30})
+	start := func(count int32) int32 {
+		must(d.w.master.combat.EndEncounter(t.Context(), rq(&playv1.EndEncounterRequest{CampaignId: d.w.campaign, EncounterId: d.encounter, IdempotencyKey: newKey()})))
+		req := &playv1.StartEncounterRequest{
+			CampaignId: d.w.campaign, IdempotencyKey: newKey(), Name: "Emboscada", MonsterHitPoints: playv1.MonsterHitPoints_MONSTER_HIT_POINTS_ROLLED,
+			Participants: []*playv1.Participant{{CharacterId: npc.GetId()}},
+		}
+		if count > 0 {
+			req.Monsters = []*playv1.MonsterGroup{{CreatureKey: "monster:adult-blue-dragon", Count: count, Name: "Vulto", Hidden: new(true)}}
+		}
+		d.encounter = must(d.w.master.combat.StartEncounter(t.Context(), rq(req))).GetEncounter().GetId()
+		return d.revisions(t)[0]
+	}
+	if none, one, many := start(0), start(1), start(36); none != one || one != many {
+		t.Errorf("Ana's revision after the start = %d, %d and %d, want the same", none, one, many)
+	}
+}
+
+// TestRN10_AHideOutOfSightTakesTheHeldLine: a player who holds a line of a creature that left their sight is sent the whole
+// log when it is hidden, since that read has the line no more.
+func TestRN10_AHideOutOfSightTakesTheHeldLine(t *testing.T) {
+	d := newDarkTable(t)
+	d.w.placeForced(d.w.master, d.encounter, placement{d.shown, 10, 5})
+	must(d.w.master.combat.SetCombatantConditions(t.Context(), rq(&playv1.SetCombatantConditionsRequest{
+		CampaignId: d.w.campaign, EncounterId: d.encounter, CombatantId: d.shown, IdempotencyKey: newKey(), Conditions: &playv1.ConditionList{Keys: []string{"condition:prone"}},
+	})))
+	d.w.placeForced(d.w.master, d.encounter, placement{d.shown, 22, 2})
+	d.w.encounter = d.read()
+	held := d.w.seqLog(d.w.ana, 0).GetLastSeq()
+	d.setHiddenCall(t, true, d.shown)
+	if !d.w.seqLog(d.w.ana, held).GetFull() {
+		t.Error("Ana's answer is not the whole log")
 	}
 }
