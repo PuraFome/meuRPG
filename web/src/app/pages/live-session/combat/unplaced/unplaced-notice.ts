@@ -32,7 +32,7 @@ const isNpc = (c: Combatant) => c.kind === CombatantKind.NPC;
 
 /**
  * Who has no square (#1683), the master's alone. Before the combat begins it says where the app will put each NPC; once it
- * runs, who is off the map. A player's character or creature only enters the map when the master places it.
+ * runs, who is off the map. A player's character, or a creature that found no square beside it, waits for the master.
  */
 @Component({
   selector: 'app-unplaced-notice',

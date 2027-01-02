@@ -45,8 +45,8 @@ function fakeLayout(): void {
       if (scroller(this)) {
         return box(0, VIEW);
       }
-      if (this.matches('.rail')) {
-        return box(100, 300);
+      if (this.matches('.rail, .tri__area')) {
+        return box(100, this.matches('.rail') ? 300 : 50);
       }
       if (this.matches('.app-bar')) {
         return box(0, 64);
@@ -398,6 +398,8 @@ describe('the row of the turn', () => {
   it('holds at the edge of what scrolls a list that does not, and only a press moves it', async () => {
     const rail = document.createElement('div');
     rail.className = 'rail';
+    // What an area did stays over the rail's top while it scrolls.
+    rail.innerHTML = '<p class="tri__area"></p>';
     rail.style.overflowY = 'auto';
     const pressed = vi.fn();
     rail.scrollBy = pressed;
@@ -417,7 +419,7 @@ describe('the row of the turn', () => {
     expect(parseFloat(rail.style.scrollPaddingBottom)).toBeGreaterThanOrEqual(ROW);
     await railTo(500);
     expect(held(f)?.classList).toContain('mo-held--top');
-    expect(held(f)?.style.top).toBe('0px');
+    expect(held(f)?.style.top).toBe('50px');
     expect(parseFloat(rail.style.scrollPaddingTop)).toBeGreaterThanOrEqual(ROW);
     held(f)!.querySelector<HTMLElement>('.row__head')!.click();
     await settle(f);

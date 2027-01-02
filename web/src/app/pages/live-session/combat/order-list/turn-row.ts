@@ -95,9 +95,8 @@ export class TurnRow {
       this.list = list;
       this.followed = null;
       this.observer?.disconnect();
-      if (list) {
-        this.observer?.observe(list);
-      }
+      // What is over the order in its panel moves it too.
+      [list, list?.closest('[role="tabpanel"]')].forEach((e) => e && this.observer?.observe(e));
     }
     this.release();
     if (list && (sameTurn(this.followed, turn) || this.follow(list))) {
@@ -241,12 +240,14 @@ const sameTurn = (was: Turn | null, now: Turn) =>
 const glide = (): ScrollBehavior =>
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
-/** What is seen of the list: the box of what scrolls it (the window, for the page), cut to the window and the app's bars. */
+/** What is seen of the list: the box of what scrolls it, cut to the window, the app's bars and the rail's notice. */
 function viewOf(scroller: HTMLElement | null): Pick<DOMRect, 'top' | 'bottom'> {
-  const bar = (name: string) => document.querySelector(name)?.getBoundingClientRect();
+  const bar = (name: string, of: ParentNode | null = document) =>
+    of?.querySelector(name)?.getBoundingClientRect();
+  const notice = bar('.tri__area', scroller)?.bottom ?? 0;
   const box = scroller?.getBoundingClientRect();
   return {
-    top: Math.max(box?.top ?? 0, bar('.app-bar')?.bottom ?? 0),
+    top: Math.max(box?.top ?? 0, bar('.app-bar')?.bottom ?? 0, notice),
     // With the page at its top a column ends under the window's edge.
     bottom: Math.min(box?.bottom ?? Infinity, bar('.phone__bar')?.top ?? Infinity, innerHeight),
   };

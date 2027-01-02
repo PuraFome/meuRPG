@@ -210,6 +210,11 @@ test('na coluna da direita a linha da vez presa fica na borda do que se vê, em 
     }
     // The row was held at some stop: the walk went past it.
     expect(seen.has(true)).toBe(true);
+    // A card over the order that grows pushes the row out with no scroll: it is held at once.
+    await rail.evaluate((element) => (element.scrollTop = 0));
+    await t.m.locator('.tri__rail .tri__turn').evaluate((turn) => ((turn.firstElementChild as HTMLElement).style.cssText = 'display: block; min-height: 900px'));
+    await expect(t.m.locator('.tri__rail app-order-list .mo-held--bottom')).toHaveCount(1);
+    expect(await faultInRail(t.m)).toBe('');
   } finally {
     await t.done();
   }
