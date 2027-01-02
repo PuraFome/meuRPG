@@ -4,7 +4,7 @@ import { test } from "./diagnostics";
 import { passTurnsToAndWait } from "./combat-support";
 import { beginFogCombat, sessionRoute, tableForFog } from "./fog-support";
 import { endOpenSessionRPC, openSessionPage } from "./live-session-support";
-import { movingTable, paintRPC, tapSquare } from "./move-support";
+import { movingTable, paintRPC, pickRadio, tapSquare } from "./move-support";
 import { proneRPC } from "./move-ways-support";
 import { vexTable } from "./players-page-support";
 import { fireReadied, moveWindow, readyMapTable } from "./ready-map-support";
@@ -492,6 +492,49 @@ for (const viewport of phones) {
       },
     );
   }
+}
+
+for (const viewport of phones) {
+  test(
+    `com um quadrado escolhido, "Mover" e "Saltar" não rolam a página e o botão está à vista (${viewport.width}x${viewport.height})`,
+    { tag: ["@MR-034", "@RN-21"] },
+    async ({ browser }) => {
+      test.setTimeout(180_000);
+      const t = await movingTable(
+        browser,
+        `Escolhido ${viewport.width}x${viewport.height}`,
+        faces,
+        { viewport, at: away },
+      );
+      try {
+        await openSessionPage(t.p, t.campaignId);
+        await t.p.getByRole("button", { name: "Mover", exact: true }).click();
+        for (const [way, button] of [
+          ["Andar", "Mover para cá"],
+          ["Saltar", "Saltar para cá"],
+        ]) {
+          await pickRadio(t.p, way);
+          await tapSquare(t.p, 4, 7);
+          const go = t.p.getByRole("button", { name: button });
+          await expect(go).toBeEnabled();
+          await noScroll(t.p);
+          await expect(go).toBeInViewport({ ratio: 1 });
+        }
+        if (viewport.width === 320) {
+          const title = await boxOf(
+            t.p.getByRole("heading", { name: "Saltar Pensantus" }),
+          );
+          const left = t.p.locator(".bar__left");
+          await expect(left).toHaveText(/^Restam\s\d+,\d\sm$/);
+          expect((await boxOf(left)).y).toBeGreaterThanOrEqual(
+            title.y + title.height - 0.5,
+          );
+        }
+      } finally {
+        await t.done();
+      }
+    },
+  );
 }
 
 /** Pensantus on a short phone, a Goblin beside him: a walk to (3, 7) leaves its reach. */
