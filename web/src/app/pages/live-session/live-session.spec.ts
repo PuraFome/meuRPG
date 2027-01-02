@@ -2044,6 +2044,18 @@ describe('LiveSession', () => {
       source.snapshot = { ...(source.snapshot as LiveSnapshotVm), currentMapId: 'map-1' };
     });
 
+    it('draws no light under a page of the fight that takes the whole screen', async () => {
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      const page = flat(fixture) as unknown as { combat: CombatState };
+      page.combat.apply(encounter({ id: 'e1', mapId: 'map-1', combatants: [] }));
+      await tick();
+      expect(el.querySelector('app-fog-player-tools')).not.toBeNull();
+      page.combat.moving.set(true);
+      await tick();
+      expect(el.querySelector('app-fog-player-tools')).toBeNull();
+    });
+
     it('gives a player the fog map in place: the vision, the layers and the tiles are read, and the image never is', async () => {
       const el = await render();
       expect(maps.calls).toContain('vision map-1 ');
