@@ -83,6 +83,15 @@ for (const viewport of phones) {
         ).toBeVisible();
         await expect(t.p.getByText("Sua vez · Rodada 1")).toBeVisible();
         await wholeMapThenPans(t.p);
+        // "Mover para cá" is whole: its words fit its box.
+        expect(
+          await t.p
+            .getByRole("button", { name: "Mover para cá" })
+            .evaluate(
+              (el) =>
+                el.scrollHeight <= el.getBoundingClientRect().height + 0.5,
+            ),
+        ).toBe(true);
       } finally {
         await t.done();
       }
@@ -161,7 +170,7 @@ for (const viewport of [phones[0], phones[1]]) {
         await proneRPC(t.m, t.campaignId, "Pensantus");
         await t.p.getByRole("button", { name: "Mover", exact: true }).click();
         await expect(
-          t.p.getByText(/^Rastejando, cada metro conta dobrado: até /),
+          t.p.getByText(/^Rastejando, cada metro conta dobrado: até\s/),
         ).toBeVisible();
         await noScroll(t.p);
         await tapSquare(t.p, 4, 7);
@@ -173,12 +182,13 @@ for (const viewport of [phones[0], phones[1]]) {
           .getByRole("button", { name: "Levantar-se", exact: true })
           .click();
         await expect(
-          t.p.getByText(/^Pensantus se levantou\. Restam /),
+          t.p.getByText(/^Pensantus se levantou\. Restam\s/),
         ).toBeAttached();
         await expect(
           t.p.getByRole("heading", { name: "Mover Pensantus" }),
         ).toBeFocused();
         await expect(t.p.getByText(/^Rastejando/)).toHaveCount(0);
+        await expect(t.p.getByText(/se\smoveu/)).toHaveCount(0);
         await expect(
           t.p.getByRole("button", { name: "Mover para cá" }),
         ).toBeDisabled();
@@ -206,7 +216,7 @@ test(
       await t.p.getByRole("button", { name: "Mover para cá" }).click();
       await proneRPC(t.m, t.campaignId, "Pensantus");
       await t.p.getByRole("button", { name: "Mover", exact: true }).click();
-      await expect(t.p.getByText(/Faltam .* de movimento\./)).toBeVisible();
+      await expect(t.p.getByText(/Faltam\s.*\sde\smovimento\./)).toBeVisible();
       await expect(
         t.p.getByRole("button", { name: "Levantar-se", exact: true }),
       ).toHaveAttribute("aria-disabled", "true");

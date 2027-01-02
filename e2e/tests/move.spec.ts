@@ -43,7 +43,12 @@ test(
     }
 
     // The phone: after choosing a swum square, the cost card and both buttons are in view with the page at its top, and nothing covers them.
-    for (const viewport of [{ width: 390, height: 844 }, { width: 375, height: 667 }, { width: 320, height: 568 }]) {
+    // Under 700 px of height the arrow at the top is the way back: "Cancelar" is not there.
+    for (const { viewport, back } of [
+      { viewport: { width: 390, height: 844 }, back: 'Cancelar' },
+      { viewport: { width: 375, height: 667 }, back: 'Voltar ao combate' },
+      { viewport: { width: 320, height: 568 }, back: 'Voltar ao combate' },
+    ]) {
       const t = await movingTable(browser, 'Custo à vista', torenFirst, {
         character: { build: toren, sheet: torenSheet },
         viewport,
@@ -63,7 +68,7 @@ test(
           t.p.getByText('+3,0 m nadando: cada metro na água conta dobrado.'),
           t.p.getByText('Depois restam 3,0 m.'),
           t.p.getByRole('button', { name: 'Mover para cá' }),
-          t.p.getByRole('button', { name: 'Cancelar' }),
+          t.p.getByRole('button', { name: back }),
         ]) {
           const where = `${viewport.width}x${viewport.height}`;
           await expect(target, `in view at ${where}`).toBeInViewport({ ratio: 1 });
