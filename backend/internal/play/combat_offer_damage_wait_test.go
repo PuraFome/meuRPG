@@ -103,7 +103,8 @@ func ambushPensantus(t *testing.T, hidden bool) (a *armed, e *playv1.Encounter, 
 	if _, err := a.attackWithOffer(t, a.master, e, "Goblin", offers[0].GetAttacks()[0].GetKey(), "Pensantus", offerID, roll); err != nil {
 		t.Fatalf("the opportunity attack error = %v", err)
 	}
-	return a, e, a.shieldWaits(t)
+	wait := a.shieldWaits(t)
+	return a, e, wait
 }
 
 // The Shield stays the player's to answer with an attacker they do not see, and the master may answer it for them:

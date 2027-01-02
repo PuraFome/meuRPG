@@ -257,7 +257,15 @@ for (const where of Object.keys(PLACES) as (keyof typeof PLACES)[]) {
         }
         return got;
       };
-      const before = await place();
+      // The card is still filling while two reads in a row differ.
+      let before = await place();
+      await expect
+        .poll(async () => {
+          const last = before;
+          before = await place();
+          return before.join() === last.join();
+        })
+        .toBe(true);
       const adjust = async (temporary: number) => {
         await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsTemporary: temporary });
         await expect(row).toContainText('O mestre ajustou os seus PV.');
