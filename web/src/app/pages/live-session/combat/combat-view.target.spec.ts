@@ -273,4 +273,23 @@ describe('CombatView: choosing the target on the map, at 1280', () => {
     // The turn bar of the phone is `display: none` from 1024px: the banner's is the one on the screen.
     expect(m.el.querySelectorAll('app-turn-panel .banner button.end')).toHaveLength(1);
   });
+
+  it('keeps the turn bar from sticking while a target is chosen, until the choice ends', async () => {
+    const m = await mount(LAPTOP);
+    const still = () => m.el.querySelector('app-turn-panel .banner')!.matches('.banner--still');
+    expect(still()).toBe(false);
+    await m.press('Atacar com Adaga');
+    expect(still()).toBe(true);
+    await m.press('Cancelar');
+    expect(still()).toBe(false);
+    await m.press('Atacar com Adaga');
+    await m.tap('g2');
+    await m.press('Confirmar');
+    expect(still()).toBe(false);
+    // The sheet it opened goes away with nothing done, as after a call that failed.
+    m.opened[0].close();
+    m.fixture.detectChanges();
+    await settle(m.fixture);
+    expect(still()).toBe(false);
+  });
 });
