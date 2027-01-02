@@ -104,16 +104,16 @@ describe('CombatMap in a window', () => {
 
   for (const map of MAPS) {
     describe(`a drag on a ${map[0]} x ${map[1]} map`, () => {
-      it('says of a drop that its square is not seen, past the edge or inside', () => {
+      it('drops on any square of the window, past the edge or inside', () => {
         const t = setup(map);
         t.drag(-1, 2);
         t.drag(0, 2);
         t.drag(8, 6);
         t.drag(4, 3);
         expect(t.drops).toEqual([
-          { id: 'p', col: -1, row: 2, unseen: true },
-          { id: 'p', col: 0, row: 2, unseen: true },
-          { id: 'p', col: 8, row: 6, unseen: true },
+          { id: 'p', col: -1, row: 2 },
+          { id: 'p', col: 0, row: 2 },
+          { id: 'p', col: 8, row: 6 },
           { id: 'p', col: 4, row: 3 },
         ]);
       });
@@ -124,13 +124,13 @@ describe('CombatMap in a window', () => {
         t.key('ArrowLeft');
         t.key('ArrowLeft');
         t.key('Enter');
-        expect(t.drops).toEqual([{ id: 'p', col: -1, row: 2, unseen: true }]);
+        expect(t.drops).toEqual([{ id: 'p', col: -1, row: 2 }]);
         t.key('ArrowRight');
         t.key('Enter');
         expect(t.drops.at(-1)).toEqual({ id: 'p', col: 3, row: 2 });
       });
 
-      it('takes a big token to the sides of the window, and says when a square of its space is not seen', () => {
+      it('takes a big token to the sides of the window', () => {
         const t = setup(map, big);
         t.send('pointerdown', 2, 2);
         t.send('pointermove', -1, 2);
@@ -141,8 +141,8 @@ describe('CombatMap in a window', () => {
         t.drag(2, 2);
         t.drag(5, 3);
         expect(t.drops).toEqual([
-          { id: 'p', col: -1, row: 2, unseen: true },
-          { id: 'p', col: 6, row: 3, unseen: true },
+          { id: 'p', col: -1, row: 2 },
+          { id: 'p', col: 6, row: 3 },
           { id: 'p', col: 5, row: 3 },
         ]);
       });

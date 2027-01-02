@@ -12,7 +12,7 @@ describe('MapScroll, the chosen square comes into view', () => {
   });
 
   /** A square under the dock, in a frame that stands in `.full-fight` or in the page. */
-  function choose(full: boolean) {
+  function choose(full: boolean, from: Square = { col: 0, row: 0 }) {
     const host = document.body.appendChild(document.createElement('div'));
     host.className = full ? 'full-fight' : '';
     host.scrollBy = vi.fn();
@@ -27,9 +27,10 @@ describe('MapScroll, the chosen square comes into view', () => {
         signal(44),
         signal(false),
         signal(1),
+        signal(from),
       ).follow(chosen, signal<ElementRef<HTMLElement>>({ nativeElement: dock })),
     );
-    chosen.set({ col: 0, row: 8 });
+    chosen.set({ col: from.col, row: from.row + 8 });
     TestBed.tick();
     return { page, host: host.scrollBy };
   }
@@ -38,6 +39,14 @@ describe('MapScroll, the chosen square comes into view', () => {
     const { page, host } = choose(true);
     expect(host).toHaveBeenCalledTimes(1);
     expect(page).not.toHaveBeenCalled();
+  });
+
+  it('counts the square from the first square of the window', () => {
+    const { page } = choose(false);
+    const grid = page.mock.calls[0];
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+    expect(choose(false, { col: -2, row: -2 }).page.mock.calls[0]).toEqual(grid);
   });
 
   it('scrolls the page outside full screen', () => {

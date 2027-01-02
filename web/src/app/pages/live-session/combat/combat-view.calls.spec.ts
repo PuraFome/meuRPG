@@ -1420,11 +1420,11 @@ describe("CombatView calls: moving a token (the master's drag and a player's dro
     expect(callsOf('move')).toEqual([]);
   });
 
-  it('a player\'s drop on a square not seen opens the "Mover" page with no square chosen', async () => {
+  it('a player\'s drop on a square not seen opens the "Mover" page with that square chosen', async () => {
     const { view, state, callsOf } = mountCombatView({ enc: grid('t', toren(), goblin()) });
     await view.moves.drop({ id: 't', col: 4, row: 4, unseen: true });
     expect(state.moving()).toBe(true);
-    expect(view.moves.dropStart()).toBeNull();
+    expect(view.moves.dropStart()).toEqual({ col: 4, row: 4 });
     expect(callsOf('move')).toEqual([]);
   });
 
