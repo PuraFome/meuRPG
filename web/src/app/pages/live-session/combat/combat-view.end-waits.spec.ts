@@ -250,6 +250,30 @@ describe('CombatView, a refused end of a part stands by the button pressed (#191
     expect(top(fallen.el)).toContain('Role o teste contra a morte');
   });
 
+  const passed = (combatants: ReturnType<typeof combatant>[]) => () =>
+    encounter({ combatants, currentCombatantId: 't' });
+
+  it('says it at the top when the turn passed with the press and the button is gone', async () => {
+    const view = await mount({
+      api: { endTurn: refused(), get: passed([pen, toren, goblin]) },
+    });
+    await press(view, end(view.el));
+    expect(view.el.querySelector('app-end-hold')).toBeNull();
+    expect(top(view.el)).toContain(SENTENCE);
+  });
+
+  it('says it at the top when the turn passed with the press on a creature’s page', async () => {
+    const all = [pen, toren, goblin, wolf];
+    const view = await mount({
+      combatants: all,
+      current: 'w',
+      api: { endTurn: refused(), get: passed(all) },
+    });
+    await press(view, button(view.el, 'Encerrar a vez do Lobo 1', 'app-creature-bar'));
+    expect(view.el.querySelector('app-end-hold')).toBeNull();
+    expect(top(view.el)).toContain(SENTENCE);
+  });
+
   it('says the refusal of the character’s end at the top while the page of a creature is open', async () => {
     const view = await mount({
       combatants: [pen, toren, goblin, wolf],

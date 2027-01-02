@@ -111,6 +111,15 @@ describe('MovePage: a tap moves no square', () => {
     expect(box.querySelector('[role="alert"]')?.textContent).toContain('Não deu para mover.');
   });
 
+  it('puts the box back at its top at each new choice', () => {
+    const t = setup();
+    t.tap(4, 4);
+    const scrollTo = vi.fn();
+    t.el.querySelector<HTMLElement>('.move__talk')!.scrollTo = scrollTo;
+    t.tap(3, 3);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  });
+
   it('asks about a trap with the buttons stacked as the ones of a released move', () => {
     const release = moveReleaseView(
       {

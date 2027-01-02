@@ -168,6 +168,28 @@ describe('MovePage: the jump card and the lines of the page', () => {
     expect(plain(t.el.querySelector('app-move-status')?.textContent)).toContain('Ocupado');
   });
 
+  it('lets a jump land where a defeated large creature lies, before the answer and after it', () => {
+    const t = jumpMode();
+    const ref = t.fixture.componentRef;
+    const ogre = combatant({ id: 'og', label: 'Ogro', col: 9, row: 6, spaceSquares: 2 });
+    ref.setInput(
+      'encounter',
+      encounter({
+        combatants: [toren(300), { ...ogre, defeated: true }],
+        currentCombatantId: 'toren',
+        turnGroupIds: ['toren'],
+      }),
+    );
+    for (const answer of [null, options(300)]) {
+      ref.setInput('options', answer);
+      t.fixture.detectChanges();
+      t.choose(10, 7);
+      const status = plain(t.el.querySelector('app-move-status')?.textContent);
+      expect(status).toContain('Saltar');
+      expect(status).not.toContain('Ocupado');
+    }
+  });
+
   it('refuses the square the jumper stands on', () => {
     const { fixture, el } = jumpMode();
     (fixture.componentInstance as unknown as { choose(s: object): void }).choose({

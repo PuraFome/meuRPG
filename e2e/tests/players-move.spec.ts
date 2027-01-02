@@ -521,9 +521,7 @@ for (const viewport of phones) {
           ["Saltar", "Saltar Pensantus", "Saltar para cá"],
         ]) {
           await pickRadio(t.p, way);
-          await expect(
-            t.p.getByRole("heading", { name: title }),
-          ).toBeVisible();
+          await expect(t.p.getByRole("heading", { name: title })).toBeVisible();
           await settled(t.p);
           await tapSquare(t.p, 4, 7);
           const go = t.p.getByRole("button", { name: button });
@@ -562,10 +560,24 @@ for (const viewport of phones) {
   );
 }
 
+/** The first line of the words, inside what the box shows with no scroll of it. */
+function firstLineShown(el: Element): boolean {
+  const box = el.closest(".move__talk")!;
+  const words = document.createRange();
+  words.selectNodeContents(el);
+  const first = words.getClientRects()[0];
+  const shown = box.getBoundingClientRect();
+  return (
+    box.scrollTop === 0 &&
+    first.top >= shown.top - 0.5 &&
+    first.bottom <= shown.bottom + 0.5
+  );
+}
+
 /** Pensantus on a short phone, a Goblin beside him: a walk to (3, 7) leaves its reach. */
 for (const width of [390, 320]) {
   test(
-    `o aviso de ataque de oportunidade se lê sem rolar o que a página diz (${width}x640)`,
+    `a primeira linha do aviso de ataque de oportunidade se lê sem rolar o que a página diz (${width}x640)`,
     { tag: ["@MR-034", "@RN-21"] },
     async ({ browser }) => {
       test.setTimeout(180_000);
@@ -584,20 +596,7 @@ for (const width of [390, 320]) {
         await tapSquare(t.p, 3, 7);
         const warning = t.p.getByText(/^\s*Sair do alcance do Goblin\s1/);
         await expect(warning).toBeAttached();
-        // The first line of the words, inside what the box shows without scrolling it.
-        const seen = await warning.evaluate((el) => {
-          const box = el.closest(".move__talk")!;
-          const words = document.createRange();
-          words.selectNodeContents(el);
-          const first = words.getClientRects()[0];
-          const shown = box.getBoundingClientRect();
-          return (
-            box.scrollTop === 0 &&
-            first.top >= shown.top - 0.5 &&
-            first.bottom <= shown.bottom + 0.5
-          );
-        });
-        expect(seen).toBe(true);
+        expect(await warning.evaluate(firstLineShown)).toBe(true);
         await expect(
           t.p.getByRole("button", { name: "Mover para cá" }),
         ).toBeInViewport({ ratio: 1 });
@@ -607,6 +606,40 @@ for (const width of [390, 320]) {
     },
   );
 }
+
+test(
+  "uma nova escolha mostra o aviso desde o começo, com a caixa rolada antes (390x640)",
+  { tag: ["@MR-034", "@RN-21"] },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const t = await movingTable(browser, "Topo da caixa", faces, {
+      viewport: { width: 390, height: 640 },
+      at: {
+        Pensantus: [5, 7],
+        "Capitão Goblin": [15, 3],
+        "Goblin 1": [6, 7],
+        "Goblin 2": [15, 11],
+      },
+    });
+    try {
+      await openSessionPage(t.p, t.campaignId);
+      await t.p.getByRole("button", { name: "Mover", exact: true }).click();
+      await tapSquare(t.p, 3, 7);
+      const warning = t.p.getByText(/^\s*Sair do alcance do Goblin\s1/);
+      await expect(warning).toBeAttached();
+      const box = t.p.locator(".move__talk");
+      const scrolled = await box.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      await tapSquare(t.p, 3, 6);
+      await expect.poll(() => warning.evaluate(firstLineShown)).toBe(true);
+    } finally {
+      await t.done();
+    }
+  },
+);
 
 test(
   "no movimento preparado os dois botões ficam na tela de um celular baixo (390x640)",

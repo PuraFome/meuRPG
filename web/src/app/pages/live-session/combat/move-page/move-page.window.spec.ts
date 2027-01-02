@@ -70,6 +70,25 @@ const walkAnswer = (left: number) => (columns: number, rows: number) =>
       .map((at) => create(RefusedSquareSchema, { ...at, reason: MoveRefusal.WALL })),
   });
 
+/** The same walk with an enemy on the third row before the wall: every square of that row past it is refused for the
+ * enemy, the ones behind the wall too. */
+const enemyAnswer = (columns: number, rows: number) => {
+  const past = (at: { col: number; row: number }) => at.row === me.row && at.col > 3;
+  const walk = walkAnswer(300)(columns, rows);
+  return create(GetMoveOptionsResponseSchema, {
+    movementLeftDft: 300,
+    reachable: walk.reachable.filter((s) => !past(s)),
+    refused: within(columns, rows, 300)
+      .filter((at) => past(at) || behind(at.col, at.row))
+      .map((at) =>
+        create(RefusedSquareSchema, {
+          ...at,
+          reason: past(at) ? MoveRefusal.ENEMY : MoveRefusal.WALL,
+        }),
+      ),
+  });
+};
+
 /** A long jump's answer: only where it can land. */
 const jumpAnswer = (limit: number) => (columns: number, rows: number) =>
   create(GetMoveOptionsResponseSchema, {
@@ -280,6 +299,44 @@ describe('MovePage counts from its window', () => {
         );
       }
     }
+  });
+
+  it('says a square not known that the answer refuses for an enemy has no way to it, on two maps', async () => {
+    const read = { jumping: false, answer: enemyAnswer };
+    const seen = await seenOn(6, 4, read);
+    const large = await seenOn(12, 8, read);
+    expect(large).toEqual(seen);
+    const words = (col: number, row: number) =>
+      large.find((s) => s.col === col && s.row === row)!.words;
+    expect(words(6, 2)).toContain('Sem caminho reto');
+    // A square the character knows keeps the server's reason.
+    expect(words(5, 2)).toContain('Inimigo no caminho');
+  });
+
+  it('says a space with one square not known has no way to it, walking and jumping', async () => {
+    const who = { ...me, spaceSquares: 2 };
+    const refused = [
+      [3, 2],
+      [5, 2],
+    ].map(([col, row]) => create(RefusedSquareSchema, { col, row, reason: MoveRefusal.ENEMY }));
+    const answer = create(GetMoveOptionsResponseSchema, { movementLeftDft: 300, refused });
+    const t = await page(12, 8, true, answer, who);
+    await t.tap(3, 2);
+    expect(t.status()).toContain('Inimigo no caminho');
+    await t.tap(5, 2);
+    expect(t.status()).toContain('Sem caminho reto');
+    t.fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        gridColumns: 12,
+        gridRows: 8,
+        combatants: [who, combatant({ id: 'g', label: 'Goblin', col: 5, row: 2 })],
+      }),
+    );
+    await t.jumpMode();
+    await t.tap(5, 2);
+    expect(t.status()).toContain('Sem caminho');
+    expect(t.status()).not.toContain('Ocupado');
   });
 
   it('judges no square of two maps before the answer or after a failed read', async () => {
