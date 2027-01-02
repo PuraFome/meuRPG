@@ -3,7 +3,7 @@ import { type Signal, type WritableSignal, effect, signal, untracked } from '@an
 import { TOAST_MS } from '../traps/toast-queue';
 import type { OwnHit } from './own-hit';
 
-/** What hurt the character a moment ago: an attack, or the master's correction of the hit points. */
+/** What changed the character's hit points a moment ago: a damage that landed, or the master's correction. */
 export type Hurt = OwnHit | 'correction';
 
 /**

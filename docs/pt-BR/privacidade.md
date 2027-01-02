@@ -27,7 +27,7 @@ Este documento diz quais dados pessoais existem, por quê, por quanto tempo, que
   Nada depende de consentimento.
 - **Sem cookies de terceiros, analytics, pixels, fontes de CDN nem scripts de terceiros.**
   Os únicos cookies são o de sessão e um cookie de login de vida curta, ambos estritamente necessários, então não há banner.
-  O app não guarda mais nada no navegador.
+  Além deles, o app só guarda no navegador as duas marcas de [Cookies e navegador](#cookies-e-navegador).
 - **O app é para maiores de 18 anos** (ver [Menores de idade](#menores-de-idade)).
 - **Ele atende uma mesa**, por convite, e não cobra nada.
   Abri-lo para outras mesas muda o porte do agente de tratamento, então essa decisão volta antes.
@@ -51,7 +51,7 @@ Copie no PR que mexe em dados, logs, telas ou fornecedores:
 - [ ] **Imagens:** só entram pelo envio da galeria, que codifica a imagem de novo e descarta os metadados.
   Nada de URL de imagem externa.
 - [ ] **Navegador:** nenhum script, fonte, pixel ou iframe de terceiros, e nenhum `localStorage`, `sessionStorage`, IndexedDB, cookie gravado pelo JavaScript ou worker guardando token ou dado pessoal.
-  O único armazenamento no aparelho são os cookies `__Host-` `HttpOnly` ([Web](../architecture/web.md#nothing-in-the-browser-besides-the-session-cookie)).
+  O único armazenamento no aparelho são os cookies `__Host-` `HttpOnly` ([Web](../architecture/web.md#nothing-in-the-browser-besides-the-session-cookie)) e as duas marcas de [Cookies e navegador](#cookies-e-navegador).
 - [ ] **Fornecedor novo, ou dado saindo do servidor:** atualizar a [tabela de operadores](#operadores-e-onde-os-dados-ficam) e abrir a pergunta de contrato e de transferência internacional.
 - [ ] **Segredos:** só no Secret Manager.
 - [ ] **Gatilho de impacto:** responder às [perguntas de impacto](#perguntas-de-impacto).
@@ -133,6 +133,8 @@ As linhas que guardam só IDs, números e chaves de conteúdo não dizem nada so
 | `__Host-meurpg_login` | Amarrar o login ao navegador que o começou (contra login CSRF) | Estritamente necessário | 10 minutos; apagado no callback |
 
 Os dois são `HttpOnly` e nunca lidos pela página.
+A entrada do histórico da própria aba guarda duas marcas para uma recarga: que a página já recarregou depois de um deploy, e os ids da campanha e da última linha da conversa lida.
+Elas não têm texto, não são enviadas e somem com a aba.
 O app não guarda mais nada no navegador, e `web/src/no-web-storage.spec.ts` quebra o build se o código-fonte tocar numa API de armazenamento.
 
 ### Os logs da API

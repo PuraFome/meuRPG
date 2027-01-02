@@ -38,7 +38,7 @@ Other panels use a `line` border. A "burgundy border" is never used for anything
   While a fight runs the player's first tab reads "Combate", with an amber pill "Sua vez" or "Espera você" under the word (names "Combate, sua vez" and "Combate, espera você").
   From 1024 px the rail's "Ações" tab carries the same pill.
 - **The strip** (`app-table-strip` over `app-waiting-strip`): under 768 px, on "Conversa" and on "Ficha", never on the fight page.
-  From 768 to 1023 px there is no strip and no pill: those tabs do not exist, and the turn card stays on the page.
+  From 768 to 1023 px there is no strip and no pill: in a fight the conversation is under the board of the same page, and the turn card is out of sight while it is read.
   It says one thing at a time: the question with "Responder", then the turn with "Jogar", then a hit on the player's character.
   With the turn card off the screen, the turn alert shakes the strip.
   A hit that comes while another is up takes its second line for 8 seconds.
@@ -235,7 +235,7 @@ It draws what `ConversationState` holds; the server decides who may read a line,
   In a rail, and in the column from 1600 px, the panel is as tall as its lines, up to its room: the message box sits under the last line and the feed scrolls, never shorter than 64 px.
   In a window too low for both, the composer stays whole at the foot of the rail and the rail's panel area scrolls under it.
   From 1600 px the column is drawn only where no rail is, as for the master while the initiative is rolled.
-  On a phone (under 768 px) `app-session-tabs` is a three-part nav "Cena | Ficha | Conversa" ("Cena | Grupo | Conversa" for the master outside a combat): "Cena" is the page, "Ficha" opens the player's panel inside the session, and "Conversa" opens the full-screen view over the page (the page behind is `inert`).
+  On a phone (under 768 px) `app-session-tabs` is a three-part nav "Cena | Ficha | Conversa" ("Cena | Grupo | Conversa" for the master), whose first item reads "Combate" while a fight runs: "Cena" is the page, "Ficha" opens the player's panel inside the session, and "Conversa" opens the full-screen view over the page (the page behind is `inert`).
   The unread count is a 20 px pill in `--mr-accent` on "Conversa", capped at "99+"; the button's name says it in words ("Conversa, 3 mensagens novas"). The full-screen view has a back arrow "Voltar à sessão" and the scene's name under the title ("Você é o mestre" for the master). The count is of lines that arrived while the conversation was not on screen (the phone's other tabs, or the browser tab hidden) and clears when it is shown.
   The page keeps the last line read in its entry of `history.state` (`ReadMark`), so the count survives a reload.
   Nothing is sent or stored elsewhere, and a new tab starts without the mark.

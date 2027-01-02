@@ -306,11 +306,11 @@ type combatTx struct {
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
-	// endedConcentrations are the concentrations the change ended, on a line of their own (endOnItsLine)
-	// or by leaving their casting with nobody (releaseEmptyConcentration), kept in its event with the effects.
+	// endedConcentrations are the concentrations the change ended, on a line of their own (endOnItsLine), by leaving their casting
+	// with nobody (releaseEmptyConcentration) or by the master's end of the whole (stopCasterOf), kept in its event with the effects.
 	endedConcentrations []endedConcentration
 	leftWindows         []string // the questions the change closed that its undo opens again
-	// endedZones are the areas that ended in the change (with a concentration, or out of time as a turn ends), kept in its event.
+	// endedZones are the areas that ended in the change (with a concentration, out of time as a turn ends, or by the master's hand), kept in its event.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
 	// the log (takeFall). holdFall is above 0 while a concentration ends (loseToIncapacity): no line takes them then.
@@ -543,13 +543,13 @@ func stillOpenOr(ctx context.Context, q *playdb.Queries, campaignID, wantID stri
 	return session, nil
 }
 
-// tellChange collects what the committed change leaves to tell: the vitals and the
-// fog of a familiar's sight that ended, the fog of the zones that moved, and the reaction windows it opened and closed. The
+// tellChange collects what the committed change leaves to tell: the vitals kept in
+// `told` and the fog they change, the fog of the zones that moved, and the reaction windows it opened and closed. The
 // change wrote an event, so the session's number moves whatever else it tells.
 func (s *Service) tellChange(h *hints, campaignID string, c *combatTx) {
 	h.touch()
-	// A turn that started ended some familiar's sight (MR-036): the player's vitals
-	// and the fog's view change.
+	// The vitals to tell again, such as after a familiar's sight that a turn ended (MR-036),
+	// a beast form that fell or death save counts that moved.
 	for _, v := range c.told {
 		if v != nil {
 			h.tell(campaignID, vitalsHint(v))

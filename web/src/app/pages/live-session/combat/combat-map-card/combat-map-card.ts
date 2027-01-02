@@ -114,7 +114,7 @@ export class CombatMapCard {
   readonly forcedNote = input('');
   /** An NPC dragged past its movement: "Mover mesmo assim?" with how much is missing; `null` when nothing is asked. */
   readonly overAsk = input<{ readonly label: string; readonly missing: string } | null>(null);
-  /** The player's own combatant may be dragged to pick a square (their turn, desktop): the drop opens "Mover" there. */
+  /** The player's own combatant may be dragged to pick a square (their turn, desktop): the drop opens "Mover" there, or with no square on one not seen. */
   readonly ownMovable = input(false);
   /** The legend of the shapes; the setup's small map says it in a note. */
   readonly legend = input(true);

@@ -139,6 +139,7 @@ A campaign the user is not a member of and one that does not exist arrive as the
 Nothing in `web/` reads or writes `localStorage`, `sessionStorage` or IndexedDB, writes a cookie from JavaScript, or uses a Worker to hold a token or personal data.
 The session lives only in the `__Host-meurpg_session` cookie, `HttpOnly`, which the app's JavaScript never touches.
 The one-reload guard of a stale tab is the entry's own `history.state` plus a flag in memory, so it needs no storage.
+The mark of the last conversation line read (`ReadMark`) is kept in that entry too, and put back after each navigation.
 The invite and claim tokens live only in a component field, in memory.
 `web/src/no-web-storage.spec.ts` is the guard: it scans every `.ts` and `.html` in `web/src` (except `gen/` and specs) for those APIs and fails if one appears ([Privacy](../privacy.md)).
 

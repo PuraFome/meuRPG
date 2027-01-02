@@ -117,14 +117,15 @@ The master can also correct hit points, temporary hit points, spell slots (and p
 
 - **The correction** needs an open session, keeps each value between 0 and its maximum, and tells the master and the character's owner at once. A retry changes nothing. In Wild Shape it also sets the beast's hit points.
 - **Told as a correction.** A change of the current, temporary or maximum hit points by "Ajustar", "Dano/Cura" or "Valor exato" (in a beast form, the beast's current ones count) is told as the master's correction.
-  The master and the character's player get that with the new numbers; a change of spell slots or dice alone, the damage of an attack and a cure by an ability are not told so.
+  The master and the character's player get that with the new numbers; a change of spell slots or dice alone, the damage of an attack and a cure by an ability carry no such mark.
+  Outside a fight, the line that a screen reader says with the character's numbers begins with "O mestre ajustou" for any change of the hit points.
 - **Who reads what.** A player reads the numbers of their own character only. The master reads everyone's.
 - **Values last** from one session to the next. The maximums come from the sheet, and a character whose hit points were never set is at full hit points whatever the maximum becomes.
 - **The master's hand in a combat.** "Dano/Cura" and "Valor exato" work on a player's character as on an NPC, without resistances. Damage from above 0 has every rule of a damage (temporary hit points, the beast form's hit points, Relentless Endurance, massive damage, the fall, the concentration save). At 0 it changes nothing: no failed death save and no death. An exact value is the current hit points (the beast's in a beast form) and leaves the temporary ones. The dead are not changed. A combat still in setup asks no concentration save. The master can undo each correction on its own: what another one opened stays.
 - **The line of a correction** of a character's hit points by these controls is in the combat log. The master and the character's player read the change and the hit points (and the beast, in a beast form), or the temporary hit points when the correction changed those alone; the other players read the line without the numbers and without which of the two it was.
 - **Temporary hit points on the screen.** They are written apart from the hit points, as "temporários", never in the sum, and only while there are some.
   The character's player and the master read them; the other players do not.
-  After a damage, the master and the target's player read how much of it the temporary hit points took.
+  After a damage applied in a fight (an attack, a spell, an effect, a trap), the master and the target's player read how much of it the temporary hit points took.
   A damage that nobody rolled an attack for (a trap, an effect, a spell with a saving throw) names nobody to the target's player.
 - **Damage.** Temporary hit points go first, and hit points stop at 0 (RN-03).
   - On an NPC, a monster or a character's creature the damage lands at once, after resistances, vulnerabilities and immunities of its SRD creature (immunity makes it 0, resistance halves it rounded down, vulnerability doubles it).
@@ -876,6 +877,7 @@ The line also names the creatures that left with a player's character, to everyb
 While the fight runs, the master and that character's player are told who left (and with which creatures) until it is in the fight again; the master still is after the end, for who receives XP.
 
 Everyone who sees a combatant reads that it is concentrating.
+Whom a concentration is on is read by the master, and by the caster's own player only for the creatures they see and under an effect whose name they read there or that spell's own mark (RN-10).
 The master and the combatant's own player read the name of the spell.
 The others read the name of the party's and not of an enemy's, until the master chooses for that combatant.
 Until then, the others do not read the name of a concentration while it holds an effect the master hid.

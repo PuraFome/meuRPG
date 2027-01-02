@@ -135,7 +135,7 @@ export class LiveSessionView {
     const own = e.combatants.find((c) => c.mine);
     return own ? arcaneShieldUp(own) : null;
   });
-  /** The latest attack that hurt the player's own character, for the sheet's announcement. */
+  /** The latest damage that landed on the player's own character, for the sheet's announcement. */
   readonly ownHit = computed(() => this.parts.combat.ownHit());
   private readonly fighting = computed(
     () => this.ownDeathSaves() !== null && !this.parts.combat.fullPage(),

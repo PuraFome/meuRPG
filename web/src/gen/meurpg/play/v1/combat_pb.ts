@@ -1088,7 +1088,7 @@ export type UseCreatureActionRequest = Message<"meurpg.play.v1.UseCreatureAction
   /**
    * The area on a map, as CastSpellRequest chooses it: a point (sphere, cylinder) or a
    * direction (cone, line, cube). Neither for an action centered on the creature.
-   * A point is a square of the map for the master; a player's may be past the edge, as in CastSpellRequest.
+   * A point is a square of the map.
    *
    * @generated from oneof meurpg.play.v1.UseCreatureActionRequest.area
    */
@@ -9995,9 +9995,8 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
    * a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
    * sphere, a cylinder or one cube at a distance, a direction for a cone, a line
    * and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
-   * A player's point may be past the edge of the map, negative numbers too, as far
-   * as any map reaches: it comes into being on the near side. The master's point is
-   * on the map.
+   * A player's point may be past the edge of the map, from -1,000 to 1,000 on each
+   * side: it comes into being on the near side. The master's point is on the map.
    *
    * @generated from oneof meurpg.play.v1.CastSpellRequest.area
    */
@@ -24116,8 +24115,10 @@ export const CombatService: GenService<{
    * Shield, Parry, Slow Fall or Hellish Rebuke used, a Shield, Parry, Hellish
    * Rebuke or feature's question let pass, an opportunity offer turned down, a
    * use of a consumable in a running combat, the entry of a player's
-   * character into a running fight and the initiative rolled there, or a
-   * removal from a running fight (RemoveCombatant). A used
+   * character into a running fight and the initiative rolled there, a removal
+   * from a running fight (RemoveCombatant), or the master's end of an effect,
+   * of its hold on one creature or of an area in a running fight
+   * (EndLastingEffect, RemoveEffectTarget, EndSpellZone). A used
    * Hellish Rebuke whose saving throw is the master's takes two steps: the save,
    * then the cast; a fire that was typed is one more, before them. After a used
    * Counterspell or Cutting Words nothing older is taken back. It restores the hit points, the vitals (spell slots, class resources,
@@ -24375,7 +24376,8 @@ export const CombatService: GenService<{
    *     character.
    *   - `invalid_argument`: the spell is not one of the caster's, is no placed area,
    *     the slot does not fit, both or neither of origin and direction for a spell
-   *     that needs one, a point off the map for the master or farther than any map reaches for a player, or a
+   *     that needs one, a point off the map for the master, one with a column or a row past 1,000,
+   *     either way, for a player, or a
    *     direction with both numbers 0.
    *     While the caster's READIED window holds this spell, off its turn, the preview reads it at the
    *     slot level the spell was held with: it takes no free slot of that level and reads no slot from
@@ -24410,7 +24412,7 @@ export const CombatService: GenService<{
    * On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): drawn
    * to them as a wall (a secret door is drawn as one), or off a map that shows its edge (the master's, and a player's
    * without the fog of war). On a player's map with the fog of war a square past the edge is taken and comes into being
-   * on the near side; one farther than any map reaches is refused. The master's map is the real one. Where the picked
+   * on the near side; one with a column or a row past 1,000, either way, is refused. The master's map is the real one. Where the picked
    * square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
    * the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
    * none). A wall the line only crosses stops no area but the sphere.

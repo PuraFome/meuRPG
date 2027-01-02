@@ -117,14 +117,15 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
 
 - **A correção** exige uma sessão aberta, mantém cada valor entre 0 e o máximo dele, e avisa na hora o mestre e o dono do personagem. Reenviar não muda nada. Na Forma Selvagem, ela também define os PV da fera.
 - **Dita como correção.** Uma mudança dos PV atuais, temporários ou máximos pelo "Ajustar", pelo "Dano/Cura" ou pelo "Valor exato" (na Forma Selvagem, os PV atuais da fera contam) é dita como correção do mestre.
-  O mestre e o jogador do personagem recebem isso junto com os novos números; uma mudança só de espaços de magia ou de dados, o dano de um ataque e a cura por uma habilidade não são ditos assim.
+  O mestre e o jogador do personagem recebem isso junto com os novos números; uma mudança só de espaços de magia ou de dados, o dano de um ataque e a cura por uma habilidade não levam essa marca.
+  Fora do combate, a linha que um leitor de tela diz com os números do personagem começa com "O mestre ajustou" para qualquer mudança dos pontos de vida.
 - **Quem lê o quê.** O jogador lê só os números do próprio personagem. O mestre lê os de todos.
 - **Os valores duram** de uma sessão para a outra. Os máximos vêm da ficha, e um personagem cujos PV nunca foram definidos está com PV cheios, qualquer que passe a ser o máximo.
 - **A mão do mestre no combate.** "Dano/Cura" e "Valor exato" valem para o personagem de um jogador como para um NPC, sem resistências. O dano a partir de mais de 0 tem todas as regras de um dano (PV temporários, PV da fera na Forma Selvagem, Relentless Endurance, dano massivo, a queda, a salvaguarda de concentração). Em 0 ele não muda nada: nem falha em salvaguarda contra a morte, nem morte. O valor exato são os PV atuais (os da fera na Forma Selvagem) e deixa os temporários como estão. Os mortos não mudam. Um combate ainda em preparação não pede salvaguarda de concentração. O mestre pode desfazer cada correção sozinha: o que outra abriu continua.
 - **A linha de uma correção** dos PV de um personagem por esses controles fica no registro do combate. O mestre e o jogador do personagem leem a mudança e os PV (e a fera, na Forma Selvagem), ou os PV temporários quando a correção mudou só esses; os outros jogadores leem a linha sem os números e sem qual dos dois foi.
 - **Os PV temporários na tela.** Eles são escritos à parte dos PV, como "temporários", nunca na soma, e só enquanto há algum.
   O jogador do personagem e o mestre os leem; os outros jogadores, não.
-  Depois de um dano, o mestre e o jogador do alvo leem quanto dele os PV temporários tomaram.
+  Depois de um dano aplicado num combate (um ataque, uma magia, um efeito, uma armadilha), o mestre e o jogador do alvo leem quanto dele os PV temporários tomaram.
   Um dano em que ninguém rolou um ataque (uma armadilha, um efeito, uma magia com salvaguarda) não dá nome a ninguém para o jogador do alvo.
 - **Dano.** Os PV temporários vão primeiro, e os PV param em 0 (RN-03).
   - Num NPC, num monstro ou numa criatura de um personagem, o dano vale na hora, depois das resistências, vulnerabilidades e imunidades da criatura do SRD dele (imunidade zera, resistência divide por dois arredondando para baixo, vulnerabilidade dobra).
@@ -876,6 +877,7 @@ A linha também diz o nome das criaturas que saíram com o personagem de um joga
 Enquanto o combate corre, o mestre e o jogador daquele personagem sabem quem saiu (e com quais criaturas) até ele estar no combate de novo; o mestre continua sabendo depois do fim, para saber quem recebe XP.
 
 Quem vê um combatente lê que ele está concentrando.
+Em quem está uma concentração é lido pelo mestre e, só para as criaturas que vê e num efeito cujo nome lê nelas ou na marca da própria magia, pelo jogador de quem conjurou (RN-10).
 O mestre e o jogador do próprio combatente leem o nome da magia.
 Os demais leem o nome se ele é do grupo e não o leem se é inimigo, até o mestre escolher para aquele combatente.
 Até lá, os demais não leem o nome de uma concentração enquanto ela mantém um efeito que o mestre escondeu.

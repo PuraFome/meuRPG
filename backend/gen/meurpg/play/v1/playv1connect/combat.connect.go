@@ -1281,8 +1281,10 @@ type CombatServiceClient interface {
 	// Shield, Parry, Slow Fall or Hellish Rebuke used, a Shield, Parry, Hellish
 	// Rebuke or feature's question let pass, an opportunity offer turned down, a
 	// use of a consumable in a running combat, the entry of a player's
-	// character into a running fight and the initiative rolled there, or a
-	// removal from a running fight (RemoveCombatant). A used
+	// character into a running fight and the initiative rolled there, a removal
+	// from a running fight (RemoveCombatant), or the master's end of an effect,
+	// of its hold on one creature or of an area in a running fight
+	// (EndLastingEffect, RemoveEffectTarget, EndSpellZone). A used
 	// Hellish Rebuke whose saving throw is the master's takes two steps: the save,
 	// then the cast; a fire that was typed is one more, before them. After a used
 	// Counterspell or Cutting Words nothing older is taken back. It restores the hit points, the vitals (spell slots, class resources,
@@ -1524,7 +1526,8 @@ type CombatServiceClient interface {
 	//     character.
 	//   - `invalid_argument`: the spell is not one of the caster's, is no placed area,
 	//     the slot does not fit, both or neither of origin and direction for a spell
-	//     that needs one, a point off the map for the master or farther than any map reaches for a player, or a
+	//     that needs one, a point off the map for the master, one with a column or a row past 1,000,
+	//     either way, for a player, or a
 	//     direction with both numbers 0.
 	//     While the caster's READIED window holds this spell, off its turn, the preview reads it at the
 	//     slot level the spell was held with: it takes no free slot of that level and reads no slot from
@@ -1551,7 +1554,7 @@ type CombatServiceClient interface {
 	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): drawn
 	// to them as a wall (a secret door is drawn as one), or off a map that shows its edge (the master's, and a player's
 	// without the fog of war). On a player's map with the fog of war a square past the edge is taken and comes into being
-	// on the near side; one farther than any map reaches is refused. The master's map is the real one. Where the picked
+	// on the near side; one with a column or a row past 1,000, either way, is refused. The master's map is the real one. Where the picked
 	// square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
 	// the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
 	// none). A wall the line only crosses stops no area but the sphere.
@@ -4012,8 +4015,10 @@ type CombatServiceHandler interface {
 	// Shield, Parry, Slow Fall or Hellish Rebuke used, a Shield, Parry, Hellish
 	// Rebuke or feature's question let pass, an opportunity offer turned down, a
 	// use of a consumable in a running combat, the entry of a player's
-	// character into a running fight and the initiative rolled there, or a
-	// removal from a running fight (RemoveCombatant). A used
+	// character into a running fight and the initiative rolled there, a removal
+	// from a running fight (RemoveCombatant), or the master's end of an effect,
+	// of its hold on one creature or of an area in a running fight
+	// (EndLastingEffect, RemoveEffectTarget, EndSpellZone). A used
 	// Hellish Rebuke whose saving throw is the master's takes two steps: the save,
 	// then the cast; a fire that was typed is one more, before them. After a used
 	// Counterspell or Cutting Words nothing older is taken back. It restores the hit points, the vitals (spell slots, class resources,
@@ -4255,7 +4260,8 @@ type CombatServiceHandler interface {
 	//     character.
 	//   - `invalid_argument`: the spell is not one of the caster's, is no placed area,
 	//     the slot does not fit, both or neither of origin and direction for a spell
-	//     that needs one, a point off the map for the master or farther than any map reaches for a player, or a
+	//     that needs one, a point off the map for the master, one with a column or a row past 1,000,
+	//     either way, for a player, or a
 	//     direction with both numbers 0.
 	//     While the caster's READIED window holds this spell, off its turn, the preview reads it at the
 	//     slot level the spell was held with: it takes no free slot of that level and reads no slot from
@@ -4282,7 +4288,7 @@ type CombatServiceHandler interface {
 	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): drawn
 	// to them as a wall (a secret door is drawn as one), or off a map that shows its edge (the master's, and a player's
 	// without the fog of war). On a player's map with the fog of war a square past the edge is taken and comes into being
-	// on the near side; one farther than any map reaches is refused. The master's map is the real one. Where the picked
+	// on the near side; one with a column or a row past 1,000, either way, is refused. The master's map is the real one. Where the picked
 	// square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
 	// the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
 	// none). A wall the line only crosses stops no area but the sphere.

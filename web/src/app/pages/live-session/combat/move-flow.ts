@@ -52,7 +52,7 @@ export type { MoveFlowContext };
 export class MoveFlow {
   /** The creature whose "Mover" page is open (`''`: the character's own). */
   readonly moverId = signal('');
-  /** Where the player dropped their token on the main map: the "Mover" page starts there (the drop never moves). */
+  /** Where the player dropped their token on the main map: the "Mover" page starts there (the drop never moves). `null` on a square not seen: the page starts with none. */
   readonly dropStart = signal<Square | null>(null);
   /** A refusal of the move on the "Mover" page (TOO_FAR, SQUARE_OCCUPIED). */
   readonly moveError = signal('');

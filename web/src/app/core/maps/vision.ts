@@ -203,9 +203,9 @@ const KNOWN_MARGIN = 2;
 const NOTHING_KNOWN: SquareWindow = { col: -2, row: -2, cols: 5, rows: 5 };
 
 /**
- * The window a player's map in the fight is, on a map with fog: `knownWindow`, no narrower than it is
- * tall, so that nothing on screen comes from the grid's size. `null` for the master and without fog:
- * the window is the grid.
+ * The window a player's map is, in the session and in the fight, on a map with fog: `knownWindow`, no
+ * narrower than it is tall, so that nothing on screen comes from the grid's size. `null` for the master
+ * and without fog: the window is the grid.
  */
 export function fightWindow(
   vision: Vision | null,

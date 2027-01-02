@@ -59,14 +59,14 @@ type turnBack struct {
 	Readied []string                                 `json:"readied,omitempty"` // the readied actions the next start lost
 	Held    []string                                 `json:"held,omitempty"`    // and who held one of them as a spell
 	Offers  []playdb.WaitOpportunityOfferAgainParams `json:"offers,omitempty"`  // the opportunity offers the end passes over or skips
-	States  []actionEvent                            `json:"states,omitempty"`  // the table states before the next start counted them
-	Sights  []actionEvent                            `json:"sights,omitempty"`  // the familiar sights the next start ended
+	States  []actionEvent                            `json:"states,omitempty"`  // the table states before the next start counted them, or the leaving ended them
+	Sights  []actionEvent                            `json:"sights,omitempty"`  // the familiar sights the next start, or the leaving, ended
 	Fired   []playdb.SetLastingEffectTriggersParams  `json:"fired,omitempty"`   // the effects whose damage the next start dealt
 
 	Requests []playdb.ReopenRollModeRequestParams `json:"requests,omitempty"` // the roll mode requests the end closes
 	Areas    []playdb.SetSpellZonePlaceParams     `json:"areas,omitempty"`    // where the areas that drifted stood
 	Tired    []tiredWas                           `json:"tired,omitempty"`    // who the end of a Frenzy exhausted
-	Rolls    []json.RawMessage                    `json:"rolls,omitempty"`    // the held rolls the end dropped, as KeepInspirationHold kept them
+	Rolls    []json.RawMessage                    `json:"rolls,omitempty"`    // the held rolls the change dropped, as KeepInspirationHold kept them
 	Order    []latejoin.Row                       `json:"order,omitempty"`    // the places, totals and notices of the order that changed, as they were
 }
 
@@ -75,7 +75,7 @@ func (t *turnBack) movedFrom(enc playdb.Encounter) bool {
 	return t != nil && (t.Current != conv.OrZero(enc.CurrentCombatantID) || t.Round != enc.Round)
 }
 
-// keepQuestion keeps a held roll that an end of turn is about to drop, for its undo.
+// keepQuestion keeps a held roll that a marked change is about to drop, for its undo.
 func (c *combatTx) keepQuestion(ctx context.Context, id string) error {
 	if c.ending == nil {
 		return nil
@@ -88,7 +88,7 @@ func (c *combatTx) keepQuestion(ctx context.Context, id string) error {
 	return nil
 }
 
-// keepOffer keeps an offer that an end of turn is about to pass over or skip, for its undo.
+// keepOffer keeps an offer that a marked change is about to pass over or skip, for its undo.
 func (c *combatTx) keepOffer(o playdb.OpportunityOffer) {
 	if c.ending != nil {
 		c.ending.back.Offers = append(c.ending.back.Offers, playdb.WaitOpportunityOfferAgainParams{ID: o.ID, AnsweredAt: o.AnsweredAt})
@@ -132,7 +132,7 @@ func (w turnWas) unlessSame(is playdb.Combatant) turnWas {
 	return w
 }
 
-// keepLine keeps the line that an end of turn wrote, for its undo.
+// keepLine keeps the line that a marked change wrote, for its undo.
 func (c *combatTx) keepLine(kind, id string) {
 	if c != nil && c.ending != nil && kind != eventDamageDiscarded { // a dropped damage's line has its own undo
 		c.ending.lines = append(c.ending.lines, id)

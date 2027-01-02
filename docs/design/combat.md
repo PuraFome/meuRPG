@@ -241,6 +241,7 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 - What an attack or a spell spent ("Sua ação foi usada.", "Sua reação foi usada.") stays as it was told when the turn passes.
 - A result that comes after its turn passed stays to be read, and closes with the turn that is on screen when it comes.
 - A window or an offer (a reaction, an opportunity attack, a readied action, a saving throw, a contest to answer) is not ended by the turn while it asks.
+- A window that the master, or another page, answered says so until the person closes it.
 - Its result closes with the turn that showed it.
 - The answer to a save at a turn's end lets that turn pass, so its result closes with the turn that follows.
 - A spell's description goes with the sheet under it; opened from the page it is not ended by the turn.

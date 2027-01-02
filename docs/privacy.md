@@ -27,7 +27,7 @@ This document says which personal data exists, why, for how long, who processes 
   Nothing depends on consent.
 - **No third-party cookies, analytics, pixels, CDN fonts or scripts.**
   The only cookies are the session cookie and a short-lived login cookie, both strictly necessary, so there is no banner.
-  The app keeps nothing else in the browser.
+  Besides them, the app keeps in the browser only the two marks of [Cookies and the browser](#cookies-and-the-browser).
 - **The app is for people aged 18 or older** (see [Minors](#minors)).
 - **It serves one table**, by invitation, and charges nothing.
   Opening it to other tables changes the size class of the processing agent, so that decision comes back first.
@@ -51,7 +51,7 @@ Copy this into any PR that touches data, logs, screens or vendors:
 - [ ] **Images:** they enter only through the gallery upload, which re-encodes the image and drops its metadata.
   No external image URL.
 - [ ] **Browser:** no third-party script, font, pixel or iframe, and no `localStorage`, `sessionStorage`, IndexedDB, script-written cookie or worker keeping a token or personal data.
-  The only storage on the device is the `HttpOnly` `__Host-` cookies ([Web](architecture/web.md#nothing-in-the-browser-besides-the-session-cookie)).
+  The only storage on the device is the `HttpOnly` `__Host-` cookies ([Web](architecture/web.md#nothing-in-the-browser-besides-the-session-cookie)) and the two marks of [Cookies and the browser](#cookies-and-the-browser).
 - [ ] **New vendor, or data leaving the server:** update the [processors table](#processors-and-where-data-lives) and open the contract and international-transfer question.
 - [ ] **Secrets:** only in Secret Manager.
 - [ ] **Impact trigger:** answer the [impact questions](#impact-questions).
@@ -133,6 +133,8 @@ Rows that hold only IDs, numbers and content keys say nothing about a person.
 | `__Host-meurpg_login` | Bind the sign-in to the browser that began it (against login CSRF) | Strictly necessary | 10 minutes; erased at the callback |
 
 Both are `HttpOnly` and never read by the page.
+The tab's own history entry keeps two marks for a reload: that the page already reloaded after a deploy, and the ids of the campaign and of the last conversation line read.
+They hold no text, are not sent, and go with the tab.
 The app stores nothing else in the browser, and `web/src/no-web-storage.spec.ts` fails the build if source code touches a storage API.
 
 ### API logs

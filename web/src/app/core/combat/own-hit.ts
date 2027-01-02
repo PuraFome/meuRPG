@@ -1,6 +1,6 @@
 import { article } from '../format/article';
 
-/** The latest attack that hurt the player's own character, as the server told it to them (`attack_hit`). */
+/** The latest damage that landed on the player's own character, as the server told it to them (`attack_hit`). */
 export interface OwnHit {
   /** The pending damage that was applied, so a hit is announced once. */
   readonly id: string;

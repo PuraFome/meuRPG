@@ -6309,7 +6309,7 @@ type UseCreatureActionRequest struct {
 	TargetIds []string `protobuf:"bytes,5,rep,name=target_ids,json=targetIds,proto3" json:"target_ids,omitempty"`
 	// The area on a map, as CastSpellRequest chooses it: a point (sphere, cylinder) or a
 	// direction (cone, line, cube). Neither for an action centered on the creature.
-	// A point is a square of the map for the master; a player's may be past the edge, as in CastSpellRequest.
+	// A point is a square of the map.
 	//
 	// Types that are valid to be assigned to Area:
 	//
@@ -20782,9 +20782,8 @@ type CastSpellRequest struct {
 	// a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
 	// sphere, a cylinder or one cube at a distance, a direction for a cone, a line
 	// and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
-	// A player's point may be past the edge of the map, negative numbers too, as far
-	// as any map reaches: it comes into being on the near side. The master's point is
-	// on the map.
+	// A player's point may be past the edge of the map, from -1,000 to 1,000 on each
+	// side: it comes into being on the near side. The master's point is on the map.
 	//
 	// Types that are valid to be assigned to Area:
 	//

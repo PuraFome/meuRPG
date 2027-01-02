@@ -18,8 +18,8 @@ export interface ZoneMovePreview {
   readonly refused: boolean;
   /** How far past the range, in feet; 0 when in range. */
   readonly missingFt: number;
-  /** Always false: the preview is the open-floor shape. No wall cuts it here (only Flaming Sphere asks the server first); the
-   * server cuts the area when the move is confirmed and the map then draws its squares. */
+  /** Always false: this preview is the open-floor shape, and no wall cuts it. The sphere, and any area on a phone, are drawn
+   * from the server's preview instead. */
   readonly wallCut: false;
 }
 

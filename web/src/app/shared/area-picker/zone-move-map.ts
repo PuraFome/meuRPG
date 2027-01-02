@@ -28,8 +28,8 @@ let nextId = 0;
 /**
  * Where a spell zone that moves goes ("Mover o Raio Lunar"), picked on the battle map the way a teleport square is: the zone's
  * current footprint stays drawn dimmed ("Ponto atual"), the footprint it would have around the picked square is the preview
- * (open floor: a wall does not cut it here, the server cuts it on commit; the sphere is drawn where the server's `answer` says
- * it stops), and the dashed ring is the range of the caster's move. A `rangeFt` of 0 holds nobody (the master's own move); with `warnsBeyond` a square past the ring can be picked.
+ * (the server's `answer` where there is one, which a phone asks for any area; else open floor, which the server cuts on commit; the
+ * sphere is drawn where the answer says it stops), and the dashed ring is the range of the caster's move. A `rangeFt` of 0 holds nobody (the master's own move); with `warnsBeyond` a square past the ring can be picked.
  *
  * - **Phone:** the map is the window of `app-area-window`; a square with a creature is picked too, framed, its diamond in the corner.
  * - **Pointer:** a click on a square picks it; one the range refuses is drawn as such and says why.

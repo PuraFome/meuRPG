@@ -601,11 +601,11 @@ type actionEvent struct {
 	// log still says the effects ended and the lines do not stop the undo chain.
 	Restore    []playdb.CombatantState `json:"restore,omitempty"`
 	EndedLines []string                `json:"ended_lines,omitempty"`
-	// EndedConcentrations are those the action ended, on a line of their own (endOnItsLine) or by
-	// leaving their casting with nobody (releaseEmptyConcentration): its undo puts them back.
+	// EndedConcentrations are those the action ended, on a line of their own (endOnItsLine), by leaving their casting with
+	// nobody (releaseEmptyConcentration) or by the master's end of the whole (stopCasterOf): its undo puts them back.
 	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
-	// EndedZones are the areas that ended with a concentration the action ended (endZonesOf): its undo gives them back.
-	// Sent to nobody.
+	// EndedZones are the areas that ended in the action: with a concentration (endZonesOf), out of time, or by the
+	// master's hand (endZoneIn). Its undo gives them back. Sent to nobody.
 	EndedZones []string `json:"ended_zones,omitempty"`
 	// Fell are the combatants the action's falls put Prone on: its undo takes it off, and its log line names those the
 	// reader may read (fellRead).
@@ -979,7 +979,7 @@ type actionEvent struct {
 	RulesCoverRestricted bool      `json:"rules_cover_restricted,omitempty"`
 	RulesCoverSeenBy     []string  `json:"rules_cover_seen_by,omitempty"`
 	RuleBreaker          string    `json:"rule_breaker_id,omitempty"`
-	Turn                 *turnBack `json:"turn,omitempty"` // an end of turn that can be taken back (combat_undo_turnback.go)
+	Turn                 *turnBack `json:"turn,omitempty"` // the mark of an end of turn, a removal or a master's end that can be taken back, and of a change that passed the turn (combat_undo_turnback.go)
 	conditionsBefore               // as the action found them, for its undo
 	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
 	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
