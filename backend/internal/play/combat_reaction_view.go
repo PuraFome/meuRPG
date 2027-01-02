@@ -194,7 +194,7 @@ func (wv *windowView) offerWindows(offers []playdb.OpportunityOffer, windows []*
 		mover, ok1 := wv.byID[o.MoverID]
 		reactor, ok2 := wv.byID[o.ReactorID]
 		if o.State != offerPending { // answered, its damage still open: only the mover's player waits, and nobody is named
-			if ok1 && wv.v.owns(mover) { // never the master
+			if ok1 && wv.v.owns(mover) && len(windows) == 0 && inTurn(wv.d.enc, mover) { // never the master
 				line.Wait.Master = true
 				line.HoldFirst(reaction.HoldsTurn)
 			}
