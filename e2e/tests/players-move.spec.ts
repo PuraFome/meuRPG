@@ -4,10 +4,11 @@ import { test } from "./diagnostics";
 import { passTurnsToAndWait } from "./combat-support";
 import { beginFogCombat, sessionRoute, tableForFog } from "./fog-support";
 import { endOpenSessionRPC, openSessionPage } from "./live-session-support";
-import { movingTable, tapSquare } from "./move-support";
+import { movingTable, paintRPC, tapSquare } from "./move-support";
 import { proneRPC } from "./move-ways-support";
 import { vexTable } from "./players-page-support";
-import { newSignedInContext } from "./support";
+import { boxOf, callRPC, newSignedInContext } from "./support";
+import { trapRPC } from "./trap-support";
 
 // "Mover" and the turn's bar while a choice on the map is open (#2055).
 
@@ -347,3 +348,121 @@ test(
     }
   },
 );
+
+/** The map's box and one square's: what a tap must not change, to the pixel. */
+const still = async (p: Page) => ({
+  map: await boxOf(surface(p)),
+  square: await boxOf(surface(p).locator(".cm__tk").first()),
+});
+
+/** Standing, and prone: how the character gets there, and what the opened page shows of it. */
+const postures = [
+  {
+    told: "",
+    prepare: () => Promise.resolve(),
+    opened: () => Promise.resolve(),
+  },
+  {
+    told: ", caído",
+    prepare: (m: Page, campaignId: string) =>
+      proneRPC(m, campaignId, "Pensantus"),
+    opened: (p: Page) =>
+      expect(
+        p.getByRole("button", { name: "Levantar-se", exact: true }),
+      ).toBeVisible(),
+  },
+];
+
+for (const viewport of phones) {
+  for (const posture of postures) {
+    test(
+      `"Mover" não mexe nos quadrados entre um toque e outro${posture.told} (${viewport.width}x${viewport.height})`,
+      { tag: ["@MR-034", "@RN-21"] },
+      async ({ browser }) => {
+        test.setTimeout(180_000);
+        const name = `Parado ${viewport.width}x${viewport.height} ${posture.told}`;
+        const t = await movingTable(browser, name, faces, {
+          viewport,
+          at: away,
+          paint: async (master, table) => {
+            await paintRPC(master, table, "MAP_LAYER_WALL", 1, [[3, 6]]);
+            const id = await trapRPC(master, table, "Fosso", 5, 7);
+            const shown = await callRPC(
+              master,
+              "meurpg.maps.v1.MapService/SetMapPointRevealed",
+              {
+                campaignId: table.campaignId,
+                mapId: table.mapId,
+                pointId: id,
+                revealed: true,
+              },
+            );
+            expect(shown.ok(), await shown.text()).toBeTruthy();
+          },
+        });
+        try {
+          await openSessionPage(t.p, t.campaignId);
+          await posture.prepare(t.m, t.campaignId);
+          await t.p.getByRole("button", { name: "Mover", exact: true }).click();
+          await expect(
+            t.p.getByText("Toque num quadrado destacado"),
+          ).toBeVisible();
+          await expect(
+            t.p
+              .getByRole("list", { name: "Legenda do mapa" })
+              .getByText(/^Alcance de/),
+          ).toBeVisible();
+          await posture.opened(t.p);
+          await noScroll(t.p);
+          const before = await still(t.p);
+          const go = t.p.getByRole("button", { name: "Mover para cá" });
+          const unmoved = async (said: string) => {
+            expect(await still(t.p), said).toEqual(before);
+            await expect(go).toBeInViewport({ ratio: 1 });
+            await noScroll(t.p);
+          };
+          const good = async () => {
+            await tapSquare(t.p, 4, 7);
+            await expect(
+              t.p.getByText(/^Mover \d+,\d m$/).first(),
+            ).toBeInViewport({ ratio: 1 });
+            await expect(go).toBeEnabled();
+          };
+          const refused = async (col: number, row: number, why: string) => {
+            await tapSquare(t.p, col, row);
+            const alert = t.p.getByRole("alert").filter({ hasText: why });
+            await expect(alert.getByText(why)).toBeInViewport({ ratio: 1 });
+          };
+
+          await good();
+          await unmoved("a good tap");
+          await refused(12, 7, "Longe demais");
+          await unmoved("a square too far");
+          // "+" stays free to press while the refusal is on the page.
+          await t.p.getByRole("button", { name: "Aproximar o mapa" }).click();
+          await expect
+            .poll(async () => (await boxOf(surface(t.p))).width)
+            .toBeGreaterThan(before.map.width);
+          await t.p.getByRole("button", { name: "Afastar o mapa" }).click();
+          await unmoved("zoomed and back");
+          await refused(3, 5, "Sem caminho reto");
+          await unmoved("behind a wall");
+          await good();
+          await unmoved("a good tap again");
+          await tapSquare(t.p, 5, 7);
+          await go.click();
+          const back = t.p.getByRole("button", { name: "Voltar", exact: true });
+          await expect(back).toBeInViewport({ ratio: 1 });
+          await expect(
+            t.p.getByRole("button", { name: "Mover assim mesmo" }),
+          ).toBeInViewport({ ratio: 1 });
+          expect(await still(t.p), "the trap's question").toEqual(before);
+          await back.click();
+          await unmoved("the question closed");
+        } finally {
+          await t.done();
+        }
+      },
+    );
+  }
+}
