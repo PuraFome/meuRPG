@@ -384,6 +384,24 @@ describe('CombatView, the contests of the player (W7-X)', () => {
     expect(opened.filter((o) => o.component === ContestAnswerSheet)).toHaveLength(2);
   });
 
+  it('holds the end button while a contest waits for the answer, its sheet closed (#1917)', async () => {
+    const { fixture, el, closes } = setup({
+      current: 't',
+      windows: [contestWindow()],
+      contests: contestState({ contests: [defending()] }),
+    });
+    await settle(fixture);
+    closes[0].next({ contestId: 'ct1' });
+    closes[0].complete();
+    await settle(fixture);
+    const bar = el.querySelector('app-turn-bar')!;
+    expect(textOf(bar.querySelector('app-end-hold [role="status"]')!)).toContain(
+      'Uma disputa espera a sua resposta.',
+    );
+    expect(bar.querySelector('app-end-hold button')?.getAttribute('aria-disabled')).toBe('true');
+    expect(bar.textContent).not.toContain('Responder');
+  });
+
   it('opens the shove’s choice for the one that won it', async () => {
     const { fixture, opened } = setup({
       contests: contestState({
