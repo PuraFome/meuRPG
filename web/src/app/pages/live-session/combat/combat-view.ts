@@ -29,6 +29,7 @@ import { reactorIsMasters } from '../../../core/combat/opportunity';
 import { questions } from '../../../core/combat/hidden-reveal';
 import { heldOfferOf } from '../../../core/held-rolls/held-roll-offer';
 import { COMBAT_VIEW_IMPORTS } from './combat-view-imports';
+import { Undecided } from './turn-holds';
 import { CombatViewItemsDirective } from './combat-view-items';
 import { MapTab } from './map-tabs/map-tab';
 import { MasterLayout } from './master-layout';
@@ -57,7 +58,7 @@ import { heldToOpen } from './held-to-open';
 @Component({
   selector: 'app-combat-view',
   // The master's open roll steps live as long as the combat view, wherever its queue is drawn (#938).
-  providers: [MasterReleases],
+  providers: [MasterReleases, Undecided],
   imports: COMBAT_VIEW_IMPORTS,
   templateUrl: './combat-view.html',
   styleUrl: './combat-view.scss',

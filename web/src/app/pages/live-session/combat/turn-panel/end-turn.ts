@@ -12,12 +12,15 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { TurnHold } from '../../../../core/combat/turn-hold';
 import { EndHold } from './end-hold';
+import { focusRider } from '../hit-rider/rider-focus';
+import { Undecided } from '../turn-holds';
 import { endTurnIsPrimary } from '../../../../core/combat/combat-options';
 import { cannotAct } from '../../../../core/combat/conditions';
 
@@ -43,7 +46,9 @@ let nextId = 0;
     @if (asking()) {
       <div class="ask" role="alertdialog" aria-labelledby="end-ask">
         <p class="ask__text" id="end-ask">{{ question() }}</p>
-        <button #safe matButton="outlined" type="button" class="ask__btn" (click)="asking.set(false)">Voltar</button>
+        <button #safe matButton="outlined" type="button" class="ask__btn" (click)="back()">
+          {{ pending() ? 'Decidir' : 'Voltar' }}
+        </button>
         <button matButton="outlined" type="button" class="ask__btn ask__go" [disabled]="busy()" (click)="confirm()">
           {{ label() }}
         </button>
@@ -51,6 +56,7 @@ let nextId = 0;
     } @else {
       <app-end-hold #why [hold]="hold()" [busy]="busy()" (roll)="roll.emit($event)">
         <button
+          #open
           matButton="outlined"
           type="button"
           class="end"
@@ -123,6 +129,11 @@ let nextId = 0;
 export class EndTurn {
   protected readonly id = `end-turn-${nextId++}`;
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly doc = inject(DOCUMENT);
+  private readonly undecided = inject(Undecided, { optional: true });
+  /** The offers still to decide, which the question names (#1917). */
+  protected readonly pending = computed(() => this.undecided?.names() ?? '');
 
   readonly own = input.required<
     Pick<Combatant, 'actionUsed' | 'bonusActionUsed'> & Partial<Pick<Combatant, 'conditions'>>
@@ -163,24 +174,23 @@ export class EndTurn {
       (endTurnIsPrimary(this.own()) && this.nothingLeft()),
   );
   protected readonly question = computed(() => {
-    if (this.unread() && this.own().actionUsed) {
-      return `${this.label()}?`;
-    }
-    if (this.stillToMake()) {
-      return `${this.stillToMake()} Encerrar mesmo?`;
-    }
-    const left = this.attacksLeft();
-    return this.own().actionUsed && left > 0
-      ? `Ainda tem ${left} ${left === 1 ? 'ataque' : 'ataques'} desta ação. Encerrar mesmo?`
-      : 'Ainda tem ação disponível. Encerrar mesmo?';
+    const left = this.somethingLeft() ? this.leftSentence() : '';
+    const pending = this.pending() ? `Falta decidir: ${this.pending()}.` : '';
+    const said = [left, pending].filter(Boolean).join(' ');
+    return said ? `${said} Encerrar mesmo?` : `${this.label()}?`;
   });
   private readonly safe = viewChild('safe', { read: ElementRef<HTMLButtonElement> });
+  private readonly open = viewChild('open', { read: ElementRef<HTMLButtonElement> });
 
   constructor() {
     // Something came to hold the turn: a question about ending it, or a tap that waits, goes for good.
     effect(() => {
       if (this.hold()) {
         untracked(() => {
+          // A question that had the focus hands it to the button.
+          if (this.asking() && this.host.nativeElement.contains(this.doc.activeElement)) {
+            afterNextRender(() => this.open()?.nativeElement.focus(), { injector: this.injector });
+          }
           this.queued.set(false);
           this.asking.set(false);
         });
@@ -209,21 +219,48 @@ export class EndTurn {
     return this.attacksLeft() === 0 && !this.stillToMake();
   }
 
-  /** Ends the turn, or asks first when the action, an attack, a beam or a strike is still there to use. */
+  /** The action, an attack, a beam or a strike is still there to use, as far as it is known. */
+  private somethingLeft(): boolean {
+    return !(
+      this.surprised() ||
+      cannotAct(this.own()) ||
+      (this.own().actionUsed && (this.nothingLeft() || this.unread()))
+    );
+  }
+
+  private leftSentence(): string {
+    if (this.stillToMake()) {
+      return this.stillToMake();
+    }
+    const left = this.attacksLeft();
+    return this.own().actionUsed && left > 0
+      ? `Ainda tem ${left} ${left === 1 ? 'ataque' : 'ataques'} desta ação.`
+      : 'Ainda tem ação disponível.';
+  }
+
+  /** Ends the turn, or asks first when something is still there to use or to decide. */
   private decide(): void {
     if (this.hold()) {
       return;
     }
-    if (
-      this.surprised() ||
-      cannotAct(this.own()) ||
-      (this.own().actionUsed && this.nothingLeft() && !this.unread())
-    ) {
+    const unsure = this.own().actionUsed && this.unread();
+    if (!this.somethingLeft() && !unsure && !this.pending()) {
+      this.endTurn.emit();
+      return;
+    }
+    if (unsure && (this.surprised() || cannotAct(this.own())) && !this.pending()) {
       this.endTurn.emit();
       return;
     }
     this.asking.set(true);
     afterNextRender(() => this.safe()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected back(): void {
+    this.asking.set(false);
+    if (this.pending()) {
+      focusRider(this.doc);
+    }
   }
 
   protected confirm(): void {

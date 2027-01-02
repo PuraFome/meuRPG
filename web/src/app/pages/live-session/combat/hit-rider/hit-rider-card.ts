@@ -28,7 +28,7 @@ import { textSource } from '../../../../core/creatures/creature-format';
 import { AttackText } from '../../../../shared/attack-text/attack-text';
 import { CreatureRiderFacts } from './creature-rider-facts';
 import { RiderFocus } from './rider-focus';
-import { creatureName, decidedBy } from '../../../../core/combat/feature-rider-text';
+import { creatureName, decidedBy, riderName } from '../../../../core/combat/feature-rider-text';
 import { FeatureRiderCard } from './feature-rider-card';
 import type { FeatureRiderFlow } from './feature-rider-flow';
 
@@ -407,7 +407,7 @@ export class HitRiderCard {
   }
 
   protected title(o: HitRiderOffer): string {
-    return this.isOpenHand(o) ? 'Técnica da Mão Aberta' : 'Golpe Atordoante';
+    return riderName(o, this.combatants());
   }
 
   protected readonly noReactionsHint =

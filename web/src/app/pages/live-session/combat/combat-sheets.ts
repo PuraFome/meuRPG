@@ -4,6 +4,7 @@ import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { SummonSheet, type SummonSheetData } from '../../../shared/summon-sheet/summon-sheet';
 import type { AttackSheetData } from './attack-sheet/attack-sheet';
+import { focusRider } from './hit-rider/rider-focus';
 import { attackNow, openAttackSheet } from './attack-sheet/open-attack-sheet';
 import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
 import {
@@ -123,6 +124,8 @@ export class CombatSheets {
       req.catchWindowId || req.held ? this.ctx.state().questions.hold(sheet) : sheet,
       {
         complete: () => {
+          // An offer the hit opened takes the focus, not the attack's row (#1917).
+          focusRider(document);
           if (req.catchWindowId) {
             this.reactions.keepMissile(req.catchWindowId);
           }

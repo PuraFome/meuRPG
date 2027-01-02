@@ -9,6 +9,18 @@
   min-width: 0;
 }
 
+.player__riders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-4);
+  min-width: 0;
+}
+
+// With no card it keeps its live regions and takes no gap.
+.player__riders:not(:has(.rider, .rider__note, .mr-notice)) {
+  position: absolute;
+}
+
 .player__name {
   display: block;
   overflow: hidden;
@@ -17,7 +29,8 @@
 }
 
 @media (max-width: 1023.98px) {
-  .player__turn {
+  .player__turn,
+  .player__riders {
     order: 2;
   }
 }

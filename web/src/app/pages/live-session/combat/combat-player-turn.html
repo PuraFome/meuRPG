@@ -6,15 +6,6 @@
   (back)="r.rage.answer($event, false)"
   (letEnd)="r.rage.answer($event, true)"
 />
-<app-hit-rider-card
-  [offers]="e.hitRiders"
-  [campaignId]="r.campaignId()"
-  [combatants]="e.combatants"
-  [busy]="r.busy()"
-  [noMap]="r.theatre()"
-  [feature]="r.featureRiders"
-  (answer)="r.answerRider($event)"
-/>
 <!-- The turn bar (the card on a phone, the sticky bar of 1280): first in the DOM, so the keyboard reads the card, the actions, the map, the bar; the map comes first on a phone by `order`. -->
 <div
   class="player__turn"
@@ -110,4 +101,16 @@
       (endConcentration)="r.notices.endOwnConcentration()"
     />
   }
+</div>
+<!-- The offers of a hit stand between the turn card and the actions. -->
+<div class="player__riders">
+  <app-hit-rider-card
+    [offers]="e.hitRiders"
+    [campaignId]="r.campaignId()"
+    [combatants]="e.combatants"
+    [busy]="r.busy()"
+    [noMap]="r.theatre()"
+    [feature]="r.featureRiders"
+    (answer)="r.answerRider($event)"
+  />
 </div>

@@ -13,12 +13,15 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { TurnHold } from '../../../../core/combat/turn-hold';
 import { EndHold } from '../turn-panel/end-hold';
+import { focusRider } from '../hit-rider/rider-focus';
+import { Undecided } from '../turn-holds';
 import { attacksLeftWords } from '../../../../core/combat/combat-options';
 
 /**
@@ -42,6 +45,9 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
         <h3 class="ask__title" id="part-title">{{ heading() }}</h3>
         <p class="ask__text" id="part-text">
           {{ toMake() }}
+          @if (pending()) {
+            Falta decidir: {{ pending() }}.
+          }
           @if (detail()) {
             {{ detail() }}
           } @else if (left()) {
@@ -51,7 +57,9 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
         </p>
         <!-- "Voltar" outlined, the answer filled: not the same button twice. -->
         <div class="ask__buttons">
-          <button #safe matButton="outlined" type="button" class="btn btn--back" (click)="back()">Voltar</button>
+          <button #safe matButton="outlined" type="button" class="btn btn--back" (click)="back()">
+            {{ pending() ? 'Decidir' : 'Voltar' }}
+          </button>
           <button
             matButton="filled"
             type="button"
@@ -156,6 +164,10 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
 })
 export class EndPart {
   private readonly injector = inject(Injector);
+  private readonly doc = inject(DOCUMENT);
+  private readonly undecided = inject(Undecided, { optional: true });
+  /** The offers still to decide, which the question names (#1917). */
+  protected readonly pending = computed(() => this.undecided?.names() ?? '');
 
   constructor() {
     // The question goes away with the card (the turn moved on): whoever froze their tabs for it lets them go.
@@ -275,7 +287,12 @@ export class EndPart {
     this.confirmed.set(false);
     this.asking.set(false);
     this.asked.emit(false);
-    afterNextRender(() => this.open()?.nativeElement.focus(), { injector: this.injector });
+    // "Decidir" goes to the card; "Voltar", and a hold that closes the question, to the button.
+    if (this.pending() && !this.hold()) {
+      focusRider(this.doc);
+    } else {
+      afterNextRender(() => this.open()?.nativeElement.focus(), { injector: this.injector });
+    }
   }
 
   protected confirm(): void {

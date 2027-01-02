@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { onTestFinished, vi } from 'vitest';
 
 import { HitRiderKind, ReactionWaitSchema } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
@@ -31,6 +32,7 @@ async function mount(
       ...opts.options,
     }),
   });
+  view.fixture.autoDetectChanges();
   await settle(view.fixture, 3);
   const button = (name: string, scope = 'app-turn-bar') =>
     [...view.el.querySelectorAll<HTMLButtonElement>(`${scope} button`)].find((b) =>
@@ -44,7 +46,11 @@ async function mount(
     plain(view.el.querySelector(`${scope} [role="alertdialog"] p`)?.textContent);
   const cardButton = () =>
     view.el.querySelector<HTMLButtonElement>('[data-testid="hit-rider"] button:not([disabled])')!;
-  return { ...view, button, tap, question, cardButton };
+  // The button the page last sent the focus to.
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  onTestFinished(() => focus.mockRestore());
+  const focused = () => focus.mock.contexts.at(-1);
+  return { ...view, button, tap, question, cardButton, focused };
 }
 
 const beam = [
@@ -75,7 +81,7 @@ describe('CombatView, "Encerrar turno" with an offer undecided (#1917)', () => {
     await v.tap(v.button('Encerrar turno'));
     expect(v.question()).toBe(words);
     expect(v.callsOf('endTurn')).toHaveLength(0);
-    expect(document.activeElement).toBe(v.button('Decidir'));
+    expect(v.focused()).toBe(v.button('Decidir'));
     expect(v.button('Voltar')).toBeUndefined();
   });
 
@@ -146,6 +152,9 @@ describe('CombatView, "Encerrar turno" with an offer undecided (#1917)', () => {
   it('a hold that closes the open question leaves the focus on the end button', async () => {
     const v = await mount([]);
     await v.tap(v.button('Encerrar turno'));
+    // The question had the focus (jsdom does not move it there, so it is said).
+    const had = vi.spyOn(document, 'activeElement', 'get').mockReturnValue(v.button('Voltar'));
+    onTestFinished(() => had.mockRestore());
     v.state.apply(
       encounter({
         combatants: [brisa, g1, g2],
@@ -156,6 +165,6 @@ describe('CombatView, "Encerrar turno" with an offer undecided (#1917)', () => {
     );
     await settle(v.fixture, 3);
     expect(v.question()).toBe('');
-    expect(document.activeElement).toBe(v.button('Encerrar turno'));
+    expect(v.focused()).toBe(v.button('Encerrar turno'));
   });
 });

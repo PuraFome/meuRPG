@@ -22,6 +22,13 @@ export function focusAfterRider(doc: Document): void {
   }
 }
 
+/** Brings the first offer's card of a player's page into view, with the focus on its first button. */
+export function focusRider(doc: Document): void {
+  const card = doc.querySelector('app-combat-player-turn [data-testid="hit-rider"]');
+  card?.scrollIntoView?.({ block: 'nearest' });
+  card?.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
+}
+
 /** Whether the focus fell to the page. */
 export const focusLost = (doc: Document) => !doc.activeElement || doc.activeElement === doc.body;
 

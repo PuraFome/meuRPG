@@ -369,6 +369,14 @@ It wraps by whole items.
 
 - **What the player reads when the master undoes.** An open attack or cast sheet shows "O mestre desfez este ataque." or "O mestre desfez esta magia." with what came back ("Sua ação e o espaço de 3º nível voltaram.", "Você ainda tem 1 ataque desta ação.", or nothing) in place of its steps, result and roll, with no "×" and one focused button, "Voltar à sua vez" or, when the turn on screen is not the reader's, "Fechar". With only the damage undone the sheet goes back to the damage step, announced in a status region: "O mestre desfez o dano. Role de novo.", or "O mestre desfez a cura. Role de novo." when what waits again is a heal; on the attack sheet the focus goes to the button that rolls it. A turn put back says "O mestre devolveu a vez para Brisa. A sua vem em seguida." on the turn's card, and on a sheet open with nothing rolled, with "Fechar".
 
+**An offer still to decide** (a push, a pull, a lasting effect, Stunning Strike, Open Hand) does not hold the turn.
+"Encerrar turno" asks first and names it: "Falta decidir: Explosão Repulsiva em Goblin 1. Encerrar mesmo?".
+What is still left to use is said before it.
+"Decidir" takes the place of "Voltar", closes the question and brings the card into view, with the focus on its first button.
+The card stands between the turn card and the actions.
+When the attack sheet closes with an offer open, the focus goes to the card.
+
+
 ## Distance and units
 
 Every distance the screen writes comes from `core/units.ts`: 1 square = 1.5 m = 5 ft.

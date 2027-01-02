@@ -190,6 +190,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     options: () => this.options(),
     creatureOptions: () => this.creatureOptions.data(),
     waiting: () => this.waiting(),
+    over: () => this.featureRiders.over(),
   });
 
   /** What the children read of the view, the very same instances, and the actions they trigger: one object, so an OnPush child sees the same input until the view is gone. */
