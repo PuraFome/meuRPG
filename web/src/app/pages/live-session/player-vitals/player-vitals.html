@@ -162,9 +162,7 @@
           <mat-icon aria-hidden="true">casino</mat-icon>
           <span class="dice__said">
             Gastar dados de vida
-            @for (line of recoveryLines(); track line) {
-              <span class="dice__more">{{ line }}</span>
-            }
+            <span class="dice__more">{{ recoveryLines() }}</span>
           </span>
         </button>
         @if (noDiceLeft()) {

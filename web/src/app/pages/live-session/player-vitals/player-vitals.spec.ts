@@ -409,9 +409,9 @@ describe('PlayerVitals "Gastar dados de vida" (decisions batch 2 B 6)', () => {
     expect(button().classList.contains('mr-button--off')).toBe(false);
   });
 
-  /** The button's second line, `undefined` when it has none. */
+  /** The button's second line, `''` when it has none. */
   const more = (button: HTMLButtonElement) =>
-    button.querySelector('.dice__more')?.textContent?.trim();
+    button.querySelector('.dice__more')?.textContent?.trim() ?? '';
 
   it.each([
     [
@@ -434,12 +434,12 @@ describe('PlayerVitals "Gastar dados de vida" (decisions batch 2 B 6)', () => {
       const open = render(use(0)).button();
       expect(more(open)).toBe(words);
       expect(open.textContent).toContain('Gastar dados de vida');
-      expect(more(render(use(1)).button())).toBeUndefined();
+      expect(more(render(use(1)).button())).toBe('');
     },
   );
 
   it('says nothing of a recovery to who has none', () => {
-    expect(more(render({ resources: [] }).button())).toBeUndefined();
+    expect(more(render({ resources: [] }).button())).toBe('');
   });
 
   it("is not on the combat's compact card: a rest does not happen in a combat", () => {
