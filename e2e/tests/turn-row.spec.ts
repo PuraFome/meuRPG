@@ -210,10 +210,21 @@ test('na coluna da direita a linha da vez presa fica na borda do que se vê, em 
     }
     // The row was held at some stop: the walk went past it.
     expect(seen.has(true)).toBe(true);
-    // A card over the order that grows pushes the row out with no scroll: it is held at once.
-    await rail.evaluate((element) => (element.scrollTop = 0));
-    await t.m.locator('.tri__rail .tri__turn').evaluate((turn) => ((turn.firstElementChild as HTMLElement).style.cssText = 'display: block; min-height: 900px'));
-    await expect(t.m.locator('.tri__rail app-order-list .mo-held--bottom')).toHaveCount(1);
+    // Where the browser does not anchor the scroll (Safari), a card that grows over the order pushes the row out with no
+    // scroll: it is held at once.
+    const held = t.m.locator('.tri__rail app-order-list .mo-held');
+    await rail.evaluate((element) => {
+      const order = element.querySelector('app-order-list .order__scroll')!.getBoundingClientRect();
+      element.style.overflowAnchor = 'none';
+      element.scrollTop += order.bottom - Math.min(element.getBoundingClientRect().bottom, window.innerHeight);
+    });
+    await expect(held).toHaveCount(0);
+    await t.m.locator('.tri__rail app-combat-order-block').evaluate((order) => {
+      const card = document.createElement('div');
+      card.style.minHeight = '400px';
+      order.before(card);
+    });
+    await expect(held).toHaveCount(1);
     expect(await faultInRail(t.m)).toBe('');
   } finally {
     await t.done();
