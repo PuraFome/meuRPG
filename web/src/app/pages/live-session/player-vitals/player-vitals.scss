@@ -436,6 +436,22 @@
   gap: var(--mr-space-2) var(--mr-space-3);
 }
 
+.js-hit-dice {
+  height: auto;
+  min-height: 44px;
+  padding-block: 6px;
+}
+
+.dice__said {
+  text-align: left;
+}
+
+.dice__more {
+  display: block;
+  font-size: var(--mr-font-13);
+  font-weight: 400;
+}
+
 .dice__reason {
   display: flex;
   align-items: center;

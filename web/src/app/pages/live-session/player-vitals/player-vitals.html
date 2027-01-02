@@ -159,7 +159,13 @@
           [attr.aria-describedby]="noDiceLeft() ? 'dice-reason' : null"
           (click)="spendHitDice()"
         >
-          <mat-icon aria-hidden="true">casino</mat-icon>Gastar dados de vida
+          <mat-icon aria-hidden="true">casino</mat-icon>
+          <span class="dice__said">
+            Gastar dados de vida
+            @for (line of recoveryLines(); track line) {
+              <span class="dice__more">{{ line }}</span>
+            }
+          </span>
         </button>
         @if (noDiceLeft()) {
           <p class="dice__reason" id="dice-reason">
