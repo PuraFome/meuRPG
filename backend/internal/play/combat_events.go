@@ -346,6 +346,8 @@ type actionEvent struct {
 	LeftUser      *string  `json:"left_user,omitempty"`
 	LeftCharacter string   `json:"left_character,omitempty"`
 	Gone          []leaver `json:"gone,omitempty"` // all whose rows that removal took: the first and the creatures with it
+	// Removed is the id of the copy of those rows (removed_rows), of a removal the undo can take back.
+	Removed string `json:"removed_rows,omitempty"`
 	latejoin.Kept
 	// NowHidden is the new state of the combatant a combatant_hidden_set event is about,
 	// and says that the one a combatant_removed event names was hidden.
@@ -1145,20 +1147,6 @@ func jsonUnmarshal(raw []byte, v any) error {
 		return errors.New("empty")
 	}
 	return json.Unmarshal(raw, v)
-}
-
-// creatureActionEvent is what a creature's action says beyond the cast it is written as: its name, the
-// condition a failed save gives (the targets that got it are the hits with CondSet), the stat block's words
-// for how long it lasts and its text. The DC and the bonus are the hits' saves, the master's alone.
-type creatureActionEvent struct {
-	Name string `json:"name"`
-	// Reminder: the action rolls nothing; it spent the action and wrote the line.
-	Reminder      bool   `json:"reminder,omitempty"`
-	ConditionKey  string `json:"condition_key,omitempty"`
-	ConditionName string `json:"condition_name,omitempty"`
-	Duration      string `json:"duration,omitempty"`
-	RepeatSave    bool   `json:"repeat_save,omitempty"`
-	Text          string `json:"text,omitempty"`
 }
 
 // floor is the floor the check was rolled with.

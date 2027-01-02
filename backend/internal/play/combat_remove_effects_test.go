@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
@@ -307,4 +309,38 @@ func TestRemoveAnNPCEndsWhatItsConcentrationHeld(t *testing.T) {
 	a.mustRemove(t, e, "Goblin")
 	a.wantUntouched(t, "Toren")
 	a.wantUntouched(t, "Pensantus")
+}
+
+// Whoever a spell of the removed creature held is free in the answer of the removal itself (#2082).
+func TestRemoveAnNPCFreesWhoItsSpellHeldInTheSameStep(t *testing.T) {
+	t.Parallel()
+	t.Run("a Hold Person", func(t *testing.T) {
+		t.Parallel()
+		a := newBlessParty(t)
+		e := a.closeFight(t) // Toren's turn
+		a.heldByHand(t, e, "spell:hold-person", "Toren", "Goblin")
+		if _, err := a.action(t, a.caio, e, "Toren", "standard:dodge"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("TakeAction(Toren held) error = %v, want failed_precondition", err)
+		}
+		after := a.mustRemove(t, e, "Goblin")
+		if got := byLabel(t, after, "Toren").GetConditions(); len(got) != 0 {
+			t.Errorf("Toren's conditions in the answer of the removal = %v, want none", got)
+		}
+		if _, err := a.action(t, a.caio, after, "Toren", "standard:dodge"); err != nil {
+			t.Errorf("TakeAction(Toren freed) error = %v", err)
+		}
+	})
+	t.Run("a Shield of Faith", func(t *testing.T) {
+		t.Parallel()
+		a := newBlessParty(t)
+		e := a.closeFight(t)
+		before := byLabel(t, e, "Toren").GetArmorClassBonus()
+		a.heldByHand(t, e, shieldOfFaithKey, "Toren", "Goblin")
+		if got := byLabel(t, a.get(t, a.master), "Toren").GetArmorClassBonus(); got != before+2 {
+			t.Fatalf("Toren's bonus under the spell = %d, want %d", got, before+2)
+		}
+		if got := byLabel(t, a.mustRemove(t, e, "Goblin"), "Toren").GetArmorClassBonus(); got != before {
+			t.Errorf("Toren's bonus in the answer of the removal = %d, want %d", got, before)
+		}
+	})
 }

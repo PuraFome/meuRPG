@@ -39,10 +39,10 @@ func beginEnding(ctx context.Context, c *combatTx, cs []playdb.Combatant) error 
 // turnEnd says the kind is an end of turn's: its whole undo is turnBack.
 func turnEnd(kind string) bool { return kind == eventTurnEnded || kind == eventTurnPartEnded }
 
-// turnFirst gives the turn back before the undo of a kind other than an end of turn, when its change passed it.
+// turnFirst gives the turn back before the undo of a kind that has one of its own, when its change passed it.
 func turnFirst(kind string, undo func(*undoer, context.Context, actionEvent) error) func(*undoer, context.Context, actionEvent) error {
 	return func(u *undoer, ctx context.Context, ev actionEvent) error {
-		if ev.Turn != nil && !turnEnd(kind) {
+		if ev.Turn != nil && !turnEnd(kind) && kind != eventCombatantRemoved && kind != eventLastingEnded { // those are turnBack alone
 			if err := u.turnBack(ctx, ev); err != nil {
 				return err
 			}
@@ -51,7 +51,7 @@ func turnFirst(kind string, undo func(*undoer, context.Context, actionEvent) err
 	}
 }
 
-// turnBack is the mark that an end of turn can be taken back, and what it goes back to.
+// turnBack is the mark that an end of turn, a removal or a master's end can be taken back, and what it goes back to.
 type turnBack struct {
 	Round   int32                                    `json:"round"`
 	Current string                                   `json:"current"`
@@ -68,6 +68,11 @@ type turnBack struct {
 	Tired    []tiredWas                           `json:"tired,omitempty"`    // who the end of a Frenzy exhausted
 	Rolls    []json.RawMessage                    `json:"rolls,omitempty"`    // the held rolls the end dropped, as KeepInspirationHold kept them
 	Order    []latejoin.Row                       `json:"order,omitempty"`    // the places, totals and notices of the order that changed, as they were
+}
+
+// movedFrom says the marked change left the combat on another turn or round than the one enc is on.
+func (t *turnBack) movedFrom(enc playdb.Encounter) bool {
+	return t != nil && (t.Current != conv.OrZero(enc.CurrentCombatantID) || t.Round != enc.Round)
 }
 
 // keepQuestion keeps a held roll that an end of turn is about to drop, for its undo.
@@ -93,7 +98,7 @@ func (c *combatTx) keepOffer(o playdb.OpportunityOffer) {
 // questionsBack writes the dropped held rolls again and tells who reads them.
 func (u *undoer) questionsBack(ctx context.Context, rolls []json.RawMessage) error {
 	for _, kept := range rolls {
-		h, err := u.c.q.RestoreInspirationHold(ctx, kept)
+		h, err := u.c.q.RestoreInspirationHold(ctx, playdb.RestoreInspirationHoldParams{Kept: kept, At: u.c.now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue // it is there already
 		}
@@ -116,7 +121,15 @@ type turnWas struct {
 }
 
 func turnWasOf(c playdb.Combatant) turnWas {
-	return turnWas{turnSnap: *turnSnapOf(c), Conditions: c.Conditions, Own: c.OwnConditions}
+	return turnWas{turnSnap: *turnSnapOf(c), Conditions: nonNil(c.Conditions), Own: nonNil(c.OwnConditions)}
+}
+
+// unlessSame leaves out the conditions the change left alone: what an answer does to them from then on stays.
+func (w turnWas) unlessSame(is playdb.Combatant) turnWas {
+	if slices.Equal(w.Conditions, is.Conditions) && slices.Equal(w.Own, is.OwnConditions) {
+		w.Conditions, w.Own = nil, nil
+	}
+	return w
 }
 
 // keepLine keeps the line that an end of turn wrote, for its undo.
@@ -134,7 +147,7 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 		return nil, err
 	}
 	ev, ok := payload.(actionEvent)
-	if !ok || c.ending == nil {
+	if !ok || c.ending == nil || c.ranHeld && c.kind == eventCombatantRemoved { // what went on would stay: no mark
 		return payload, nil
 	}
 	now, err := c.q.ListCombatantsWithDismissed(ctx, c.enc.ID) // a creature that left its turn goes back to it
@@ -152,8 +165,8 @@ func (c *combatTx) keepTurn(ctx context.Context, payload any) (any, error) {
 		if !here {
 			continue
 		}
-		if !reflect.DeepEqual(turnWasOf(was), turnWasOf(is)) {
-			ev.Turn.Snaps[was.ID] = turnWasOf(was)
+		if w := turnWasOf(was); !reflect.DeepEqual(w, turnWasOf(is)) {
+			ev.Turn.Snaps[was.ID] = w.unlessSame(is)
 		}
 		ev.Turn.Order = append(ev.Turn.Order, orderWas(was, is)...)
 	}
@@ -181,7 +194,7 @@ func (u *undoer) turnBack(ctx context.Context, ev actionEvent) error {
 		if err := u.c.q.RestoreCombatantTurn(ctx, was.restore(id)); err != nil {
 			return fmt.Errorf("put back the turn: %w", err)
 		}
-		if err := u.c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: id, Conditions: nonNil(was.Conditions), OwnConditions: nonNil(was.Own)}); err != nil {
+		if err := u.c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: id, Conditions: was.Conditions, OwnConditions: was.Own}); err != nil {
 			return fmt.Errorf("put back the conditions: %w", err)
 		}
 	}
@@ -219,6 +232,9 @@ func (u *undoer) totalsBack(ctx context.Context, t *turnBack) error {
 // turnElsewhereBack puts back what the end of a turn wrote outside the combatants: offers, requests, areas, table states, familiar sights
 // and held rolls.
 func (u *undoer) turnElsewhereBack(ctx context.Context, t *turnBack) error {
+	for i := range t.Offers {
+		t.Offers[i].AnsweredAt = &u.c.now // a wait that begins again, begins now (RN-31)
+	}
 	if err := writeBack(ctx, "make the offer wait again", t.Offers, u.c.q.WaitOpportunityOfferAgain); err != nil {
 		return err
 	}
