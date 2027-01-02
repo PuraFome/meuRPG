@@ -47,6 +47,7 @@ import {
 } from '../../../gen/meurpg/play/v1/casting_pb';
 import {
   CombatantKind,
+  CombatantSide,
   CombatantState,
   type Encounter,
   EncounterMode,
@@ -3530,6 +3531,7 @@ describe('LiveSession', () => {
             combatant({ id: 'p', label: 'P', kind: CombatantKind.PLAYER }),
             combatant({ id: 'g1', label: 'G1', defeated: true }),
             combatant({ id: 'g2', label: 'G2' }),
+            combatant({ id: 'al', label: 'Aliado', defeated: true, side: CombatantSide.PARTY }),
           ],
         }),
       );

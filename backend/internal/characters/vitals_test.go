@@ -5,9 +5,12 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -155,5 +158,36 @@ func TestVitalsCountAidsBonusInTheMaximum(t *testing.T) {
 	}
 	if err := applyVitalsChange(hurt, &playv1.AdjustCharacterVitalsRequest{HitPointsCurrent: new(int32(31))}); err == nil {
 		t.Error("correcting above the effective maximum was accepted")
+	}
+}
+
+// TestVitalsCarryTheSheetsPassivePerception: the number the master reads in the party is the one on the sheet, with
+// its proficiencies, and nothing of the light where the character stands.
+func TestVitalsCarryTheSheetsPassivePerception(t *testing.T) {
+	t.Parallel()
+	content, err := rules.LoadSRD()
+	if err != nil {
+		t.Fatalf("LoadSRD() error = %v", err)
+	}
+	full := &charactersv1.FullSheet{
+		BaseScores:           &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 8},
+		RaceKey:              "race:human",
+		Classes:              []*charactersv1.ClassLevel{{ClassKey: "class:cleric", Level: 5}},
+		SkillProficiencyKeys: []string{"skill:perception"},
+	}
+	doc, err := protojson.Marshal(&charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: full}})
+	if err != nil {
+		t.Fatalf("Marshal() error = %v", err)
+	}
+	m, err := maxima(content, "c1", doc, nil, nil)
+	if err != nil {
+		t.Fatalf("maxima() error = %v", err)
+	}
+	sheet := derivedToProto(rules.Derive(buildOf(full), content))
+	if sheet.GetPassivePerception() <= 10 {
+		t.Fatalf("the sheet's passive Perception = %d, want one a proficiency raised", sheet.GetPassivePerception())
+	}
+	if got := vitalsToProto(vitalsRow{ID: "c1"}, m).GetPassivePerception(); got != sheet.GetPassivePerception() {
+		t.Errorf("passive_perception = %d, want the sheet's %d", got, sheet.GetPassivePerception())
 	}
 }

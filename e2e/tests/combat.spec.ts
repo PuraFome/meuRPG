@@ -542,7 +542,10 @@ test('um dano que entra em parte nos PV temporários: o jogador e o mestre leem 
     await card.getByLabel('Dano a aplicar').fill('8');
     await card.getByRole('button', { name: 'Aplicar 8 de dano' }).click();
 
-    await expect(card.getByText(/(Dano de 8 aplicado|8 de dano aplicados), 3 nos PV temporários( \(o dado deu \d+\))?\. Pensantus: 18 de 23 PV · sem temporários\./).first()).toBeVisible();
+    // One line over the form that came back: what was done, and the hit points under it.
+    const line = card.locator('app-npc-result .last');
+    await expect(line).toContainText(/(Dano de 8 aplicado|8 de dano aplicados), 3 nos PV temporários( \(o dado deu \d+\))?\./);
+    await expect(line.locator('small')).toHaveText('Pensantus: 18 de 23 PV · sem temporários');
     // The sentence is said to a screen reader; the tag is gone with the last of them.
     await expect(p.getByText('O Capitão Goblin acertou você: 8 de dano cortante, 3 nos PV temporários.').first()).toBeAttached();
     await expect(p.locator('app-player-vitals').getByText(/\+\d+ temporários/)).toHaveCount(0);
@@ -729,7 +732,7 @@ test('o jogador pode conjurar Escudo: o mestre responde por ele, o acerto vira e
     await confirmActionUsed(m);
     await expect(card.getByText('Espere a reação de Pensantus.')).toBeVisible();
     await queue.getByRole('button', { name: 'Usar pelo jogador' }).click();
-    await expect(card.locator('.pill', { hasText: 'Errou: o Escudo Arcano segurou' })).toBeVisible();
+    await expect(card.locator('app-npc-result .res__said')).toContainText('errou: o Escudo Arcano segurou');
     await expect(card.getByRole('button', { name: /Rolar dano|Aplicar/ })).toHaveCount(0);
     await expect(await masterLog(m)).toContainText('o Escudo Arcano segurou');
     const pens = (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Pensantus');
@@ -992,7 +995,7 @@ test('o Escudo: o jogador decide num aviso, o cartão do mestre troca ao vivo, e
     await expect(prompt.getByText('Espaços de 1º nível: 3 livres de 4')).toBeVisible();
     await prompt.getByRole('button', { name: 'Fechar' }).click();
     // The master's card turned the same hit into a miss, without a reload.
-    await expect(card.locator('.pill', { hasText: 'Errou: o Escudo Arcano segurou' })).toBeVisible();
+    await expect(card.locator('app-npc-result .res__said')).toContainText('errou: o Escudo Arcano segurou');
     await expect(card.getByText('Espere a reação de Pensantus.')).toHaveCount(0);
     expect((await vitalsOf(m, campaignId, 'Pensantus')).armorClassBonus).toBe(5);
     await p.getByRole('button', { name: 'Abrir o registro do combate' }).click();
@@ -1154,7 +1157,9 @@ test('o mestre aplica outro valor de dano, e o lembrete da concentração mostra
     await card.getByRole('button', { name: 'Aplicar outro valor' }).click();
     await card.getByLabel('Dano a aplicar').fill('1');
     await card.getByRole('button', { name: 'Aplicar 1 de dano' }).click();
-    await expect(card.getByText(/1 de dano aplicado \(o dado deu \d+\)\. Pensantus: 22 de 23 PV\./).first()).toBeVisible();
+    const line = card.locator('app-npc-result .last');
+    await expect(line).toContainText(/1 de dano aplicado \(o dado deu \d+\)\./);
+    await expect(line.locator('small')).toHaveText('Pensantus: 22 de 23 PV');
     await expect(card.getByText('Pensantus está concentrado em Teia. Teste de Constituição, 1 de dano, CD 10.')).toBeVisible();
     expect((await vitalsOf(m, campaignId, 'Pensantus')).hitPointsCurrent).toBe(22);
     // The log keeps both numbers for the master, and the reminder.
@@ -1908,7 +1913,10 @@ test('a gárgula morde e o cartão do mestre no celular passa às garras', { tag
     await openSessionPage(t.m, t.campaignId);
     const card = npcCardOf(t.m, 'Gárgula');
     await expect(card.getByRole('radio', { name: /^Mordida/ })).toBeChecked();
-    await card.getByRole('button', { name: 'Rolar ataque' }).click();
+    // A miss, typed: a hit's damage would take the attack's place until it is applied.
+    await card.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await card.getByLabel(/Role 1d20 para Mordida/).fill('1');
+    await card.getByRole('button', { name: 'Confirmar 1' }).click();
     await expect(card.getByText('1 de 2 ataques feitos')).toBeVisible();
     await expect(card.getByRole('radio', { name: /^Garras/ })).toBeChecked();
     // A reload keeps it: the combat log says the bite was made.

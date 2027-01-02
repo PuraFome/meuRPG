@@ -385,13 +385,13 @@ func TestCombatWriteRacingEndGameSessionIsConsistentWhicheverWins(t *testing.T) 
 	}
 }
 
-// A combatant's hide stores one hint number, and every event the master hears of it carries that number.
+// A combatant shown or hidden stores one hint number, and every event the master hears of it carries that number.
 func TestAHiddenWriteNumbersTheMastersEventsWithTheStoredNumber(t *testing.T) {
 	t.Parallel()
 	x := newCoreFixture(t)
 	g := newHintRig(t, x.h, x.campaignID, x.master, nil)
 	before := g.seq()
-	if err := x.hide(t, "Goblin 2", true); err != nil {
+	if err := x.hide(t, "Goblin 1", false); err != nil {
 		t.Fatalf("SetCombatantHidden() error = %v", err)
 	}
 	stored := g.seq()

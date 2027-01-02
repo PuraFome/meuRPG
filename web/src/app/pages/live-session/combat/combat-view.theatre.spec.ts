@@ -211,7 +211,8 @@ describe("CombatView, the master's screen without a map", () => {
     const { fixture, el } = setup({ master: true, current: 'g' });
     await settle(fixture);
     expect(el.querySelector('app-combat-map-card')).toBeNull();
-    expect(plain(el.textContent)).not.toContain('Sem quadrado no mapa');
+    expect(plain(el.textContent)).not.toMatch(/sem quadrado no mapa/i);
+    expect(el.querySelector('app-unplaced-notice .mr-notice')).toBeNull();
     expect(plain(el.textContent)).toContain('Onde cada um está');
     expect(plain(el.textContent)).toContain('Vez do Goblin');
     expect(plain(el.querySelector('app-combat-bar')?.textContent)).toContain('Teatro da mente');

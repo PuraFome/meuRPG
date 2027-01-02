@@ -575,6 +575,42 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['dark', 1280], [
   });
 }
 
+/** The player's order with the box of a shared turn that is not running: the goblins play, and Pensantus and Brisa wait. */
+async function scanOffTurnBoxScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const joint = await jointTable(m, p, `Acessibilidade caixa fora da vez ${Date.now()}`);
+    campaignId = joint.table.campaignId;
+    await beginJointCombat(m, joint);
+    await endPartRPC(m, campaignId, 'Pensantus');
+    await endPartRPC(m, campaignId, 'Brisa');
+    await openSessionPage(p, campaignId);
+    await expect(p.getByRole('heading', { name: 'Vez dos Goblins' })).toBeVisible();
+    await expect(p.getByRole('group', { name: /^Turno conjunto: / }).locator('visible=true')).toHaveCount(1);
+    await expectScreenPasses(p, `A ordem do jogador, a caixa de um turno conjunto fora da vez (${colorScheme}, ${width}px)`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390], ['dark', 1280], ['light', 390]] as const) {
+  test(`a caixa de um turno conjunto fora da vez passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-013'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanOffTurnBoxScreens(browser, scheme, width);
+  });
+}
+
 /** Moving by the circle, jumping, cover and the opportunity attacks (Etapa 9,
  * slice 9.15; E9-05, E9-06, E9-07, E9-13): the "Mover" page with nothing chosen,
  * with a cost and a warning, with a wall refused, "Saltar" (distance, then
@@ -1729,6 +1765,65 @@ test('a fúria passa no axe e nas conferências de layout no tema escuro, no cel
   test.setTimeout(240_000);
   await scanRageScreens(browser, 'dark', 390);
 });
+
+// A state of a table's own feature that the player turns on (#2034): the master's "Efeitos" lists it, to read only.
+async function scanTableStateScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade postura ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    const featKey = await createEntryRPC(m, campaignId, 'tableFeat', {
+      namePt: 'Postura de Teste',
+      descPt: ['Você assume uma postura por um minuto.'],
+      effects: [
+        { type: 'resource', resource: 'posturas_de_teste', max: '1', recharge: 'short_rest' },
+        { type: 'state', stateName: 'postura', durationRounds: '10', endsOn: ['dismiss'], resource: 'posturas_de_teste', economy: 'bonus_action', textPt: 'Postura firme.' },
+      ],
+    });
+    await giveFeatRPC(m, campaignId, table.characterId, featKey);
+    const got = await callRPC(p, 'meurpg.characters.v1.CharacterService/GetCharacter', { campaignId, characterId: table.characterId });
+    expect(got.ok(), await got.text()).toBeTruthy();
+    const stateKey = (await got.json()).character.derived.states[0].key as string;
+
+    const enc = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+    const took = await callRPC(p, 'meurpg.play.v1.CombatService/TakeAction', {
+      campaignId, encounterId: enc.id, combatantId: enc.combatants.find((c) => c.label === 'Pensantus')!.id, actionKey: stateKey, idempotencyKey: crypto.randomUUID(),
+    });
+    expect(took.ok(), await took.text()).toBeTruthy();
+
+    await openSessionPage(m, campaignId);
+    await openCombatPanel(m, 'Efeitos');
+    const state = m.getByRole('region', { name: 'Efeitos em jogo' }).first().getByTestId('state-row');
+    await expect(state.getByRole('heading', { name: 'Postura de Teste' })).toBeVisible();
+    await expect(state).toContainText('Pensantus ligou');
+    await expect(state).toContainText('Restam 10 rodadas.');
+    await expect(state.getByRole('button')).toHaveCount(0);
+    await expectScreenPasses(m, `Efeitos em jogo, um estado que o jogador ligou ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const width of [1280, 390]) {
+    test(`o estado que o jogador ligou passa no axe e nas conferências de layout em "Efeitos", no tema ${colorScheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-025'] }, async ({ browser }) => {
+      test.setTimeout(240_000);
+      await scanTableStateScreens(browser, colorScheme, width);
+    });
+  }
+}
 
 // ---- Ajuda, Crítico Brutal, Talento Confiável and the jump that leaves a reach (PM-03a, PM-03b, PM-03c) ----
 
@@ -3172,7 +3267,7 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
 
     const decision = m.getByTestId('hide-card');
     await expect(decision.getByRole('heading', { name: /^Batedor tenta se esconder: Furtividade \d+$/ })).toBeVisible();
-    const apply = decision.getByRole('button', { name: /^Aplicar: escondido \(1 não nota\)$/ });
+    const apply = decision.getByRole('button', { name: /^Aplicar Furtividade \(1 não nota\)$/ });
     await expect(apply).toHaveClass(/mat-mdc-outlined-button/);
     await expect(decision.getByRole('button', { name: 'Recusar: não há onde se esconder' })).toBeVisible();
     await expect(decision.getByRole('textbox')).toHaveCount(0);
@@ -3184,7 +3279,7 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
     await apply.click();
     await expect(decision).toHaveCount(0);
     const status = card.locator('app-npc-status').getByRole('status');
-    await expect(status).toContainText('Batedor está escondido de Pensantus.');
+    await expect(status).toContainText('Batedor está em Furtividade: Pensantus não nota.');
     await expect(status).toContainText('Os jogadores ainda veem o Batedor. Para tirá-lo da tela deles, use “Esconder” na ordem.');
     await expectScreenPasses(m, `Ações padrão, depois de aplicar o esconderijo ${where}`);
     await expectPlayerReadsOnlyTheTry(log, 'Batedor');
@@ -3214,7 +3309,7 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
     await expect(hide).toHaveCount(0);
     await expect(decision.getByRole('heading', { name: /^Bruto tenta se esconder: Furtividade \d+$/ })).toBeVisible();
     await expect(decision.getByRole('button', { name: 'Aplicar: ninguém é enganado' })).toBeVisible();
-    await expect(decision.getByRole('button', { name: /^Aplicar: escondido/ })).toHaveCount(0);
+    await expect(decision.getByRole('button', { name: /^Aplicar Furtividade/ })).toHaveCount(0);
     await expectScreenPasses(m, `O mestre decide, todos notam ${where}`);
     await expectPlayerReadsOnlyTheTry(log, 'Bruto');
     await decision.getByRole('button', { name: 'Recusar: não há onde se esconder' }).click();
@@ -3286,7 +3381,7 @@ async function cardOnTurn(m: Page, campaignId: string, label: string): Promise<L
   return card;
 }
 
-/** The card's "Rolar ataque": off while a roll or a damage is out. A scan waits for it to settle. */
+/** The card's "Rolar ataque": off while a roll is out, and gone while a damage takes its place. A scan waits for it to settle. */
 function rollButton(card: Locator): Locator {
   return card.getByRole('button', { name: 'Rolar ataque' });
 }
@@ -3323,7 +3418,7 @@ async function scanChosenFigures(browser: Browser, colorScheme: 'light' | 'dark'
     await typeD20(card, 19);
     const damage = m.getByRole('group', { name: 'Dano de Wight em Duergar' });
     await expect(damage).toContainText('Espada longa · 1d10 + 2, duas mãos');
-    await expect(rollButton(card)).toBeDisabled();
+    await expect(rollButton(card)).toHaveCount(0);
     await expectScreenPasses(m, `O cartão do dano diz a figura ${where}`);
 
     card = await cardOnTurn(m, campaignId, 'Duergar');
@@ -3379,7 +3474,7 @@ async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | '
     await typeD20(card, 19);
     const flat = m.getByRole('group', { name: 'Dano de Rato em Ettercap' });
     await expect(flat).toContainText('Dano fixo de 1: não há dado para rolar.');
-    await expect(rollButton(card)).toBeDisabled();
+    await expect(rollButton(card)).toHaveCount(0);
     await expectScreenPasses(m, `O dano fixo não pede dado ${where}`);
     await flat.getByRole('button', { name: 'Calcular o dano' }).click();
     // As any damage the app rolls for an NPC, it is applied at once.
@@ -3392,7 +3487,7 @@ async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | '
     await expectScreenPasses(m, `A linha de um ataque sem dano ${where}`);
     await aimAt(m, card, 'Rato');
     await typeD20(card, 19);
-    await expect(card).toContainText('Acertou');
+    await expect(card).toContainText('acertou');
     await expect(m.getByRole('group', { name: 'Dano de Ettercap em Rato' })).toHaveCount(0);
     await expect(rollButton(card)).toBeEnabled();
     await expectScreenPasses(m, `Um acerto sem dano não abre cartão ${where}`);

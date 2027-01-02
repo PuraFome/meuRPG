@@ -40,6 +40,11 @@ export function rollMode(card: Locator, word: 'Normal' | 'Vantagem') {
   return { radio, label: modes.locator('label').filter({ has: card.page().getByRole('radio', { name: new RegExp(`^${word}`) }) }) };
 }
 
+/** Opens the card's folded "Como rolar o d20". */
+export function openRollMode(card: Locator): Promise<void> {
+  return card.getByRole('button', { name: /^Como rolar o d20/ }).click();
+}
+
 /** On the card, the bow and Pensantus as the target. */
 export async function aimBowAtPensantus(master: Page): Promise<Locator> {
   await openTurn(master);
@@ -51,7 +56,7 @@ export async function aimBowAtPensantus(master: Page): Promise<Locator> {
 }
 
 /** Types the two d20 of the advantage and reads the verdict on the result. */
-async function typeAdvantage(card: Locator, first: string, second: string, verdict: 'Acertou' | 'Errou'): Promise<void> {
+async function typeAdvantage(card: Locator, first: string, second: string, verdict: 'Acertou' | 'errou'): Promise<void> {
   await card.getByRole('button', { name: 'Digitar o resultado' }).click();
   await card.getByLabel('Primeiro d20').fill(first);
   await card.getByLabel('Segundo d20').fill(second);
@@ -66,5 +71,5 @@ export function typeHit(card: Locator): Promise<void> {
 
 /** Both low enough to miss. */
 export function typeMiss(card: Locator): Promise<void> {
-  return typeAdvantage(card, '2', '3', 'Errou');
+  return typeAdvantage(card, '2', '3', 'errou');
 }

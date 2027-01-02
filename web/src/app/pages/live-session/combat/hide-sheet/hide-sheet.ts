@@ -75,6 +75,8 @@ export interface HideSheetData {
   readonly contests: ContestState;
   /** Opens at an attempt that already exists: the wait or the master's answer. */
   readonly attemptId?: string;
+  /** The reader is the master, who may act for a player's character: he reads the state in the third person. */
+  readonly master?: boolean;
 }
 
 /** The attempt the sheet made or follows, so the page can bring it back with the master's answer. */
@@ -168,10 +170,17 @@ export class HideSheet {
   protected readonly checkName = CHECK;
   /** The NPC that hides (the master's, spoken of in the third person); `''` for a player's own. */
   protected readonly actor = npcActorName(this.data.state.encounter(), this.data.combatantId);
-  protected readonly who = this.actor || 'Você';
+  /** The character the master acts for, by name; `''` for the player's own. */
+  private readonly actedFor = this.data.master
+    ? (this.data.state.encounter()?.combatants.find((c) => c.id === this.data.combatantId)?.label ??
+      '')
+    : '';
+  protected readonly who = this.actor || this.actedFor || 'Você';
   protected readonly checkOf = this.actor
     ? `Teste de ${CHECK} ${ofThe([this.actor])}`
-    : `Seu teste de ${CHECK}`;
+    : this.actedFor
+      ? `O teste de ${CHECK} de ${this.actedFor}`
+      : `Seu teste de ${CHECK}`;
   protected readonly steps = computed(() => contestSteps(STEPS, this.attempt() ? 1 : 0));
   protected readonly own = computed(() =>
     this.data.state.encounter()?.combatants.find((c) => c.id === this.data.combatantId),
@@ -197,10 +206,18 @@ export class HideSheet {
   protected readonly subtitle = computed(() => `${this.economy()} · Destreza (${CHECK})`);
   /** "quem a vê claramente" / "quem o vê claramente", by the character's name. */
   protected readonly seen = computed(() => (article(this.own()?.label ?? '') === 'a' ? 'a' : 'o'));
+  /** "vista" or "visto": the player's own sheet keeps its words. */
+  protected readonly sighted = computed(() =>
+    this.actor || this.actedFor ? `vist${this.seen()}` : 'vista',
+  );
   protected readonly status = computed(() => this.attempt()?.status);
   protected readonly Pending = HideAttemptStatus.PENDING;
   protected readonly Applied = HideAttemptStatus.APPLIED;
-  protected readonly hidden = computed(() => hiddenWord(this.own()?.label ?? ''));
+  /** "Você está escondida." for the player's own; the master reads the state by name, "Brisa está em Furtividade.". */
+  protected readonly hiddenText = computed(() => {
+    const label = this.own()?.label ?? '';
+    return this.data.master ? `${label} está em ${CHECK}.` : `Você está ${hiddenWord(label)}.`;
+  });
   protected readonly refusal = computed(() => refusalParts(this.attempt()?.refusal ?? ''));
 
   constructor() {

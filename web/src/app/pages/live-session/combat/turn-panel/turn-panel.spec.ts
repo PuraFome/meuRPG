@@ -55,6 +55,30 @@ describe('TurnPanel', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('off turn, does not say the own turn comes after who shares it', () => {
+    const player = (id: string, label: string, initiative: number) =>
+      combatant({ id, label, initiative, kind: CombatantKind.PLAYER });
+    const fixture = TestBed.createComponent(TurnPanel);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        currentCombatantId: 'brisa',
+        turnGroupIds: ['brisa', 'lyra'],
+        sharedTurnGroups: [{ combatantIds: ['cap', 'pen'] }] as never,
+        combatants: [
+          player('brisa', 'Brisa', 19),
+          player('lyra', 'Lyra', 19),
+          combatant({ id: 'cap', label: 'Capitão Goblin' }),
+          { ...player('pen', 'Pensantus', 12), mine: true },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    expect(textOf(fixture.nativeElement as HTMLElement)).toContain(
+      'A sua vez vem depois de Brisa e Lyra.',
+    );
+  });
+
   it('in a joint turn says what is still to make before what is left of the part', () => {
     vi.unstubAllGlobals();
     const fixture = TestBed.createComponent(TurnPanel);

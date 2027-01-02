@@ -69,7 +69,7 @@ export function concentrationMark(
                 <mat-icon aria-hidden="true">{{ t.icon }}</mat-icon>
               }
               {{ t.text }}
-              @if (t.by) {
+              @if (t.by && causes()) {
                 <span class="tag__by">, {{ t.by }}</span>
               }
             </li>
@@ -213,6 +213,8 @@ export class CombatantTags {
   readonly label = input('');
   /** See `concentrationMark`: `null` for none. */
   readonly concentration = input<string | null>(null);
+  /** Whether a condition or a state says where it comes from (", Ogro", " por Brisa"). */
+  readonly causes = input(true);
   /** One tag only, with "+N" for the rest. */
   readonly compact = input(false);
   /** The states of the combatant (`Combatant.states`). */
@@ -233,7 +235,7 @@ export class CombatantTags {
     const names = this.names();
     return [
       ...this.states().map((s) => {
-        const chip = stateChip(s, this.people());
+        const chip = stateChip(s, this.people(), this.causes());
         return {
           key: `state:${s.id}`,
           text: chip.text,

@@ -16,7 +16,6 @@ import {
   EncounterStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { adjustFromOrder } from './adjust-npc/adjust-from-order';
-import { turnOf } from '../../../core/combat/turn-options-state';
 import {
   type MineTab,
   actingTab,
@@ -35,6 +34,7 @@ import { MapTab } from './map-tabs/map-tab';
 import { MasterLayout } from './master-layout';
 import { keepFocusClear } from './sticky-room';
 import { openAddCombatants } from './add-combatants';
+import type { Reveal } from './order-list/hidden-band';
 import { answerRiderWarned } from './hit-rider/answer-rider';
 import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
@@ -171,7 +171,7 @@ export class CombatView extends CombatViewItemsDirective {
       // Drawing or stowing a shield or a weapon changes the grip of a versatile weapon, which the options carry: the gear is read too.
       void [who.wildShapeBeastKey, this.gearFlow.gear()];
       untracked(
-        () => void this.turn.load(this.api, campaignId, e.id, who.id, e.revision, turnOf(e)),
+        () => void this.turn.load(this.api, campaignId, e.id, who.id, e.revision, this.turnId()),
       );
     });
     // Options that could not be read are asked again as soon as the live connection is back (the page bumps `logTick`).
@@ -320,9 +320,9 @@ export class CombatView extends CombatViewItemsDirective {
         return;
       }
       void e.revision;
+      const turn = this.turnId();
       untracked(
-        () =>
-          void this.creatureOptions.load(this.api, campaignId, e.id, ids, e.revision, turnOf(e)),
+        () => void this.creatureOptions.load(this.api, campaignId, e.id, ids, e.revision, turn),
       );
     });
     // When the form ends without the druid asking (the beast fell to 0, the master ended it), the player is told, until they touch it:
@@ -410,7 +410,7 @@ export class CombatView extends CombatViewItemsDirective {
     return this.calls.run((e) => this.api.turn.end(this.campaignId(), e.id));
   }
 
-  protected reveal(change: { id: string; hidden: boolean }): Promise<boolean> {
+  protected reveal(change: Reveal): Promise<boolean> {
     return this.calls.run((e) =>
       this.api.moves.setHidden(this.campaignId(), e.id, change.id, change.hidden),
     );
@@ -477,10 +477,9 @@ export class CombatView extends CombatViewItemsDirective {
 
   // ---- moving ----
 
-  /** "Colocar no mapa": the server picks the square, by the rule that places the
-   * NPCs when the combat begins (free floor, away from the players). */
-  protected async place(id: string): Promise<void> {
-    await this.calls.run((current) => this.api.moves.place(this.campaignId(), current.id, id));
+  /** "Colocar no mapa", one or several (`Placing`). */
+  protected place(ids: readonly string[]): Promise<void> {
+    return this.placing.place(ids);
   }
 
   // ---- the sheets and moving are bound by the template through `sheets` and `moves` ----

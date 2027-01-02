@@ -160,7 +160,8 @@ describe('ContestMaster, the master side of the contests of a combat', () => {
     const { api, el, settle, button } = setup({}, contestState({ hiddenIds: ['b'] }));
     await settle();
     const text = textOf(el);
-    expect(text).toContain('Escondidos');
+    expect(text).toContain('Em Furtividade');
+    expect(text).not.toContain('Escondido');
     expect(text).toContain('Brisa');
     button('Revelar')!.click();
     await settle();

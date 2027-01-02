@@ -36,7 +36,8 @@ import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { FlatDamage } from '../attack-figure/flat-damage';
 import { figureLine, isFlatDamage } from '../../../../core/combat/attack-figures';
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
+import { pendingCard, totalOf, headlineOf } from './pending-damage-card';
+import type { DamageOutcome } from './pending-damage-card';
 import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
 import { secondGone, secondLeftText } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
@@ -107,17 +108,34 @@ export class PendingDamages {
   } | null>(null);
   /** Each card says who attacks whom: for damages drawn away from their attacker's card. With nothing to say it takes no room. */
   readonly named = input(false);
+  /** The card says what was done in its own line: the note here is not said too. */
+  readonly quiet = input(false);
+  /** With no result over the card (a reload), each damage still to settle is headed by its attack and target. */
+  readonly headed = input(false);
+  /** A take-out left the damage (its id) waiting for the sum of one type. */
+  readonly awaitsSum = output<string>();
+  /** What was done with a damage, for that line. */
+  readonly outcome = output<DamageOutcome | null>();
   /** A damage was applied or discarded: the card stays on screen for its note. */
   readonly settledNote = output<void>();
 
   /** The master types a physical roll: only then the critical's line is said (the app's dice are the server's). */
   protected readonly typing = signal(false);
   protected readonly discarding = signal<string | null>(null);
-  /** What was just settled, for the live region ("Dano de 5 aplicado…"). */
-  protected readonly settled = signal('');
   /** "Aplicar outro valor" (E6-31): the damage whose number the master is typing, and the text. */
   protected readonly other = signal<string | null>(null);
   protected readonly otherText = signal('');
+  /** What was just settled, for the live region. A note of a damage ends when the turn passes or another damage comes. */
+  protected readonly settled = linkedSignal<{ turn: string; ids: readonly string[] }, string>({
+    source: () => ({
+      turn: `${this.encounter().round}:${this.encounter().currentCombatantId}`,
+      ids: this.pendings().map((d) => d.id),
+    }),
+    computation: (now, before) =>
+      before?.source.turn === now.turn && now.ids.every((id) => before.source.ids.includes(id))
+        ? before.value
+        : '',
+  });
   /** The calls, and what they leave behind: the lock, the refusal, the keys and what each damage took. */
   protected readonly calls = new DamageCalls({
     campaignId: () => this.campaignId(),
@@ -129,12 +147,13 @@ export class PendingDamages {
     discarding: this.discarding,
     other: this.other,
     settledNote: () => this.settledNote.emit(),
+    outcome: (what) => this.outcome.emit(what),
   });
   protected readonly busy = this.calls.busy;
   /** The sources of resistance the master told the app to leave out, by damage. */
   protected readonly ignored = signal<Readonly<Record<string, readonly string[] | undefined>>>({});
 
-  /** The note of a settled damage belongs to the turn it was settled on: once the turn passes, it goes. */
+  /** The reminders belong to the turn: once it passes, they go. */
   private readonly turnKey = computed(
     () => `${this.encounter().round}:${this.encounter().currentCombatantId}`,
   );
@@ -142,10 +161,7 @@ export class PendingDamages {
   constructor() {
     effect(() => {
       this.turnKey();
-      untracked(() => {
-        this.settled.set('');
-        this.calls.reminders.clear();
-      });
+      untracked(() => this.calls.reminders.clear());
     });
     effect(() => {
       const ids = this.listed()
@@ -231,8 +247,12 @@ export class PendingDamages {
       heldId: card.applyHeld ? `held-${p.id}` : null,
       words: damageWords(p.healing),
       // A spell zone's damage names the zone in its own line: no title beside it.
-      heading: (card.zoneLabel ? '' : this.titleOf(p)) || (this.named() ? card.title : ''),
+      heading: (card.zoneLabel ? '' : this.titleOf(p)) || this.untitled(card, attack?.namePt),
     };
+  }
+  /** The title of a damage with no cast to name: whose it is in the `named` place, the attack where no result heads it. */
+  private untitled(card: ReturnType<typeof pendingCard>, attackNamePt?: string): string {
+    return this.named() ? card.title : this.headed() ? headlineOf(card, attackNamePt) : '';
   }
   /** The title of a cast's or a spell's damage that has a name; `''` for any other. */
   private titleOf(p: PendingDamage): string {
@@ -342,22 +362,7 @@ export class PendingDamages {
       if (!res) {
         return;
       }
-      this.calls.renewKey(name);
-      // A creature's damage lands with the roll: its row says what it took.
-      for (const q of [res.pending, ...(res.cast ?? [])]) {
-        if (q.status === PendingDamageStatus.APPLIED) {
-          this.calls.record(q.id, landedAmount(q) ?? 0, q.temporaryTaken);
-        }
-      }
-      this.state().apply(res.encounter);
-      if (group) {
-        this.calls.finish(group);
-      }
-      // No character to wait for: the master's card stays for what the roll did.
-      const landed = [res.pending, ...(res.cast ?? [])];
-      if (landed.every((q) => q.status === PendingDamageStatus.APPLIED)) {
-        this.settledNote.emit();
-      }
+      this.calls.rolled(name, p, res, group);
       // The master's own dice roll for the NPC, as the damage line on this card shows it (never for a typed sum).
       const show =
         'inApp' in die
@@ -445,6 +450,9 @@ export class PendingDamages {
           reason: part.reason,
         });
         this.state().apply(res.encounter);
+        if (res.pending.status === PendingDamageStatus.AWAITING_GROUP_SUM) {
+          this.awaitsSum.emit(p.id);
+        }
         // The panel and its button are gone with the card that waits for the sum: the focus goes to that card's head.
         afterNextRender(() => this.sumHead()?.nativeElement.focus(), { injector: this.injector });
       } catch (err) {

@@ -87,6 +87,14 @@
   overflow-wrap: anywhere;
 }
 
+.cond__owner {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--mr-ink-muted);
+  font-size: var(--mr-font-18);
+}
+
 .conc {
   display: flex;
   flex-direction: column;

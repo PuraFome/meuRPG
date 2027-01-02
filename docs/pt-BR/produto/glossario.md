@@ -275,7 +275,7 @@ Onde um nível da magia puder ser confundido com o nível do personagem, o texto
 | Surpresa | Surprise | Uma criatura que não pode se mover, agir nem reagir até o fim do primeiro turno dela (RN-34). |
 | Teste contra a morte | Death saving throw | A rolagem de um personagem a 0 PV: 10 ou mais é sucesso, um 1 natural conta duas falhas, um 20 natural o devolve com 1 PV. Na terceira falha, ele só morre quando o mestre confirma (RN-03). |
 | Reviver | Revive | O poder do mestre de trazer de volta um personagem de jogador morto, com 1 PV, recusado enquanto o jogador tem outro personagem vivo (RN-03). Não é uma magia. |
-| Turno conjunto | Joint turn | Combatentes com o mesmo total de iniciativa que jogam um turno só, cada um com a própria economia (MR-013, RN-19). O jogador vê só o grupo que tem um personagem de jogador (RN-20). |
+| Turno conjunto | Joint turn | Combatentes com o mesmo total de iniciativa que jogam um turno só, cada um com a própria economia (MR-013, RN-19). O jogador vê só o grupo que tem um personagem de jogador ou uma criatura dele (RN-20). |
 | Vez do mestre | Master's turn | O que o jogador vê quando o combatente que age está escondido dele (RN-10, RN-20). |
 | Lado | Side | Grupo ou inimigos. Decide quem pode passar por quem e quem provoca. O mestre marca um NPC como "Aliado" para pô-lo do lado do grupo (MR-034). |
 | Salto | Jump | A distância pela Força, com corrida de pelo menos 3 m; custa o próprio comprimento em movimento. Vale com e sem mapa (MR-034). |

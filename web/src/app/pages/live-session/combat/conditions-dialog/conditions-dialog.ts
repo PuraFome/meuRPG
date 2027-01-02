@@ -3,11 +3,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { isPlayer } from '../../../../core/combat/combat-view';
+import { isCreature } from '../../../../core/combat/creature-names';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { CONDITIONS, sameKeys } from '../../../../core/combat/conditions';
+import {
+  CONDITIONS,
+  listNames,
+  OWNER_ONLY_CONDITIONS,
+  sameKeys,
+} from '../../../../core/combat/conditions';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 
@@ -27,7 +34,8 @@ export interface ConditionsData {
  * phone), each row 44px, and the sheet scrolls inside itself with "Cancelar"
  * and "Salvar condições" always in reach. "Encerrar concentração" acts at once
  * (it takes the mark off the combatant), "Salvar condições" only saves the
- * boxes. The players see the conditions of whoever they see.
+ * boxes. The players see the conditions of whoever they see, but for the marked ones, which only the master and that
+ * character's player read (only the master, for an NPC).
  */
 @Component({
   selector: 'app-conditions-dialog',
@@ -44,7 +52,7 @@ export interface ConditionsData {
           <p>{{ error() }}</p>
         </div>
       }
-      <p class="note">O app aplica a velocidade 0 e a vantagem ou desvantagem nas jogadas; os outros efeitos ficam com você. Os jogadores veem as condições de quem eles veem.</p>
+      <p class="note">O app aplica a velocidade 0 e a vantagem ou desvantagem nas jogadas; os outros efeitos ficam com você. Os jogadores veem as condições de quem eles veem. As marcadas ({{ ownerNames }}), {{ playerReads() ? 'só você e o jogador do personagem leem' : 'só você lê' }}.</p>
       <fieldset class="conds">
         <legend class="cap">Condições</legend>
         <div class="grid">
@@ -57,6 +65,10 @@ export interface ConditionsData {
                 }
               </span>
               <span class="cond__name">{{ c.name }}</span>
+              @if (ownerOnly.has(c.key)) {
+                <mat-icon class="cond__owner" aria-hidden="true">visibility_off</mat-icon>
+                <span class="mr-visually-hidden">{{ playerReads() ? 'só você e o jogador leem' : 'só você lê' }}</span>
+              }
             </label>
           }
         </div>
@@ -99,6 +111,10 @@ export class ConditionsDialog {
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly all = CONDITIONS;
+  protected readonly ownerOnly = new Set(OWNER_ONLY_CONDITIONS);
+  protected readonly ownerNames = listNames(
+    CONDITIONS.filter((c) => this.ownerOnly.has(c.key)).map((c) => c.name),
+  );
 
   /** What the master marked and unmarked here: their changes, not a copy of the list. */
   private readonly added = signal<ReadonlySet<string>>(new Set());
@@ -123,6 +139,11 @@ export class ConditionsDialog {
       out.add(k);
     }
     return out;
+  });
+  /** A player's character or creature: its player reads the marked ones too. Nobody else reads an NPC's. */
+  protected readonly playerReads = computed(() => {
+    const c = this.current();
+    return isPlayer(c) || (isCreature(c) && c.ownerCharacterId !== '');
   });
   protected readonly spell = computed(() => this.current().concentrationSpellNamePt);
   protected readonly changed = computed(

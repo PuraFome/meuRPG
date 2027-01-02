@@ -8,4 +8,9 @@ describe('toVitalsVm', () => {
   it('keeps the floor an effect puts under the armor class', () => {
     expect(toVitalsVm(create(CharacterVitalsSchema, { armorClassMin: 16 })).armorClassMin).toBe(16);
   });
+
+  it("keeps the sheet's passive Perception", () => {
+    const vm = toVitalsVm(create(CharacterVitalsSchema, { passivePerception: 17 }));
+    expect(vm.passivePerception).toBe(17);
+  });
 });

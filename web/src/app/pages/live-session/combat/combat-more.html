@@ -39,6 +39,7 @@
             <app-effects-panel
               [campaignId]="r.campaignId()"
               [state]="r.state()"
+              [party]="r.vitals()"
               [compact]="true"
               (counted)="r.counted($event)"
             />

@@ -858,3 +858,42 @@ func TestADefeatedNPCInAJointTurnDoesNotHoldThePass(t *testing.T) {
 		t.Errorf("after the last living member ended: group %q, current %q; want the turn passed to Pensantus", group(got), current(got))
 	}
 }
+
+// An NPC killed in a joint turn leaves it, for the master and for a player; undoing the damage gives its part back, open.
+func TestMR013_ADefeatedMemberLeavesTheSharedTurnUntilTheDamageIsUndone(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{
+			{CharacterId: a.capitao.GetId(), Hidden: new(false)},
+			{CharacterId: a.goblin.GetId(), Count: 2},
+		},
+		npcRolls: []int{16, 12, 12},
+		players:  map[string]int32{"Brisa": 13, "Toren": 17, "Pensantus": 12}, // Toren 19, Brisa 16 = Capitão 16, Pensantus 14
+		reveal:   []string{"Goblin 1", "Goblin 2"},
+		at: map[string][2]int32{
+			"Brisa": {9, 4}, "Toren": {5, 5}, "Capitão Goblin": {10, 5}, "Pensantus": {8, 2}, "Goblin 1": {6, 5}, "Goblin 2": {14, 2},
+		},
+	})
+	e = a.mustEndPart(t, a.master, e, "Toren")
+	wantGroup := func(when, want string) {
+		t.Helper()
+		for who, u := range map[string]*user{"master": a.master, "player": a.bia} {
+			if got := group(a.get(t, u)); got != want {
+				t.Errorf("%s, the %s's group = %q, want %q", when, who, got, want)
+			}
+		}
+	}
+	wantGroup("before the damage", "Brisa,Capitão Goblin")
+	if _, err := a.adjustHP(t, e, "Capitão Goblin", damageHP(1000)); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	}
+	wantGroup("with the Capitão defeated", "Brisa")
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	wantGroup("after the undo", "Brisa,Capitão Goblin")
+	if c := byLabel(t, a.get(t, a.master), "Capitão Goblin"); c.GetDefeated() || c.GetTurnPartEnded() {
+		t.Errorf("after the undo the Capitão is defeated %v, part ended %v; want standing with its part open", c.GetDefeated(), c.GetTurnPartEnded())
+	}
+}

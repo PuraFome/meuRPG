@@ -16,6 +16,7 @@ import {
   input,
   output,
   signal,
+  linkedSignal,
   DestroyRef,
   untracked,
 } from '@angular/core';
@@ -217,6 +218,18 @@ export abstract class CombatViewStateDirective {
       : null;
   });
   protected readonly mapName = computed(() => this.mapState().map()?.name ?? '');
+  /** The fight's battle point is on the map the page holds (only the open map's points are read); `undefined` while the page
+   * holds another map or none, and so does not know. */
+  protected readonly onBattlePoint = computed(() => {
+    const e = this.encounter();
+    const map = this.mapState().map();
+    if (!e || map?.id !== e.mapId) {
+      return undefined;
+    }
+    return this.mapState()
+      .points()
+      .some((p) => p.id === e.mapPointId);
+  });
   /** The combat is played without a map (RN-25): a list instead of a map, movement by number, the master's offers (E10-04). */
   protected readonly theatre = computed(() => isTheatre(this.encounter()));
   protected readonly lookingThroughFamiliar = computed(() => !!this.own()?.familiarSightCreatureId);
@@ -374,10 +387,15 @@ export abstract class CombatViewStateDirective {
   protected readonly setup = computed(() => this.encounter()?.status === EncounterStatus.SETUP);
   protected readonly active = computed(() => this.encounter()?.status === EncounterStatus.ACTIVE);
   protected readonly ended = computed(() => this.encounter()?.status === EncounterStatus.ENDED);
+  /** The turn on screen (`turnOf`), kept while a member of its group stays. */
+  protected readonly turnId = linkedSignal<Encounter | null, string>({
+    source: () => this.encounter(),
+    computation: (e, previous) => (e ? turnOf(e, previous?.value) : ''),
+  });
   /** Changes only when the turn passes (or the combat ends): a string, so the effects that read it ignore the combat's other updates. */
   protected readonly turnKey = computed(() => {
     const e = this.encounter();
-    return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${turnOf(e)}` : '';
+    return e && e.status === EncounterStatus.ACTIVE ? `${e.id}:${this.turnId()}` : '';
   });
   protected remove(id: string): Promise<boolean> {
     return this.calls.run(

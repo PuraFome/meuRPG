@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatantStateKind } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { HideAttemptStatus } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
-import { hiddenWord, possessive } from '../../../../core/combat/contest-view';
+import { possessive } from '../../../../core/combat/contest-view';
 import { article } from '../../../../core/format/article';
 import { cannotAct, listNames } from '../../../../core/combat/conditions';
 import { SURPRISED_WHY } from '../../../../core/combat/surprise';
@@ -90,9 +90,12 @@ export class NpcStatus {
     }
     const names = this.unaware();
     // While the server says it is hidden the line stands, with the names when the attempt it sends is the applied one.
+    // "Escondido" is the word for what the master hid from the players, so a Hide is told with the skill's name.
     if (this.hidden()) {
-      const from = names.length ? ` de ${listNames(names)}` : '';
-      out.push({ icon: 'visibility_off', text: `${label} está ${hiddenWord(label)}${from}.` });
+      const who = names.length
+        ? `: ${listNames(names)} não ${names.length === 1 ? 'nota' : 'notam'}`
+        : '';
+      out.push({ icon: 'visibility_off', text: `${label} está em Furtividade${who}.` });
     }
     return out;
   });

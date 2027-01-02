@@ -1310,11 +1310,6 @@
       "count": 8
     }
   },
-  "src/app/pages/live-session/combat/npc-card/npc-card.html": {
-    "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 1
-    }
-  },
   "src/app/pages/live-session/combat/opportunity/opportunity-sheet.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1

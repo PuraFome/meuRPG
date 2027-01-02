@@ -7,6 +7,7 @@ import { create } from '@bufbuild/protobuf';
 import { XpMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   CombatantKind,
+  CombatantSide,
   CombatantState,
   EncounterStatus,
   GetCombatHighlightsResponseSchema,
@@ -172,6 +173,27 @@ describe('CombatSummary and the XP (E7-06)', () => {
     expect(text).toContain('2 de 2');
     expect(text).not.toContain('Urso Pardo');
     expect(master.el.querySelectorAll('.line__xp').length).toBe(2);
+  });
+
+  it('lists a fallen ally among the fallen with no XP, and counts only enemies (#1683)', async () => {
+    const ally = combatant({
+      id: 'al',
+      label: 'Batedor',
+      defeated: true,
+      state: CombatantState.DEFEATED,
+      xpValue: 100,
+      side: CombatantSide.PARTY,
+    });
+    const { fixture, el } = setup(true, [...combatants, ally]);
+    await ready(fixture);
+    const text = el.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Derrotados2 de 2');
+    const row = Array.from(el.querySelectorAll('.cols__out li')).find((li) =>
+      li.textContent!.includes('Batedor'),
+    )!;
+    expect(row).toBeDefined();
+    expect(row.querySelector('.line__xp')).toBeNull();
+    expect(el.querySelectorAll('.line__xp').length).toBe(2);
   });
 
   it('shows the master what each defeated NPC is worth, and not a player', async () => {

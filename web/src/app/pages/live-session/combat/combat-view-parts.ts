@@ -237,12 +237,12 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
 
   /** The last question answered: the focus goes on to the order, the next stop of the column. */
   protected focusOrder(): void {
+    const stops = 'app-order-list button:not([disabled]), app-order-list [tabindex="0"]';
     afterNextRender(
       () =>
-        this.host.nativeElement
-          .querySelector<HTMLElement>(
-            'app-order-list button:not([disabled]), app-order-list [tabindex="0"]',
-          )
+        // Never the band: its button shows creatures, and a repeated key would press it.
+        Array.from<HTMLElement>(this.host.nativeElement.querySelectorAll(stops))
+          .find((stop) => !stop.closest('app-hidden-band'))
           ?.focus(),
       { injector: this.injector },
     );

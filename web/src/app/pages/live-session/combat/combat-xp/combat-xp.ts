@@ -19,7 +19,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 
 import { XpMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import { CombatantState, type Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type Combatant,
+  CombatantState,
+  type Encounter,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   XPAwardMode,
   XPBlockedReason,
@@ -29,7 +33,7 @@ import { newKey } from '../../../../core/connect/idempotency';
 import { article } from '../../../../core/combat/combat-log';
 import { groupLabel } from '../../../../core/combat/monsters';
 import { isDown, isPlayer, stateWord } from '../../../../core/combat/combat-view';
-import { isCreature } from '../../../../core/combat/creature-names';
+import { givesXp } from '../../../../core/combat/xp-givers';
 import { formatInt, tight } from '../../../../core/format/text';
 import { ExperienceStore } from '../../../../core/progression/experience-store';
 import { ProgressionClient } from '../../../../core/progression/progression-client';
@@ -49,6 +53,25 @@ import type { CombatantInfo } from '../combat-info';
  * `none` is nothing to draw: a campaign that gives no XP for enemies, or a fight
  * left for later whose defeated give none. */
 export type CombatXpState = 'loading' | 'none' | 'open' | 'later' | 'given';
+
+/** The quiet line under a character of "Quem recebe", when there is something to say. */
+function recipientNote(
+  c: { label: string; state: CombatantState },
+  of: { dead: boolean; fought: boolean; on: boolean },
+): string | undefined {
+  if (of.dead) {
+    return 'Morreu: não recebe XP.';
+  }
+  if (!of.fought) {
+    return 'Não lutou neste combate.';
+  }
+  if (!of.on || !isDown(c as Combatant)) {
+    return undefined;
+  }
+  return article(c.label) === 'a'
+    ? 'Está viva, então recebe a parte dela.'
+    : 'Está vivo, então recebe a parte dele.';
+}
 
 /** The longest reason the server takes. */
 const REASON_MAX = 120;
@@ -121,9 +144,7 @@ export class CombatXp {
   private key = newKey();
   private keyFor = '';
 
-  protected readonly defeated = computed(() =>
-    this.encounter().combatants.filter((c) => !isPlayer(c) && !isCreature(c) && c.defeated),
-  );
+  protected readonly defeated = computed(() => this.encounter().combatants.filter(givesXp));
   protected readonly total = computed(() => this.defeated().reduce((sum, c) => sum + c.xpValue, 0));
   /** "200 + 50 + 50 + 50". */
   protected readonly sum = computed(() =>
@@ -202,35 +223,55 @@ export class CombatXp {
     this.reminder() && this.view() !== 'later' ? 'none' : this.view(),
   );
 
-  /** The party of the combat, with what each one is: who can receive. Who left before it ended fought too (#1662). */
+  /**
+   * Who can receive: every living player character of the campaign. First the ones of the combat (who left before it
+   * ended fought too, #1662), then the ones that did not fight (`fought` false).
+   */
   private readonly people = computed(() => {
     const left = this.encounter().leftCharacters.map(({ characterId, label }) => ({
       characterId,
       label,
       state: CombatantState.UNSPECIFIED,
     }));
-    return [...this.encounter().combatants.filter(isPlayer), ...left].map((c) => ({
-      c,
-      row: this.store.rows().find((r) => r.id === c.characterId) ?? null,
-    }));
+    const fought = [...this.encounter().combatants.filter(isPlayer), ...left];
+    const ids = new Set(fought.map((c) => c.characterId));
+    const rows = this.store.rows();
+    return [
+      ...fought.map((c) => ({
+        c,
+        row: rows.find((r) => r.id === c.characterId) ?? null,
+        fought: true,
+      })),
+      ...rows
+        .filter((r) => !ids.has(r.id))
+        .map((row) => ({
+          c: { characterId: row.id, label: row.name, state: CombatantState.UNSPECIFIED },
+          row,
+          fought: false,
+        })),
+    ];
   });
-  protected readonly checked = computed(
-    () =>
-      this.checkedIds() ??
-      new Set(
-        this.people()
-          .filter((p) => p.row && p.c.state !== CombatantState.DEAD)
-          .map((p) => p.c.characterId),
-      ),
+  /** Who may be ticked now: living (not dead, and still in the campaign's list). */
+  private readonly eligible = computed(() =>
+    this.people().filter((p) => p.row && p.c.state !== CombatantState.DEAD),
   );
+  /** Who is ticked: a person who left the list leaves the split with it. */
+  protected readonly checked = computed(() => {
+    const ticked = this.checkedIds();
+    return new Set(
+      this.eligible()
+        .filter((p) => ticked?.has(p.c.characterId) ?? p.fought)
+        .map((p) => p.c.characterId),
+    );
+  });
   protected readonly split = computed(() => splitXp(this.total(), this.checked().size));
 
   protected readonly recipients = computed<Recipient[]>(() =>
-    this.people().map(({ c, row }) => {
+    this.people().map(({ c, row, fought }) => {
       const on = this.checked().has(c.characterId);
       const dead = c.state === CombatantState.DEAD || !row;
-      const feminine = article(c.label) === 'a';
-      const classLine = this.info().get(c.characterId)?.classSummary || '';
+      const classLine =
+        this.info().get(c.characterId)?.classSummary || (fought ? '' : (row?.sub ?? ''));
       return {
         id: c.characterId,
         name: c.label,
@@ -245,13 +286,7 @@ export class CombatXp {
           : isDown(c)
             ? { label: stateWord(c.state, c.label), icon: 'warning' }
             : undefined,
-        note: dead
-          ? 'Morreu: não recebe XP.'
-          : on && isDown(c)
-            ? feminine
-              ? 'Está viva, então recebe a parte dela.'
-              : 'Está vivo, então recebe a parte dele.'
-            : undefined,
+        note: recipientNote(c, { dead, fought, on }),
       };
     }),
   );
@@ -370,6 +405,9 @@ export class CombatXp {
       campaignId: this.campaignId(),
       xpMode: this.store.xpMode(),
       rows: this.store.rows(),
+      fought: this.people()
+        .filter((p) => p.fought)
+        .map((p) => p.c.characterId),
       reason: `Combate: ${enc.name}`.slice(0, REASON_MAX),
       amount: this.total() > 0 ? this.total() : undefined,
       encounterId: enc.id,

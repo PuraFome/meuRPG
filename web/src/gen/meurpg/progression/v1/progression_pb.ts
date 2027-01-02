@@ -1267,7 +1267,8 @@ export enum XPAwardMode {
   XP_AWARD_MODE_UNSPECIFIED = 0,
 
   /**
-   * The XP of the defeated NPCs of an ended combat.
+   * The XP of the defeated NPCs of an ended combat that are not on the party's
+   * side.
    *
    * @generated from enum value: XP_AWARD_MODE_ENEMIES = 1;
    */
@@ -1457,8 +1458,9 @@ export const MilestoneDirectionSchema: GenEnum<MilestoneDirection> = /*@__PURE__
  *
  * How the campaign levels (RN-09) is set when it is created
  * (campaigns.v1.XpMode), and the service follows it:
- *   - ENEMIES: the master gives the XP of a combat's defeated NPCs
- *     (XP_AWARD_MODE_ENEMIES) or any amount the master wants (MANUAL).
+ *   - ENEMIES: the master gives the XP of a combat's defeated NPCs that are
+ *     not on the party's side (XP_AWARD_MODE_ENEMIES) or any amount the
+ *     master wants (MANUAL).
  *   - GOLD: the master gives 1 XP per gold piece the group found (GOLD), or
  *     any amount (MANUAL).
  *   - MILESTONES: there is no XP to count. The master writes the campaign's
@@ -1514,8 +1516,9 @@ export const ProgressionService: GenService<{
    * AwardXP gives experience to some characters of the campaign. Only the
    * master may call it.
    *
-   * The total is the sum of the defeated NPCs' XP (ENEMIES: the encounter must
-   * be ENDED, and it can be given once, unless the award is undone), the gold
+   * The total is the XP of the defeated NPCs that are not on the party's side
+   * (ENEMIES: the encounter must be ENDED, and it can be given once, unless the
+   * award is undone), the gold
    * (GOLD: 1 XP per gold piece), or the amount (MANUAL). Each character gets
    * total / number of characters, rounded down (question 46): the XP that
    * does not split is lost, and the response says how much (`lost_xp`).

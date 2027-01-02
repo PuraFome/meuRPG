@@ -15,6 +15,7 @@ import { CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatantInitial, isPlayer, stateWord } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
+import { givesXp, isEnemy } from '../../../../core/combat/xp-givers';
 import { formatXp } from '../../../../core/format/text';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
@@ -70,11 +71,14 @@ export class CombatSummary {
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
 
   protected readonly players = computed(() => this.encounter().combatants.filter(isPlayer));
-  /** The enemies: a character's creature (a familiar, a summon) is the party's, not an enemy. */
-  protected readonly npcs = computed(() =>
-    this.encounter().combatants.filter((c) => !isPlayer(c) && !isCreature(c)),
+  /** "Derrotados N de M" counts enemies only. */
+  protected readonly enemies = computed(() => this.encounter().combatants.filter(isEnemy));
+  protected readonly beaten = computed(() => this.enemies().filter((c) => c.defeated));
+  /** The NPCs that fell, the party's allies among them; a character's creature is not listed. */
+  protected readonly fallen = computed(() =>
+    this.encounter().combatants.filter((c) => !isPlayer(c) && !isCreature(c) && c.defeated),
   );
-  protected readonly defeated = computed(() => this.npcs().filter((c) => c.defeated));
+  protected readonly givesXp = givesXp;
   /** The player characters that died: a dead combatant has no hit points to read, so the state says it. */
   protected readonly dead = computed(() =>
     this.players().filter((c) => c.state === CombatantState.DEAD || c.defeated),

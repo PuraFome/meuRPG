@@ -169,7 +169,10 @@ export class CreaturesClient {
     ).creature;
   }
 
-  /** The SRD's creatures that pass the filters, by Portuguese name, with how many there are in all. */
+  /**
+   * The SRD's creatures that pass the filters, with how many there are in all. By Portuguese name; with a query, the names
+   * that equal it come first, then the ones that begin with it, then the rest, each group by Portuguese name.
+   */
   async search(
     campaignId: string,
     filter: CreatureFilter,

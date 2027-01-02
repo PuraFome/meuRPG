@@ -4,7 +4,7 @@ import { onTestFinished } from 'vitest';
 
 import type { GetTurnOptionsResponse } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
-import { TurnOptionsState } from './turn-options-state';
+import { TurnOptionsState, turnOf } from './turn-options-state';
 import { fakeCombatClient } from './combat-client-testing';
 
 function api(answers: Promise<GetTurnOptionsResponse>[]): CombatClient {
@@ -295,5 +295,29 @@ describe('TurnOptionsState', () => {
     expect(state.data()).toBeNull();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(turnOptions).toHaveBeenCalledTimes(1);
+  });
+});
+
+const at = (round: number, turnGroupIds: string[], currentCombatantId = turnGroupIds[0] ?? '') => ({
+  round,
+  turnGroupIds,
+  currentCombatantId,
+});
+
+describe('turnOf', () => {
+  it('is the same turn while a member of the shared turn stays in the round', () => {
+    const first = turnOf(at(2, ['b', 'c']));
+    expect(turnOf(at(2, ['b']), first)).toBe(first);
+    expect(turnOf(at(2, ['b', 'c']), first)).toBe(first);
+    expect(turnOf(at(2, ['c', 'd']), first)).toBe(first);
+    // Only the master's part runs: the player is sent no current combatant.
+    expect(turnOf(at(2, ['b'], ''), first)).toBe(first);
+  });
+
+  it('is another turn with other members, or in another round', () => {
+    const first = turnOf(at(2, ['b', 'c']));
+    expect(turnOf(at(2, ['d']), first)).not.toBe(first);
+    expect(turnOf(at(3, ['b', 'c']), first)).not.toBe(first);
+    expect(turnOf(at(2, [], ''), first)).not.toBe(first);
   });
 });

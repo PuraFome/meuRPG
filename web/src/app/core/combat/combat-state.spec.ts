@@ -261,6 +261,16 @@ describe('CombatState', () => {
     expect(dead.actionUsed).toBe(true);
   });
 
+  it('reads the fight when the told groups say that the turn begins shared (#1907)', () => {
+    const state = new CombatState();
+    const sharedTurnGroups = [{ combatantIds: ['a', 'b'] }] as never;
+    // A player has no total of an NPC to compare.
+    const combatants = two.map((c) => ({ ...c, initiative: undefined }));
+    state.apply(encounter({ combatants, sharedTurnGroups }));
+    const turn = { encounterId: 'enc', round: 1, currentCombatantId: 'a', masterTurn: false };
+    expect(state.applyTurn(turn)).toBe(false);
+  });
+
   it('drops a read that started before turn_changed, which the read may not show, and says to read again', () => {
     const state = new CombatState();
     state.apply(encounter({ combatants: two, currentCombatantId: 'a', round: 1 }));
@@ -493,7 +503,7 @@ describe('CombatState', () => {
       ).toBe(true);
     });
 
-    it('starts the same group again in the next round, with nobody having ended their part', () => {
+    it('starts the same group again in the next round by reading it, since the turn is shared', () => {
       const state = new CombatState();
       state.apply(
         encounter({
@@ -504,15 +514,57 @@ describe('CombatState', () => {
         }),
       );
       const round = state.encounter()!.round;
+      expect(
+        state.applyTurn({
+          encounterId: 'enc',
+          round: round + 1,
+          currentCombatantId: 'b',
+          masterTurn: false,
+        }),
+      ).toBe(false);
+    });
+
+    const passTo = (state: CombatState, currentCombatantId: string) =>
       state.applyTurn({
         encounterId: 'enc',
-        round: round + 1,
-        currentCombatantId: 'b',
+        round: 2,
+        currentCombatantId,
         masterTurn: false,
+        revision: 6,
       });
-      const e = state.encounter()!;
-      expect(e.turnGroupIds).toEqual([]);
-      expect(e.combatants.some((c) => c.turnPartEnded)).toBe(false);
+
+    function onPensantus(others: Combatant[]): CombatState {
+      const state = new CombatState();
+      state.apply(
+        encounter({
+          combatants: [...others, pens],
+          currentCombatantId: 'p',
+          turnGroupIds: ['p'],
+          revision: 5,
+        }),
+      );
+      return state;
+    }
+
+    it('reads the combat when a shared turn begins, and does not patch the copy', () => {
+      const state = onPensantus([brisa, toren]);
+      const before = state.encounter();
+      expect(passTo(state, 'b')).toBe(false);
+      expect(state.encounter()).toBe(before);
+    });
+
+    it('reads the combat when a group of NPCs begins, of which the reader is given no current', () => {
+      const state = onPensantus([brisa, toren]);
+      const before = state.encounter();
+      expect(passTo(state, '')).toBe(false);
+      expect(state.encounter()).toBe(before);
+    });
+
+    it('patches a turn of one: a defeated one with the same total shares nothing', () => {
+      const down = combatant({ id: 'd', label: 'Lobo', initiative: 19, defeated: true });
+      const state = onPensantus([brisa, down]);
+      expect(passTo(state, 'b')).toBe(true);
+      expect(state.encounter()).toMatchObject({ currentCombatantId: 'b', turnGroupIds: [] });
     });
   });
 });
@@ -748,12 +800,10 @@ describe("CombatState: a turn of a commanded creature's owner is read again (#87
       ).toBe(true);
     });
 
-    it('gives a fresh economy to every tied member, of any kind', () => {
-      const spent = { ...owner, actionUsed: true };
-      const state = new CombatState();
-      state.apply(encounter({ currentCombatantId: 'z', combatants: [before, tied, spent] }));
-      state.applyTurn({ encounterId: 'enc', round: 2, currentCombatantId: 'g', masterTurn: false });
-      expect(state.encounter()!.combatants.find((c) => c.id === 'n')!.actionUsed).toBe(false);
+    it('reads it again for a tie of any kind, since the turn is shared', () => {
+      expect(turnTo('g', { currentCombatantId: 'z', combatants: [before, tied, owner] })).toBe(
+        false,
+      );
     });
   });
 });

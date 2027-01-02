@@ -1,3 +1,4 @@
+import { CombatantSide } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CreatureSummary } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { MonsterGroupSpec } from '../../core/combat/combat-client-types';
 import { becomesText } from '../../core/combat/monsters';
@@ -12,6 +13,10 @@ export interface MonsterKind {
   /** How many enter; 0 leaves the kind out. */
   readonly count: number;
   readonly hidden: boolean;
+  /** The kind fights on the party's side. */
+  readonly ally?: boolean;
+  /** The master set "Escondido no início" himself: "Aliado" no longer moves it. */
+  readonly chose?: boolean;
   /** How many the encounter keeps, or `null` for a creature picked in the dialog. */
   readonly kept: number | null;
 }
@@ -49,9 +54,25 @@ export function kindSub(k: MonsterKind): string {
     .join(' · ');
 }
 
+/** An ally starts shown, unless the master set the switch himself. */
+export function kindHidden(k: MonsterKind): boolean {
+  return k.ally && !k.chose ? false : k.hidden;
+}
+
+/** The side a request names: only an ally's, an enemy's is the default. */
+export function allySide(ally: boolean | undefined) {
+  return ally ? { side: CombatantSide.PARTY } : {};
+}
+
 /** The groups a start sends: each kind with its own hidden, and none at 0. */
 export function monsterGroups(kinds: readonly MonsterKind[]): MonsterGroupSpec[] {
   return kinds
     .filter((k) => k.count > 0)
-    .map((k) => ({ creatureKey: k.key, count: k.count, name: k.name, hidden: k.hidden }));
+    .map((k) => ({
+      creatureKey: k.key,
+      count: k.count,
+      name: k.name,
+      hidden: kindHidden(k),
+      ...allySide(k.ally),
+    }));
 }

@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
-import { CombatantKind, EncounterStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CombatantKind,
+  CombatantSide,
+  EncounterStatus,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { InitiativeSetup } from './initiative-setup';
 
@@ -147,6 +151,20 @@ describe('InitiativeSetup', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('CA 16');
     expect(text).not.toContain('CA 12');
+  });
+
+  it('names an ally in its row (#1683)', () => {
+    const { fixture, el } = setup();
+    const ally = rolled('l', 'Lobo', 10, { side: CombatantSide.PARTY });
+    const enc = encounter({ status: EncounterStatus.SETUP, round: 0, combatants: [ally] });
+    fixture.componentRef.setInput('encounter', enc);
+    fixture.detectChanges();
+    expect(el.querySelector('.row__sub b')?.textContent).toBe('aliado');
+  });
+
+  it('says nothing of who rolled a total', () => {
+    const { el } = setup();
+    expect(el.textContent).not.toContain('rolou');
   });
 
   it('says who the master waits for and offers to type the roll', () => {

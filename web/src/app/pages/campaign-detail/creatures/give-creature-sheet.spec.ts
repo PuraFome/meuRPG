@@ -93,6 +93,8 @@ describe('GiveCreatureSheet: the master gives a creature (E9-10, MR-037)', () =>
     q.dispatchEvent(new Event('input'));
     await settle(300);
     expect(api.searches.at(-1)).toMatchObject({ query: 'ma' });
+    // A search by name is not in the order of the names: the count says no order.
+    expect(flat(el.querySelector('.list__n'))).toBe('2 de 3');
     const type = el.querySelector<HTMLSelectElement>('select[name=type]')!;
     type.value = 'beast';
     type.dispatchEvent(new Event('change'));
@@ -101,6 +103,10 @@ describe('GiveCreatureSheet: the master gives a creature (E9-10, MR-037)', () =>
     cr.dispatchEvent(new Event('change'));
     await settle(300);
     expect(api.searches.at(-1)).toMatchObject({ query: 'ma', type: 'beast', maxCr: '1/8' });
+    q.value = '';
+    q.dispatchEvent(new Event('input'));
+    await settle(300);
+    expect(flat(el.querySelector('.list__n'))).toMatch(/^\d+ de 3 · em ordem de nome$/);
   });
 
   it('picking a creature names it with the book name, reads its hit points and the button says what happens', async () => {

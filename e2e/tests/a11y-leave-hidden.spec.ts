@@ -3,7 +3,7 @@ import { test } from './diagnostics';
 
 import { expectScreenPasses, sizeOf } from './a11y-support';
 import { combatRPC, type Encounter } from './combat-support';
-import { aimBowAtPensantus, hiddenAttackFight, REASON, REMINDER, rollMode, typeHit, typeMiss } from './hidden-attack-support';
+import { aimBowAtPensantus, hiddenAttackFight, REASON, REMINDER, openRollMode, rollMode, typeHit, typeMiss } from './hidden-attack-support';
 import { closeFight } from './initiative-fix-support';
 import { applyDamage, askToRemove, CARD_TITLE, goblinHits, leaveFight, rollDamage, WAITS_ROLL } from './leave-fight-support';
 import { openSessionPage } from './live-session-support';
@@ -34,6 +34,7 @@ async function scanScreens(browser: Browser, colorScheme: 'light' | 'dark', widt
     campaignId = sneak.table.campaignId;
     await openSessionPage(m, campaignId);
     const card = await aimBowAtPensantus(m);
+    await openRollMode(card);
     const advantage = rollMode(card, 'Vantagem');
     const normal = rollMode(card, 'Normal');
     await expect(advantage.radio).toBeChecked();

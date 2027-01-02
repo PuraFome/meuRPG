@@ -27,11 +27,13 @@ export function endsText(
   return `até ${phase === StatePhase.START_OF_TURN ? 'o início' : 'o fim'} do turno de ${who}`;
 }
 
+/** With `causes` off, as on a closed row, who marked the target is said nowhere. */
 export function stateChip(
   s: CombatantEffect,
   people: readonly Pick<Combatant, 'id' | 'label'>[],
+  causes = true,
 ): StateChip {
-  const marked = s.kind === CombatantStateKind.HUNTERS_MARK_TARGET && s.sourceLabel;
+  const marked = causes && s.kind === CombatantStateKind.HUNTERS_MARK_TARGET && s.sourceLabel;
   const ends = s.endsCombatantId ? endsText(s.endsCombatantId, s.endsPhase, people) : '';
   const round = s.endsRound > 0 ? `até a rodada ${s.endsRound}` : '';
   const text = marked ? `${s.labelPt} por ${s.sourceLabel}` : s.labelPt;

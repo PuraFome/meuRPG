@@ -24,7 +24,7 @@ import { anyCallCombatClient } from '../../../core/combat/combat-client-testing'
 // "Colocar no mapa": the server picks the square, so a wall or the players' side is never chosen here.
 
 interface Internals {
-  place(id: string): Promise<void>;
+  place(ids: readonly string[]): Promise<void>;
 }
 
 function setup() {
@@ -103,7 +103,7 @@ function setup() {
 describe('CombatView: "Colocar no mapa"', () => {
   it('asks the server to place the combatant instead of choosing a square', async () => {
     const { view, calls, encounterId } = setup();
-    await view.place('g');
+    await view.place(['g']);
     expect(calls).toEqual([{ name: 'place', args: ['c', encounterId, 'g'] }]);
   });
 });

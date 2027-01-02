@@ -76,6 +76,8 @@ type vitalsMax struct {
 	hooks []rules.EventHook
 	// hookNames are the Portuguese names of the features that have the hooks, by key.
 	hookNames map[string]string
+	// passivePerception is the sheet's.
+	passivePerception int
 	// states are the temporary states the sheet defines, with the ones that are on marked.
 	states []rules.State
 	// beast is the Wild Shape form the character is in (MR-037): its content key,
@@ -116,7 +118,7 @@ func maxima(content *rules.Content, characterID string, doc []byte, beast *strin
 		return vitalsMax{}, nil
 	}
 	d := rules.Derive(buildWithStates(full, stateKeysOf(active)), content)
-	m := vitalsMax{hitPoints: max(d.HitPointsMax, 0), hitDice: d.HitDice, resources: d.Resources, songSides: d.SongOfRestSides, states: d.States, hooks: d.Hooks, recoveries: d.TableRecoveries, hookNames: hookNamesOf(content, d.Hooks)}
+	m := vitalsMax{hitPoints: max(d.HitPointsMax, 0), hitDice: d.HitDice, resources: d.Resources, songSides: d.SongOfRestSides, states: d.States, hooks: d.Hooks, recoveries: d.TableRecoveries, passivePerception: d.PassivePerception, hookNames: hookNamesOf(content, d.Hooks)}
 	if b, ok := content.MonsterDerived(conv.OrZero(beast)); ok && beast != nil {
 		m.beast, m.beastNamePT, m.beastMax, m.beastAC = *beast, content.NamePT(*beast), max(b.HitPointsMax, 1), max(b.ArmorClass, 0)
 	}
@@ -196,6 +198,7 @@ func vitalsToProto(row vitalsRow, m vitalsMax) *playv1.CharacterVitals {
 		HitPointsCurrent:         maxHP, // fresh: full hit points
 		HitPointsMax:             maxHP,
 		ExhaustionLevel:          level,
+		PassivePerception:        i32(m.passivePerception),
 		ArmorClassBase:           conv.OrZero(row.ArmorClassBase),
 		ArmorClassMin:            conv.OrZero(row.ArmorClassMin),
 		AttunementOpen:           conv.OrZero(row.AttunementOpen),

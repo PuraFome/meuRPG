@@ -8,6 +8,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { acts } from '../../core/combat/joint-turn';
 import { mineTabs } from '../../core/combat/mine';
+import { givesXp, isEnemy } from '../../core/combat/xp-givers';
 import { openFightOf } from '../../core/play/session-end-warning';
 import { isTheatre } from '../../core/combat/theatre';
 import type { CluePlayer } from '../../core/maps/scene-clues';
@@ -26,9 +27,9 @@ function highlightsSubOf(e: Encounter | null): string {
     return '';
   }
   const rounds = Math.max(1, e.round ?? 1);
-  const npcs = e.combatants.filter((c) => c.kind !== CombatantKind.PLAYER);
-  const defeated = npcs.filter((c) => c.defeated).length;
-  const beaten = npcs.length > 0 ? ` · ${defeated} de ${npcs.length} derrotados` : '';
+  const enemies = e.combatants.filter(isEnemy);
+  const defeated = enemies.filter(givesXp).length;
+  const beaten = enemies.length > 0 ? ` · ${defeated} de ${enemies.length} derrotados` : '';
   return `${e.name} · ${rounds} ${rounds === 1 ? 'rodada' : 'rodadas'}${beaten}`;
 }
 

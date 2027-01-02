@@ -26,6 +26,7 @@ import {
 } from '../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import type { ListLastingEffectsResponse } from '../../../../gen/meurpg/play/v1/lasting_effects_service_pb';
 import type { CombatState } from '../../../core/combat/combat-state';
+import type { VitalsVm } from '../../../core/play/live-session.types';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { focusWithRing } from '../../../core/creatures/focus-ring';
 import { EffectsClient } from '../../../core/effects/effects-client';
@@ -68,11 +69,29 @@ interface Row {
   readonly questionTitle: string;
 }
 
+/** A state a player turned on (their own vitals), drawn after the effects. The master only reads it. */
+interface StateRow {
+  readonly key: string;
+  readonly name: string;
+  /** "Vela ligou". */
+  readonly on: string;
+  readonly end: string;
+}
+
+/** "Restam 98 rodadas.", or, with no duration, who turns it off. */
+function stateEnd(roundsLeft: number, who: string): string {
+  if (roundsLeft <= 0) {
+    return `Até ${who} desligar.`;
+  }
+  return roundsLeft === 1 ? 'Resta 1 rodada.' : `Restam ${roundsLeft} rodadas.`;
+}
+
 /**
  * "Efeitos em jogo" (W7-E board 4, the master's page of a running combat): every effect with what it is, on whom, whose
  * it is, how it ends and what the players see, and under it the clock of the turns, in the order of the initiative from
  * the turn that is running: what the clock will do next (a saving throw at the end of a turn, an effect that ends at
- * the start of one). From a tablet up the effects are a table of focusable rows; on a phone, a card each, with the
+ * the start of one). After the effects come the states the players turned on, counted with them and with no button (a
+ * state is its player's to turn off). From a tablet up the effects are a table of focusable rows; on a phone, a card each, with the
  * buttons at full width. "Encerrar" on a concentration asks first, in place, in danger-outline with the focus on
  * "Cancelar": it cuts every effect of the casting and cannot be undone. The panel reads again after its own writes and
  * whenever the combat changes (`encounter_changed`, `combat_log_changed`), so it never shows an older clock.
@@ -89,7 +108,9 @@ export class EffectsPanel {
   readonly state = input.required<CombatState>();
   /** Inside a row of "Mais do combate" (C7-02): no frame and no heading drawn, one line per effect. */
   readonly compact = input(false);
-  /** How many effects the combat has, once read: the count of the row that holds the panel. */
+  /** The party's vitals, for the states its players turned on; only the characters in the fight are listed. */
+  readonly party = input<readonly VitalsVm[]>([]);
+  /** How many effects the combat has, once read, with the players' states: the count of the row that holds the panel. */
   readonly counted = output<number>();
 
   private readonly api = inject(EffectsClient);
@@ -142,6 +163,25 @@ export class EffectsPanel {
     });
   });
 
+  protected readonly states = computed<readonly StateRow[]>(() => {
+    const here = new Set(
+      this.state()
+        .encounter()
+        ?.combatants.map((c) => c.characterId),
+    );
+    return this.party()
+      .filter((v) => here.has(v.characterId))
+      .flatMap((v) =>
+        (v.states ?? []).map((s) => ({
+          key: `${v.characterId}:${s.key}`,
+          name: s.namePt,
+          on: `${v.name} ligou`,
+          end: stateEnd(s.roundsLeft, v.name),
+        })),
+      );
+  });
+  private readonly total = computed(() => this.rows().length + this.states().length);
+
   protected readonly clock = computed(() => {
     const d = this.data();
     return (d?.turnClock ?? []).map((entry) => ({
@@ -161,13 +201,13 @@ export class EffectsPanel {
       : '';
   });
   protected readonly subtitle = computed(() =>
-    panelSubtitle(this.rows().length, this.data()?.round ?? 0, this.turnLabel()),
+    panelSubtitle(this.total(), this.data()?.round ?? 0, this.turnLabel()),
   );
 
   constructor() {
     effect(() => {
       if (this.data() !== null) {
-        const n = this.rows().length;
+        const n = this.total();
         untracked(() => this.counted.emit(n));
       }
     });

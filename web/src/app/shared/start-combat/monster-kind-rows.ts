@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 
-import { type MonsterKind, kindSub } from './monster-kinds';
+import { type MonsterKind, kindHidden, kindSub } from './monster-kinds';
 import { NpcRow } from './npc-row';
 
 /** The rows of the monsters' kinds, the NPCs' rows: each with its number and its "Escondido no início". */
@@ -16,9 +16,11 @@ import { NpcRow } from './npc-row';
         [sub]="sub(k)"
         [count]="k.count"
         [max]="max()"
-        [hidden]="k.hidden"
+        [hidden]="hidden(k)"
+        [ally]="!!k.ally"
         (countChange)="change(k.key, { count: $event })"
-        (hiddenChange)="change(k.key, { hidden: $event })"
+        (hiddenChange)="change(k.key, { hidden: $event, chose: true })"
+        (allyChange)="change(k.key, { ally: $event })"
       />
     }
   `,
@@ -34,6 +36,7 @@ export class MonsterKindRows {
   readonly max = input.required<number>();
 
   protected readonly sub = kindSub;
+  protected readonly hidden = kindHidden;
 
   protected change(key: string, over: Partial<MonsterKind>): void {
     this.kinds.update((list) => list.map((k) => (k.key === key ? { ...k, ...over } : k)));

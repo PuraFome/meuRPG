@@ -342,7 +342,7 @@ describe('NpcCard, "Ações padrão"', () => {
     const t = render({ label: 'Goblin 1' });
     TestBed.inject(MasterHides).current.set(hideFacts(true));
     t.fixture.detectChanges();
-    expect(t.said()).toContain('Goblin 1 está escondido de Vex e Brisa.');
+    expect(t.said()).toContain('Goblin 1 está em Furtividade: Vex e Brisa não notam.');
     expect(t.said()).toContain(
       'Os jogadores ainda veem o Goblin 1. Para tirá-lo da tela deles, use “Esconder” na ordem.',
     );
@@ -352,7 +352,7 @@ describe('NpcCard, "Ações padrão"', () => {
     const t = render({ label: 'Goblin 1' });
     TestBed.inject(MasterHides).current.set(hideFacts(true, HideAttemptStatus.REFUSED));
     t.fixture.detectChanges();
-    expect(t.said()).toContain('Goblin 1 está escondido.');
+    expect(t.said()).toContain('Goblin 1 está em Furtividade.');
     expect(t.said()).toContain('Os jogadores ainda veem o Goblin 1.');
     expect(t.el.querySelector('app-npc-status')!.classList).not.toContain('mr-visually-hidden');
   });
@@ -361,7 +361,7 @@ describe('NpcCard, "Ações padrão"', () => {
     const t = render({ label: 'Goblin 1', hidden: true });
     TestBed.inject(MasterHides).current.set(hideFacts(true));
     t.fixture.detectChanges();
-    expect(t.said()).toContain('está escondido de');
+    expect(t.said()).toContain('está em Furtividade:');
     expect(t.said()).not.toContain('ainda veem');
     TestBed.inject(MasterHides).current.set(hideFacts(false));
     t.fixture.detectChanges();

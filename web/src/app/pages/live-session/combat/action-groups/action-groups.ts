@@ -62,11 +62,10 @@ import { cannotAct } from '../../../../core/combat/conditions';
 import { spellSummary } from '../../../../core/combat/spell-summary';
 import {
   ESCAPE_DETAIL,
-  hiddenAttackNote,
   SHOVE_ATTACK_NOTE,
   SPECIAL_ATTACKS_NOTE,
-  hiddenWord,
 } from '../../../../core/combat/contest-view';
+import { hiddenAttackNote } from '../../../../core/combat/hidden-attack-note';
 import { castRefOf } from '../../../../core/combat/cast-ref';
 import { standUpRow } from '../../../../core/combat/stand-up';
 import { type ListedDie, maneuverLine } from '../../../../core/effects/roll-die';
@@ -287,7 +286,7 @@ export class ActionGroups {
   protected readonly surprised = computed(() => this.contest()?.surprised === true);
   protected readonly grappled = computed(() => this.contest()?.grappled === true);
   protected readonly hiddenNote = computed(() =>
-    this.contest()?.hidden ? hiddenAttackNote(hiddenWord(this.own().label)) : '',
+    this.contest()?.hidden ? hiddenAttackNote(this.own().label, this.master()) : '',
   );
   protected readonly specialNote = computed(() =>
     this.beast() ? SHOVE_ATTACK_NOTE : SPECIAL_ATTACKS_NOTE,
