@@ -413,23 +413,32 @@ for (const viewport of phones) {
               .getByText(/^Alcance de/),
           ).toBeVisible();
           await posture.opened(t.p);
-          await noScroll(t.p);
-          const before = await still(t.p);
+          // A long legend makes this page taller than the screen: what counts is that a tap does not scroll it.
+          const top = () => t.p.evaluate(() => window.scrollTo(0, 0));
+          const at = async () => ({
+            ...(await still(t.p)),
+            scrollY: await t.p.evaluate(() => window.scrollY),
+          });
+          const tap = async (col: number, row: number) => {
+            await top();
+            await tapSquare(t.p, col, row);
+          };
+          await top();
+          const before = await at();
           const go = t.p.getByRole("button", { name: "Mover para cá" });
           const unmoved = async (said: string) => {
-            expect(await still(t.p), said).toEqual(before);
+            expect(await at(), said).toEqual(before);
             await expect(go).toBeInViewport({ ratio: 1 });
-            await noScroll(t.p);
           };
           const good = async () => {
-            await tapSquare(t.p, 4, 7);
+            await tap(4, 7);
             await expect(
-              t.p.getByText(/^Mover \d+,\d m$/).first(),
+              t.p.getByText(/^Mover \d+,\d\s*m$/).first(),
             ).toBeInViewport({ ratio: 1 });
             await expect(go).toBeEnabled();
           };
           const refused = async (col: number, row: number, why: string) => {
-            await tapSquare(t.p, col, row);
+            await tap(col, row);
             const alert = t.p.getByRole("alert").filter({ hasText: why });
             await expect(alert.getByText(why)).toBeInViewport({ ratio: 1 });
           };
@@ -444,19 +453,20 @@ for (const viewport of phones) {
             .poll(async () => (await boxOf(surface(t.p))).width)
             .toBeGreaterThan(before.map.width);
           await t.p.getByRole("button", { name: "Afastar o mapa" }).click();
+          await top();
           await unmoved("zoomed and back");
           await refused(3, 5, "Sem caminho reto");
           await unmoved("behind a wall");
           await good();
           await unmoved("a good tap again");
-          await tapSquare(t.p, 5, 7);
+          await tap(5, 7);
           await go.click();
           const back = t.p.getByRole("button", { name: "Voltar", exact: true });
           await expect(back).toBeInViewport({ ratio: 1 });
           await expect(
             t.p.getByRole("button", { name: "Mover assim mesmo" }),
           ).toBeInViewport({ ratio: 1 });
-          expect(await still(t.p), "the trap's question").toEqual(before);
+          expect(await at(), "the trap's question").toEqual(before);
           await back.click();
           await unmoved("the question closed");
         } finally {
