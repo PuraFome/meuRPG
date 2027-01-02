@@ -19,11 +19,8 @@
       @if (goneView() ? null : release(); as r) {
         <app-release-band [band]="r.band" />
       }
-      @if (moved()) {
-        <p class="move__lead">{{ moved() }}</p>
-      }
       <app-move-choices [choice]="ways_.choice()" [jumps]="!!jumps() && !release()" [standUpFirst]="!release() && standUpFirst()" [jumping]="jumping()" [kind]="kind()" (wayChange)="setWay($event)" (modeChange)="setMode($event)" (kindChange)="setKind($event)" />
-      <app-move-crawl [crawl]="crawl" [off]="!!goneView() || ways_.unread()" [release]="!!release()" [busy]="busy()" (standUp)="standUp.emit()" (stood)="chosen.set(null); heading.focus()" />
+      <app-move-crawl [crawl]="crawl" [off]="!!goneView() || ways_.unread()" [release]="!!release()" [busy]="busy()" [locked]="locked()" (standUp)="standUp.emit()" (stood)="chosen.set(null); heading.focus()" />
     }
 
     @if (!soloHeight() && !goneView()) {

@@ -61,7 +61,6 @@ import {
   jumpSummary,
   goIconOf,
   idleLine,
-  movedLine,
   type JumpRequest,
   jumpRequestOf,
   provokesOnJump,
@@ -127,6 +126,8 @@ export class MovePage {
   /** The master's "Abrir mapa": hidden combatants are drawn too. */
   readonly isMaster = input(false);
   readonly busy = input(false);
+  /** Why the turn waits; empty when it does not. */
+  readonly locked = input('');
   /** A refusal from the server ("Longe demais…"), shown like a local one. */
   readonly serverError = input('');
   /** The last move stopped before a locked door (RN-26): the notice says why, and the map keeps drawing "Porta fechada". */
@@ -324,6 +325,8 @@ export class MovePage {
   protected readonly canMove = computed(
     () =>
       !this.goneView() &&
+      // Old squares confirm nothing until the new ones come; a read that failed is as any other.
+      (!this.crawl.stale() || this.optionsFailed()) &&
       canMoveOf(
         this.busy(),
         this.jumping(),
@@ -339,9 +342,6 @@ export class MovePage {
   );
   protected readonly title = computed(
     () => `${this.jumping() ? 'Saltar' : 'Mover'} ${this.own()?.label ?? ''}`,
-  );
-  protected readonly moved = computed(() =>
-    this.ways_.unread() || this.goneView() || this.release() ? '' : movedLine(this.own()),
   );
   protected readonly idle = computed(() =>
     this.ways_.unread() ? '' : idleLine(this.jumping(), this.kind()),

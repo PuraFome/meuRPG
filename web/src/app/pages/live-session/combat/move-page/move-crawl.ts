@@ -55,7 +55,7 @@ export function crawlOf(
     @if (crawl().on() && !off()) {
       <p class="crawl__line" style="margin: 0 0 var(--mr-space-2)">Rastejando, cada metro conta dobrado: até <b>{{ crawl().ring() }}</b>.</p>
       @if (row(); as r) {
-        <app-action-row name="Levantar-se" [detail]="r.detail" button="Levantar-se" buttonLabel="Levantar-se" [off]="r.off" [busy]="busy()" (press)="pressed.set(r.id); standUp.emit()" />
+        <app-action-row name="Levantar-se" [detail]="r.detail" button="Levantar-se" buttonLabel="Levantar-se" [off]="r.off || !!locked()" [reason]="locked() || r.reason" [busy]="busy()" (press)="pressed.set(r.id); said.set(''); standUp.emit()" />
       }
     }
     <p class="mr-visually-hidden" role="status">{{ said() }}</p>
@@ -67,6 +67,7 @@ export class MoveCrawl {
   readonly off = input(false);
   readonly release = input(false);
   readonly busy = input(false);
+  readonly locked = input('');
   readonly standUp = output<void>();
   readonly stood = output<void>();
   protected readonly pressed = signal('');
@@ -78,19 +79,25 @@ export class MoveCrawl {
       return null;
     }
     const cost = own.standUpCostDft;
-    const then = row.off ? row.reason : `Depois restam ${metres(own.movementLeftDft - cost)}.`;
     const price = cost > 0 ? `Gasta ${metres(cost)}. ` : '';
-    return { id: own.id, off: row.off, detail: tight(price + then) };
+    const then = row.off ? '' : `Depois restam ${metres(own.movementLeftDft - cost)}.`;
+    return { id: own.id, off: row.off, reason: row.reason, detail: tight(price + then) };
   });
-  protected readonly said = computed(() => {
-    const own = this.crawl().own();
-    return own && own.id === this.pressed() && !standUpRow(own)
-      ? tight(`${own.label} se levantou. Restam ${metres(this.crawl().left())}.`)
-      : '';
-  });
-  private readonly done = computed(() => !!this.said());
+  protected readonly said = signal('');
 
   constructor() {
-    effect(() => this.done() && untracked(() => this.stood.emit()));
+    // A press that ended with the creature still down (refused, or cancelled) is forgotten.
+    effect(() => this.busy() || untracked(() => this.row() && this.pressed.set('')));
+    // Said once: what changes later is not said again, and takes no focus.
+    effect(() => {
+      const own = this.crawl().own();
+      if (own && own.id === this.pressed() && !standUpRow(own)) {
+        untracked(() => {
+          this.pressed.set('');
+          this.said.set(tight(`${own.label} se levantou. Restam ${metres(this.crawl().left())}.`));
+          this.stood.emit();
+        });
+      }
+    });
   }
 }

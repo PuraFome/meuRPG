@@ -20,7 +20,6 @@ import {
   provokedBy,
   refusalText,
 } from '../../../../core/combat/move-plan';
-import { creatureSubject } from '../../../../core/combat/commanded-words';
 import { metersFixed } from '../../../../core/units';
 import type { Segment } from '../../../../shared/segmented/segmented';
 import type { Reach } from '../../../../shared/combat-map/combat-map';
@@ -227,13 +226,6 @@ export function frameOf(
     // The square a jump lands on says it leaves the reach of someone who sees it (the same warning as the walk's).
     note: jumping && s.warning ? LANDS_OUT_OF_REACH : undefined,
   };
-}
-
-/** What was moved this turn, said over the map; `''` when nothing was. */
-export function movedLine(own: Combatant | null): string {
-  const used = own?.movementUsedDft ?? 0;
-  const who = creatureSubject(own) || 'Você';
-  return used > 0 ? `${who} já se moveu ${metersFixed(used / DFT_PER_FT)}.` : '';
 }
 
 /** What the box says while nothing is chosen. */
