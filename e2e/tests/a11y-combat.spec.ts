@@ -2427,7 +2427,7 @@ async function scanTakeOutScreens(browser: Browser, colorScheme: 'light' | 'dark
     await shootTakeOut(m, 'strip', width, colorScheme, strip);
 
     // The roller: the card on her turn, then the sheet with one field.
-    const notice = p.getByText('Falta digitar de novo a soma do dano do seu ataque.');
+    const notice = p.getByText(/Falta digitar de novo a soma do dano: .+ em .+\./);
     await expect(notice).toBeVisible();
     await expectScreenPasses(p, `Tirar parte, o aviso na vez de quem rolou ${where}`);
     await shootTakeOut(p, 'roller-card', width, colorScheme, notice);

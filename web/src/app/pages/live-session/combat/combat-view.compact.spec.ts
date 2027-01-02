@@ -147,7 +147,8 @@ describe('CombatView: the player’s own turn on a phone', () => {
     const bar = el.querySelector('app-turn-bar')!;
     expect(bar.textContent).not.toContain('Ainda tem');
     expect(bar.querySelector('button.end--filled')).not.toBeNull();
-    // The card's own button (`.turn__end`) is `display: none` under 1024px, and so is this bar from 1024px: one on every screen.
+    // Under 1024px the card has no button of its own: one on the screen.
+    expect(el.querySelectorAll('app-turn-panel button.end')).toHaveLength(0);
     expect(bar.querySelectorAll('button.end')).toHaveLength(1);
     expect(el.querySelector('app-turn-panel .banner')).toBeNull();
   });

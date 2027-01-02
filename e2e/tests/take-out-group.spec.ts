@@ -53,7 +53,7 @@ test(
       await expect(m.getByText('Falta a soma de Vex').first()).toBeVisible();
 
       // The player's card says only what she may type: the notice, the parts and one field, never the target's hit points.
-      await expect(p.getByText('Falta digitar de novo a soma do dano do seu ataque.')).toBeVisible();
+      await expect(p.getByText(/Falta digitar de novo a soma do dano: .+ em .+\./)).toBeVisible();
       await p.getByRole('button', { name: 'Digitar a soma' }).click();
       const sheet = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Digitar o dano de novo' }) });
       await expect(sheet.getByText('O mestre tirou o Ataque Furtivo: “Sem aliado perto do alvo”. Digite de novo só a soma de perfurante.')).toBeVisible();

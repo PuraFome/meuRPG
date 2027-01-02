@@ -40,7 +40,7 @@ let nextId = 0;
   selector: 'app-end-turn',
   imports: [EndHold, MatButtonModule, MatIconModule],
   template: `
-    @if (asking() && !hold()) {
+    @if (asking()) {
       <div class="ask" role="alertdialog" aria-labelledby="end-ask">
         <p class="ask__text" id="end-ask">{{ question() }}</p>
         <button #safe matButton="outlined" type="button" class="ask__btn" (click)="asking.set(false)">Voltar</button>
@@ -49,19 +49,18 @@ let nextId = 0;
         </button>
       </div>
     } @else {
-      <app-end-hold #why [hold]="hold()" [busy]="busy()" [silent]="silent()" (roll)="roll.emit($event)">
+      <app-end-hold #why [hold]="hold()" [busy]="busy()" (roll)="roll.emit($event)">
         <button
           matButton="outlined"
           type="button"
           class="end"
           [class.end--filled]="!hold() && (primary() || filled())"
           [class.end--block]="block()"
-          [class.end--off]="!!hold()"
           [class.mr-button--off]="!!hold()"
           [disabled]="busy() || !!hold() || queued()"
           disabledInteractive
           [attr.aria-busy]="queued() || null"
-          [attr.aria-describedby]="hold() && !silent() ? why.whyId() : null"
+          [attr.aria-describedby]="hold() ? why.whyId() : null"
           (click)="press()"
         >
           <mat-icon aria-hidden="true">flag</mat-icon>{{ label() }}
@@ -77,13 +76,6 @@ let nextId = 0;
     .end {
       --mat-button-outlined-container-height: 48px;
       --mat-button-outlined-label-text-color: var(--mr-ink);
-    }
-
-    // Waiting for an answer: the dashed, off button of the app, never a click that fails.
-    .end--off {
-      --mat-button-outlined-disabled-label-text-color: var(--mr-ink-muted);
-      --mat-button-outlined-disabled-outline-color: var(--mr-control-line);
-      border-style: dashed;
     }
 
     .end--block {
@@ -148,8 +140,6 @@ export class EndTurn {
   readonly filled = input(false);
   /** Why the turn cannot end, or `null`. */
   readonly hold = input<TurnHold | null>(null);
-  /** A copy of the button that no screen shows (`EndHold.silent`). */
-  readonly silent = input(false);
   /** The character is surprised (W7-X): the turn only passes ("Passar o turno"), with nothing to ask, as nothing is available. */
   readonly surprised = input(false);
   /**
@@ -187,6 +177,15 @@ export class EndTurn {
   private readonly safe = viewChild('safe', { read: ElementRef<HTMLButtonElement> });
 
   constructor() {
+    // Something came to hold the turn: a question about ending it, or a tap that waits, goes for good.
+    effect(() => {
+      if (this.hold()) {
+        untracked(() => {
+          this.queued.set(false);
+          this.asking.set(false);
+        });
+      }
+    });
     effect(() => {
       if (this.queued() && !this.settling()) {
         untracked(() => {

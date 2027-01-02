@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { MASTER_WAIT_NOTE_ID } from '../../../../core/combat/reactions';
+import { owedVerb } from '../../../../core/combat/owed-damage';
 import type { TurnHold } from '../../../../core/combat/turn-hold';
 
 let nextId = 0;
@@ -18,24 +19,20 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatButtonModule, MatIconModule],
   template: `
-    @if (!silent()) {
-      <div class="why" role="status" [id]="whyId()">
-        @if (hold(); as h) {
-          <p class="why__text">
-            <mat-icon aria-hidden="true">{{ h.damage ? 'warning' : 'hourglass_top' }}</mat-icon>
-            <span><b>{{ h.lead }}</b>{{ h.rest }}</span>
-          </p>
-        }
-      </div>
-    }
-    <div class="pair" [class.pair--two]="!silent() && !!hold()?.damage">
+    <div class="why" role="status" [id]="whyId()">
+      @if (hold(); as h) {
+        <p class="why__text">
+          <mat-icon aria-hidden="true">{{ h.owed ? 'warning' : 'hourglass_top' }}</mat-icon>
+          <span><b>{{ h.lead }}</b>{{ h.rest }}</span>
+        </p>
+      }
+    </div>
+    <div class="pair" [class.pair--two]="!!offer()">
       <ng-content />
-      @if (!silent() && hold(); as h) {
-        @if (h.damage; as damage) {
-          <button matButton="filled" type="button" disabledInteractive [disabled]="busy()" (click)="open(damage)">
-            {{ h.verb }}
-          </button>
-        }
+      @if (offer(); as owed) {
+        <button matButton="filled" type="button" disabledInteractive [disabled]="busy()" (click)="open(owed.damage)">
+          {{ verb(owed) }}
+        </button>
       }
     </div>
   `,
@@ -87,15 +84,13 @@ let nextId = 0;
 export class EndHold {
   readonly hold = input<TurnHold | null>(null);
   readonly busy = input(false);
-  /** A copy of the button that no screen shows: it says nothing. */
-  readonly silent = input(false);
   /** "Rolar o dano" of the damage that holds the turn. */
   readonly roll = output<PendingDamage>();
 
   private readonly ownId = `end-hold-${nextId++}`;
-  readonly whyId = computed(() =>
-    this.hold()?.kind === 'master' ? MASTER_WAIT_NOTE_ID : this.ownId,
-  );
+  readonly whyId = computed(() => (this.hold()?.master ? MASTER_WAIT_NOTE_ID : this.ownId));
+  protected readonly offer = computed(() => (this.hold()?.button ? this.hold()!.owed : null));
+  protected readonly verb = owedVerb;
 
   protected open(damage: PendingDamage): void {
     // `disabledInteractive` keeps the button focusable, so the click still arrives.

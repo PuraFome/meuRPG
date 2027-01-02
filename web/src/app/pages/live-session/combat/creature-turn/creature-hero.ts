@@ -1,11 +1,7 @@
 import { Component, ElementRef, computed, effect, input, output, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import type {
-  Combatant,
-  Encounter,
-  PendingDamage,
-} from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { TurnHold } from '../../../../core/combat/turn-hold';
 import {
   creatureTurnTitle,
@@ -51,7 +47,7 @@ import { EndTurn } from '../turn-panel/end-turn';
         @if (ownerTurn(); as own) {
           <div class="hero__end hero__end--side">
             @if (joint()) {
-              <app-end-part [left]="partLeft()" [own]="own" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="settling()" [turn]="turn()" [busy]="busy()" (asked)="asked.emit($event)" [hold]="hold()" (roll)="roll.emit($event)" (endPart)="endOwnTurn.emit()" />
+              <app-end-part [left]="partLeft()" [own]="own" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="settling()" [turn]="turn()" [busy]="busy()" (asked)="asked.emit($event)" [hold]="hold()" (endPart)="endOwnTurn.emit()" />
             } @else {
               <app-end-turn
                 [own]="own"
@@ -64,7 +60,7 @@ import { EndTurn } from '../turn-panel/end-turn';
                 [unread]="unread()"
                 [busy]="busy()"
                 [hold]="hold()"
-                (roll)="roll.emit($event)"
+               
                 (endTurn)="endOwnTurn.emit()"
               />
             }
@@ -91,12 +87,12 @@ import { EndTurn } from '../turn-panel/end-turn';
               [detail]="left()"
               [busy]="busy()"
               [hold]="hold()"
-              (roll)="roll.emit($event)"
+             
               (asked)="asked.emit($event)"
               (endPart)="endPart.emit()"
             />
           } @else {
-            <app-end-turn [own]="tab().members[0]" [surprised]="surprisedIds().includes(tab().members[0].id)" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [unread]="creatureUnread()" [label]="endLabel()" [busy]="busy()" [hold]="hold()" (roll)="roll.emit($event)" (endTurn)="endPart.emit()" />
+            <app-end-turn [own]="tab().members[0]" [surprised]="surprisedIds().includes(tab().members[0].id)" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [unread]="creatureUnread()" [label]="endLabel()" [busy]="busy()" [hold]="hold()" (endTurn)="endPart.emit()" />
           }
         </div>
       }
@@ -110,7 +106,6 @@ export class CreatureHero {
   readonly busy = input(false);
   /** Why the drawn button cannot end the part, or `null`. */
   readonly hold = input<TurnHold | null>(null);
-  readonly roll = output<PendingDamage>();
   /** What the last move said: lines under the title. */
   readonly note = input('');
 

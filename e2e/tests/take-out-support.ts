@@ -245,7 +245,7 @@ export async function aloneFlow(t: TakeOutTable, v: View = {}): Promise<void> {
   await expect(panel).toHaveCount(0);
   await expect(card.getByText('Esperando Vex')).toHaveCount(0);
   await expect(m.getByText('Falta a soma de Vex')).toHaveCount(0);
-  await expect(p.getByText('Falta digitar de novo a soma do dano do seu ataque.')).toHaveCount(0);
+  await expect(p.getByText(/Falta digitar de novo a soma do dano/)).toHaveCount(0);
 }
 
 /** State 4: the damage was rolled on a player's character and not applied yet, so nothing is undone. */
@@ -259,7 +259,7 @@ export async function rolledFlow(t: TakeOutTable, v: View = {}): Promise<void> {
   await see(v, m, 'rolled-confirm', 'Tirar parte, rolado e ainda não aplicado, a confirmação', panel);
   await panel.getByRole('button', { name: 'Tirar e pedir a soma' }).click();
   await expect(damageCard(m).getByText('Esperando Vex')).toBeVisible();
-  await expect(p.getByText('Falta digitar de novo a soma do dano do seu ataque.')).toBeVisible();
+  await expect(p.getByText(/Falta digitar de novo a soma do dano: .+ em .+\./)).toBeVisible();
 }
 
 /** The log of another player (not the master, not the attacker's): the line says what the master took out and never why. */

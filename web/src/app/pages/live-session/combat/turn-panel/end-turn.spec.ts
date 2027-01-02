@@ -97,20 +97,18 @@ describe('EndTurn', () => {
   it('while a reaction is awaited it stays reachable, dashed, with the reason read with it', () => {
     const { fixture, el, ended, end } = setup({ actionUsed: true, bonusActionUsed: true });
     fixture.componentRef.setInput('hold', {
-      kind: 'other',
-      lead: 'Esperando a reação de Brisa:',
-      rest: ' a vez continua quando responderem.',
-      damage: null,
-      verb: '',
+      lead: 'Esperando a reação de Brisa.',
+      rest: '',
+      owed: null,
+      master: false,
+      button: true,
     });
     fixture.detectChanges();
     expect(end().getAttribute('aria-disabled')).toBe('true');
-    expect(end().classList).toContain('end--off');
+    expect(end().classList).toContain('mr-button--off');
     expect(end().tabIndex).toBeGreaterThanOrEqual(0);
     const why = el.querySelector(`#${end().getAttribute('aria-describedby')}`);
-    expect(why?.textContent?.trim()).toBe(
-      'hourglass_topEsperando a reação de Brisa: a vez continua quando responderem.',
-    );
+    expect(why?.textContent?.trim()).toBe('hourglass_topEsperando a reação de Brisa.');
     end().click();
     expect(ended).toEqual([]);
   });
@@ -118,11 +116,11 @@ describe('EndTurn', () => {
   it("says the master's wait by the button, with the id the held rows point to", () => {
     const { fixture, el, ended, end } = setup({ actionUsed: true, bonusActionUsed: true });
     fixture.componentRef.setInput('hold', {
-      kind: 'master',
       lead: 'Esperando o mestre.',
       rest: '',
-      damage: null,
-      verb: '',
+      owed: null,
+      master: true,
+      button: true,
     });
     fixture.detectChanges();
     expect(end().getAttribute('aria-disabled')).toBe('true');

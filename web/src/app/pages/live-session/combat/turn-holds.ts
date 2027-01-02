@@ -23,31 +23,27 @@ export interface HoldsContext {
 }
 
 /**
- * Why the player's own part cannot end (`own`, #1917) and the same for the end button on screen (`drawn`): on a
- * creature's own page it is the creatures', while they act. Call it in an injection context.
+ * Why the end button on screen cannot end its part (#1917): the character's own, or, with a creature's tab open, the
+ * tab's. Call it in an injection context.
  */
-export function turnHolds(ctx: HoldsContext): {
-  readonly own: Signal<TurnHold | null>;
-  readonly drawn: Signal<TurnHold | null>;
-} {
-  const of = (members: readonly Combatant[]) => {
+export function turnHolds(ctx: HoldsContext): Signal<TurnHold | null> {
+  const of = (members: readonly Combatant[] | null) => {
     const e = ctx.encounter();
-    if (!e || ctx.isMaster()) {
+    if (!e || !members || ctx.isMaster()) {
       return null;
     }
     const owed = owedDamages(e, ctx.options(), ctx.creatureOptions());
     return turnHold(owed, partIds(e, members), ctx.waiting());
   };
-  const own = computed(() => {
-    const me = ctx.own();
-    return me && ctx.ownTurn() ? of([me]) : null;
-  });
-  const drawn = computed(() => {
+  return computed(() => {
     const tab = ctx.creatureTab();
-    if (!tab || tab.command) {
-      return own();
+    const me = ctx.own();
+    const own = me && ctx.ownTurn() ? [me] : null;
+    if (!tab) {
+      return of(own);
     }
-    return tab.state === 'turn' ? of(tab.members) : null;
+    // A commanded creature's page ends the owner's turn.
+    const held = of(tab.command ? own : tab.state === 'turn' ? tab.members : null);
+    return held && { ...held, button: false };
   });
-  return { own, drawn };
 }

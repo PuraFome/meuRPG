@@ -1,6 +1,6 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 
-import type { Combatant, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { TurnHold } from '../../../../core/combat/turn-hold';
 import { endLabel, partLeftSentence } from '../../../../core/combat/creature-names';
 import { type MineTab } from '../../../../core/combat/mine';
@@ -25,7 +25,7 @@ import { EndTurn } from '../turn-panel/end-turn';
     @if (tab().command) {
       @if (ownerTurn(); as own) {
         @if (joint()) {
-          <app-end-part [left]="partLeft()" [own]="own" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="settling()" [turn]="turn()" [busy]="busy()" (asked)="asking.set($event)" [hold]="hold()" (roll)="roll.emit($event)" (endPart)="endOwnTurn.emit()" />
+          <app-end-part [left]="partLeft()" [own]="own" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="settling()" [turn]="turn()" [busy]="busy()" (asked)="asking.set($event)" [hold]="hold()" (endPart)="endOwnTurn.emit()" />
         } @else {
         <app-end-turn
           [own]="own"
@@ -37,7 +37,7 @@ import { EndTurn } from '../turn-panel/end-turn';
           [unread]="unread()"
           [busy]="busy()"
           [hold]="hold()"
-          (roll)="roll.emit($event)"
+         
           [block]="true"
           (endTurn)="endOwnTurn.emit()"
         />
@@ -53,12 +53,12 @@ import { EndTurn } from '../turn-panel/end-turn';
           [detail]="left()"
           [busy]="busy()"
           [hold]="hold()"
-          (roll)="roll.emit($event)"
+         
           (asked)="asking.set($event)"
           (endPart)="endPart.emit()"
         />
       } @else {
-        <app-end-turn [own]="tab().members[0]" [surprised]="surprisedIds().includes(tab().members[0].id)" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [unread]="creatureUnread()" [label]="label()" [busy]="busy()" [hold]="hold()" (roll)="roll.emit($event)" [block]="true" (endTurn)="endPart.emit()" />
+        <app-end-turn [own]="tab().members[0]" [surprised]="surprisedIds().includes(tab().members[0].id)" [attacksLeft]="creatureAttacksLeft()" [settling]="creatureSettling()" [unread]="creatureUnread()" [label]="label()" [busy]="busy()" [hold]="hold()" [block]="true" (endTurn)="endPart.emit()" />
       }
     }
   `,
@@ -87,7 +87,6 @@ export class CreatureBar {
   readonly busy = input(false);
   /** Why the drawn button cannot end the part, or `null`. */
   readonly hold = input<TurnHold | null>(null);
-  readonly roll = output<PendingDamage>();
 
   /** The owner, while their turn may be ended from a commanded creature's page (#874). */
   readonly ownerTurn = input<Combatant | null>(null);

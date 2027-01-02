@@ -1,22 +1,21 @@
 // Why a part of the turn cannot end (#1917), said by the end button before it is pressed.
-import type { Combatant, Encounter, PendingDamage } from '../../../gen/meurpg/play/v1/combat_pb';
-import { type OwedDamage, owedSentence, owedTitle, owedVerb } from './owed-damage';
+import type { Combatant, Encounter } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type OwedDamage, owedSentence, owedTitle } from './owed-damage';
 import { isMasterWait } from './reactions';
 
-/** `roll` and `sum`: the player's own dice; `wait`: the master applies; `master` and `other`: the combat's wait. */
-export type HoldKind = 'roll' | 'sum' | 'wait' | 'master' | 'other';
-
 export interface TurnHold {
-  readonly kind: HoldKind;
   /** The bold start of the sentence. */
   readonly lead: string;
   readonly rest: string;
-  /** What the button beside the end button rolls, with its words; `null` for a wait. */
-  readonly damage: PendingDamage | null;
-  readonly verb: string;
+  /** The damage the player has to roll; `null` for a wait. */
+  readonly owed: OwedDamage | null;
+  /** The master's wait: its sentence takes the id the held rows point to. */
+  readonly master: boolean;
+  /** Whether the roll's button stands by this end button: on a creature's page its block and the notices have it. */
+  readonly button: boolean;
 }
 
-/** Who ends with these members, as the server counts them (`turnPartOf`): they and the creatures that act on their bonus action. */
+/** Who ends with these members: they and the creatures that act on their bonus action. */
 export function partIds(e: Encounter, members: readonly Combatant[]): ReadonlySet<string> {
   return new Set(
     members.flatMap((m) => [
@@ -38,37 +37,26 @@ export function turnHold(
 ): TurnHold | null {
   const held = notices.filter((n) => ids.has(n.damage.attackerId));
   const rolls = held.filter((n) => n.kind !== 'wait');
+  const hold = { owed: null, master: false, button: true };
   if (rolls.length > 0) {
-    const [first] = rolls;
-    const lead = `${owedTitle(first)}:`;
-    return {
-      kind: first.kind,
-      lead,
-      rest: owedSentence(rolls).slice(lead.length),
-      damage: first.damage,
-      verb: owedVerb(first),
-    };
+    const lead = `${owedTitle(rolls[0])}:`;
+    return { ...hold, lead, rest: owedSentence(rolls).slice(lead.length), owed: rolls[0] };
   }
   if (held.length > 0) {
     const [first] = held;
     const what = first.damage.healing ? 'cura' : 'dano';
     return {
-      kind: 'wait',
+      ...hold,
       lead: `Esperando o mestre aplicar ${first.amount} de ${what}:`,
       rest: ` ${first.lines[0]}${more(held.length)}.`,
-      damage: null,
-      verb: '',
     };
   }
-  if (!waiting) {
-    return null;
-  }
-  const master = isMasterWait(waiting.title);
-  return {
-    kind: master ? 'master' : 'other',
-    lead: master ? `${waiting.title}.` : `${waiting.title}:`,
-    rest: master ? waiting.detail && ` ${waiting.detail}` : ' a vez continua quando responderem.',
-    damage: null,
-    verb: '',
-  };
+  return (
+    waiting && {
+      ...hold,
+      lead: `${waiting.title}.`,
+      rest: waiting.detail && ` ${waiting.detail}`,
+      master: isMasterWait(waiting.title),
+    }
+  );
 }

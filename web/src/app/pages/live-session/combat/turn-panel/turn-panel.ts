@@ -86,8 +86,8 @@ import { CuttingWordsRow } from '../cutting-words/cutting-words-row';
  * a live region, so a turn change is heard once. When the turn is a hidden
  * combatant's it says "Vez do mestre", with no name and no highlighted chip.
  * On the player's own turn ("Sua vez") the banner is the hero, with the
- * character's own numbers under 1024px and "Encerrar turno" from there
- * (`EndTurn`). A character at 0 hit points gets the same hero in the danger
+ * character's own numbers under 1024px (where "Encerrar turno" is in the
+ * pinned bar, `TurnBar`) and "Encerrar turno" from there (`EndTurn`). A character at 0 hit points gets the same hero in the danger
  * frame instead ("Brisa está caída", E6-13; the death saves are the page's `DeathSaves`). Off turn it
  * offers the opportunity attack under "Sua reação" (E6-28). The groups
  * of actions (`ActionGroups`) come right after it, with "Mover" in their
@@ -152,10 +152,11 @@ export class TurnPanel {
   readonly waiting = input<{ readonly title: string; readonly detail: string } | null>(null);
   /** The wait is the master's: the neutral card reads it, and a player's own reaction keeps the plain notice. */
   protected readonly masterWait = (w: { title: string }): boolean => isMasterWait(w.title);
-  /** The wait's card: the master's wait on the own turn is said by the end button, with its id (`hold`). */
-  protected readonly cardWait = computed(() =>
-    this.hold()?.kind === 'master' ? null : this.waiting(),
-  );
+  /** The wait's card, unless the end button is the one saying that wait (`hold`). */
+  protected readonly cardWait = computed(() => {
+    const wait = this.waiting();
+    return wait && this.hold()?.lead === `${wait.title}.` ? null : wait;
+  });
   /** What the last move said when it stopped short ("Você parou antes: algo bloqueou o caminho."). */
   readonly moveNote = input('');
   /** What a trap did to this player's character this round (E9-08 E), or `null`. */

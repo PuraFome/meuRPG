@@ -214,7 +214,7 @@ export class ActionRow {
   /** Drawn off: not a row the master may go past with a warning. */
   protected readonly dashed = computed(() => this.off() && !this.warned());
   protected readonly whyId = `row-why-${nextId++}`;
-  /** The wait is the master's: the turn card says it once, and the row points to it instead of repeating it. */
+  /** The wait is the master's: it is said once (`MASTER_WAIT_NOTE_ID`), and the row points there instead of repeating it. */
   protected readonly masterWait = computed(() => this.off() && isMasterWait(this.reason()));
   protected readonly describedBy = computed(() => {
     if (!this.off() || !this.reason()) {

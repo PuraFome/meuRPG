@@ -167,9 +167,12 @@ async function look(l: Look, page: Page, screen: string, width: number, at?: Loc
   await shoot(page, screen, width, l.scheme, at);
 }
 
-/** The text of the player's "Esperando o mestre" card: the same words whatever the master is deciding. */
+/** "Esperando o mestre" wherever the player reads it: by the end button on their own turn, else on a card. */
+const masterWait = (player: Page) => player.locator('#master-wait-note, [data-testid="master-wait"]');
+
+/** The words of the page's one wait: the same whatever the master is deciding. */
 async function waitText(player: Page): Promise<string> {
-  const wait = player.getByTestId('master-wait').first();
+  const wait = player.locator('#master-wait-note');
   await expect(wait).toBeVisible();
   return ((await wait.innerText()) ?? '').replace(/\s+/g, ' ').trim();
 }
@@ -287,7 +290,7 @@ async function resistanceScreens(l: Look, fight: LegendaryFight): Promise<Legend
   });
   await decline.click();
   await expect(offer).toHaveCount(0);
-  await expect(p.getByTestId('master-wait')).toHaveCount(0);
+  await expect(masterWait(p)).toHaveCount(0);
   return setConditions(m, [m, p], await refreshed(m, stunned), DRAGON, []);
 }
 
@@ -301,14 +304,14 @@ async function automaticParry(l: Look, fight: LegendaryFight, next: () => Promis
   const log = await openCombatLog(p);
   await expect(log.getByRole('listitem').filter({ hasText: 'Pensantus ataca o Capitão bandido' }).first()).toContainText('errou');
   await expect(log.getByText(`${BANDIT} aparou o ataque.`)).toHaveCount(1);
-  await expect(p.getByTestId('master-wait')).toHaveCount(0);
+  await expect(masterWait(p)).toHaveCount(0);
   await expect(m.getByTestId('parry-offer')).toHaveCount(0);
   await expect(m.getByTestId('queue-header')).toHaveCount(0);
   const again = await next();
   await daggerAtArmorClass(p, again, BANDIT, 19);
   await expect(log.getByRole('listitem').filter({ hasText: 'Pensantus ataca o Capitão bandido' }).first()).toContainText('acertou');
   await expect(log.getByText(`${BANDIT} aparou o ataque.`)).toHaveCount(1);
-  await expect(p.getByTestId('master-wait')).toHaveCount(0);
+  await expect(masterWait(p)).toHaveCount(0);
   await expect(m.getByTestId('parry-offer')).toHaveCount(0);
   return again;
 }
@@ -393,7 +396,7 @@ async function parryWindowScreens(l: Look, first: LegendaryFight, next: (fight: 
     await look(l, p, 'esperando-o-mestre-ataque-jogador', width);
     await pass.click();
     await expect(offer).toHaveCount(0);
-    await expect(p.getByTestId('master-wait')).toHaveCount(0);
+    await expect(masterWait(p)).toHaveCount(0);
     await p.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
   }
@@ -408,7 +411,7 @@ async function noTellScreens(l: Look, fight: LegendaryFight, parryText: string):
   await expect(m.getByRole('button', { name: 'Sem reação' })).toBeVisible();
   expect(await waitText(p)).toBe(parryText);
   await expectNeutralPlayer(p);
-  // The wait is said once, by the turn card: what it holds off points to that card instead of repeating it.
+  // The wait is said once, by the end button: what it holds off points there instead of repeating it.
   await expect(p.getByText(/Esperando o mestre/)).toHaveCount(1);
   await expect(p.getByRole('button', { name: /^Agarrar/ })).toHaveAccessibleDescription(/Esperando o mestre/);
   await expect(p.getByRole('button', { name: /^Empurrar/ })).toHaveAccessibleDescription(/Esperando o mestre/);
@@ -423,7 +426,7 @@ async function noTellScreens(l: Look, fight: LegendaryFight, parryText: string):
   expect(await waitText(p)).toBe(parryText);
   await none.click();
   await expect(none).toHaveCount(0);
-  await expect(p.getByTestId('master-wait')).toHaveCount(0);
+  await expect(masterWait(p)).toHaveCount(0);
 }
 
 /**

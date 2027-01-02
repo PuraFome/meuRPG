@@ -2,7 +2,7 @@ import { expect, type Browser } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { expectScreenPasses } from './a11y-support';
-import { passTurnsToAndWait } from './combat-support';
+import { passTurnsTo, passTurnsToAndWait } from './combat-support';
 import { openSessionPage, openSheetTab } from './live-session-support';
 import { askedTable, blockOf, closeQuestion, goblinHits, nav, stripOf, vexHitsGoblin, vexTable } from './players-page-support';
 
@@ -70,7 +70,7 @@ async function scanQuestion(browser: Browser, colorScheme: Scheme, width: number
 async function scanHold(browser: Browser, colorScheme: Scheme, width: number): Promise<void> {
   const t = await vexTable(browser, 'Acessibilidade motivo', { colorScheme, playerWidth: width });
   try {
-    await passTurnsToAndWait(t.m, t.campaignId, 'Vex', t.p);
+    await passTurnsTo(t.m, t.campaignId, 'Vex');
     await vexHitsGoblin(t);
     await openSessionPage(t.p, t.campaignId);
     await expect(t.p.getByRole('button', { name: 'Rolar o dano' })).toBeVisible();

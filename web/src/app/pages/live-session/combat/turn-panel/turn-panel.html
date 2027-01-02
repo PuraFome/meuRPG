@@ -130,13 +130,6 @@
     <app-rage-status class="turn__rage" [subject]="me" [busy]="busy()" (endRage)="endRage.emit(me.id)" />
     <app-own-numbers class="turn__numbers" role="status" aria-atomic="false" [own]="me" [armorClass]="armorClass()" [slots]="slots()" [hitPoints]="hitPoints()" [hurt]="hurt()" />
     @if (banner().joint) {
-      <div class="turn__end">
-        <app-end-part [note]="footerNote()" [left]="partLeft()" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [turn]="turn()" [busy]="busy()" (endPart)="endTurn.emit()" />
-      </div>
-    } @else {
-      <app-end-turn class="turn__end" [own]="me" [attacksLeft]="attacksLeft()" [stillToMake]="stillToMake()" [settling]="optionsSettling()" [unread]="optionsUnread()" [busy]="busy()" [hold]="hold()" [silent]="true" [label]="endLabel()" [surprised]="surprised()" (endTurn)="endTurn.emit()" />
-    }
-    @if (banner().joint) {
       <app-joint-others mode="others" [encounter]="encounter()" />
     }
     }

@@ -44,24 +44,22 @@ describe('TurnBar', () => {
       {},
       {
         hold: {
-          kind: 'other',
-          lead: 'Esperando a reação do mestre:',
-          rest: ' a vez continua quando responderem.',
-          damage: null,
-          verb: '',
+          lead: 'Esperando a reação do mestre.',
+          rest: '',
+          owed: null,
+          master: false,
+          button: true,
         },
       },
     );
-    expect(text(el.querySelector('.row'))).toContain(
-      'Esperando a reação do mestre: a vez continua quando responderem.',
-    );
+    expect(text(el.querySelector('.row'))).toContain('Esperando a reação do mestre.');
     expect(el.querySelector<HTMLButtonElement>('.end')?.getAttribute('aria-disabled')).toBe('true');
   });
 
   it("says the master's wait over the button, which stays off", () => {
     const el = setup(
       {},
-      { hold: { kind: 'master', lead: 'Esperando o mestre.', rest: '', damage: null, verb: '' } },
+      { hold: { lead: 'Esperando o mestre.', rest: '', owed: null, master: true, button: true } },
     );
     expect(text(el.querySelector('#master-wait-note'))).toContain('Esperando o mestre.');
     expect(el.querySelector<HTMLButtonElement>('.end')?.getAttribute('aria-disabled')).toBe('true');

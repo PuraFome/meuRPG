@@ -75,8 +75,7 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
           matButton="outlined"
           type="button"
           class="btn"
-          [class.btn--off]="!!hold()"
-          [class.mr-button--off]="!!hold()"
+                    [class.mr-button--off]="!!hold()"
           [disabled]="busy() || !!hold() || queued()"
           disabledInteractive
           [attr.aria-busy]="queued() || null"
@@ -101,12 +100,6 @@ import { attacksLeftWords } from '../../../../core/combat/combat-options';
       min-height: 48px;
       width: 100%;
       white-space: nowrap;
-    }
-
-    .btn--off {
-      --mat-button-outlined-disabled-label-text-color: var(--mr-ink-muted);
-      --mat-button-outlined-disabled-outline-color: var(--mr-control-line);
-      border-style: dashed;
     }
 
     .btn--back {
@@ -177,9 +170,7 @@ export class EndPart {
         untracked(() => {
           this.queued.set(false);
           if (this.asking()) {
-            this.confirmed.set(false);
-            this.asking.set(false);
-            this.asked.emit(false);
+            this.back();
           }
         });
       }

@@ -181,7 +181,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract askFamiliarEyes(): void;
   protected abstract leave(): void;
 
-  private readonly holds = turnHolds({
+  private readonly endHold = turnHolds({
     encounter: () => this.encounter(),
     isMaster: () => this.isMaster(),
     own: () => this.own(),
@@ -225,8 +225,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     unplaced: this.unplaced,
     creatureTab: this.creatureTab,
     creatureLocked: this.creatureLocked,
-    ownHold: this.holds.own,
-    drawnHold: this.holds.drawn,
+    hold: this.endHold,
     creaturePending: (id: string) => this.creaturePending(id),
     creatureTrapNotes: this.creatureTrapNotes,
     myTurn: this.myTurn,
@@ -424,7 +423,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
       options: () => this.options(),
       creatureOptions: () => this.creatureOptions.data(),
       ownPendingRoll: () => this.ownPendingRoll(),
-      reasonStands: () => !!this.holds.drawn(),
+      reasonStands: () => !!this.endHold(),
       optionsRead: () =>
         !!this.turn.data() &&
         !this.turn.settling() &&
