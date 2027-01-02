@@ -52,7 +52,7 @@ export type { MoveFlowContext };
 export class MoveFlow {
   /** The creature whose "Mover" page is open (`''`: the character's own). */
   readonly moverId = signal('');
-  /** Where the player dropped their token on the main map: the "Mover" page starts there (the drop never moves). */
+  /** Where the player dropped their token on the main map: the "Mover" page starts there (the drop never moves). `null` on a square not seen: the page starts with none. */
   readonly dropStart = signal<Square | null>(null);
   /** A refusal of the move on the "Mover" page (TOO_FAR, SQUARE_OCCUPIED). */
   readonly moveError = signal('');
@@ -205,10 +205,10 @@ export class MoveFlow {
       return;
     }
     // A player's drop picks the square on the "Mover" page: the same warnings, the same
-    // question about a trap, the same confirm. It never moves by itself.
+    // question about a trap, the same confirm. It never moves by itself. On a square not seen it picks none.
     if (!this.ctx.isMaster()) {
       this.moveError.set('');
-      this.dropStart.set({ col: drop.col, row: drop.row });
+      this.dropStart.set(drop.unseen ? null : { col: drop.col, row: drop.row });
       this.ctx.state().moving.set(true);
       return;
     }

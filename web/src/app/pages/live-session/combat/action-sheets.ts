@@ -330,6 +330,7 @@ export class ActionSheets {
       reading: readingOptionsOf(this.ctx, own.id, false),
       summaries: new Map(),
       choices,
+      lists: now,
       theatre: this.ctx.theatre(),
       speedFt: () => readySpeed(own.speedFt, now()),
       concentrating: own.concentrationSpell ? own.concentrationSpellNamePt : '',

@@ -17,6 +17,7 @@ import {
   SaveOutcome,
   SpellCastSchema,
   SpellTargetsSchema,
+  CombatantSide,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { LastingEffectOutcome } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { SpellDetailsSchema, TurnOptionsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -44,7 +45,7 @@ const window = reactionWindow({
 } as never);
 
 const combatants = () => [
-  combatant({ id: 'caio', label: 'Caio', mine: true }),
+  combatant({ id: 'caio', label: 'Caio', side: CombatantSide.PARTY, mine: true }),
   combatant({ id: 'z1', label: 'Zumbi 1' }),
 ];
 
@@ -113,7 +114,13 @@ describe('ReadiedWindowSheet: the damage of a release with no dice of its own (#
     state.apply(
       encounter({
         combatants: [
-          combatant({ id: 'caio', label: 'Caio', mine: true, readied: row }),
+          combatant({
+            id: 'caio',
+            label: 'Caio',
+            side: CombatantSide.PARTY,
+            mine: true,
+            readied: row,
+          }),
           combatant({ id: 'z1', label: 'Zumbi 1' }),
         ],
         reactionWindows: [window],

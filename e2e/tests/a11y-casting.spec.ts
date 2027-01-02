@@ -2311,3 +2311,40 @@ for (const width of [320, 390, 1280]) {
     });
   }
 }
+
+/** The picker of an area's point on a phone, with a point chosen. */
+async function scanPointPickerScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const viewport = { width: 390, height: 844 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const table = await tableForCombat(m, p, `Acessibilidade ponto no celular ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 });
+    await openSessionPage(p, campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Sono' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Conjurar Sono' });
+    await sheet.getByRole('button', { name: 'Centrar em…' }).click();
+    await sheet.getByRole('listbox', { name: 'Centrar em…' }).getByRole('option', { name: /Goblin 1/ }).click();
+    await expect(sheet.locator('.am__diamond')).toBeVisible();
+    await expectScreenPasses(p, `Conjurar Sono, o ponto escolhido no celular (${colorScheme}, 390px)`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o ponto de uma área escolhido no celular passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanPointPickerScreens(browser, colorScheme);
+  });
+}

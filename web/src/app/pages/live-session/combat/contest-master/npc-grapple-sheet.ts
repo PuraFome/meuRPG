@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Observable } from 'rxjs';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   type ContestAttackOption,
   ContestAttackOptionKind,
@@ -33,9 +34,11 @@ import {
   ESCAPE_DC_MIN,
   byWho,
   escapeDcOf,
+  reasonWord,
 } from '../../../../core/combat/contest-master';
 import type { ContestState } from '../../../../core/combat/contest-state';
-import { isPlayer } from '../../../../core/combat/combat-view';
+import { bySide, toldTargets } from '../../../../core/combat/target-side';
+import { downWord, isPlayer } from '../../../../core/combat/combat-view';
 import { sizeWord, skillLine, whoIs } from '../../../../core/combat/contest-view';
 import { ofThe } from '../../../../core/combat/move-plan';
 import { joinDots } from '../../../../core/format/text';
@@ -145,8 +148,15 @@ export function openNpcGrappleSheet(
           [attr.aria-describedby]="warnLine() ? 'npc-grapple-warn' : null"
           (change)="pickTarget($event)"
         >
-          @for (c of targets(); track c.id) {
+          @for (c of halves().others; track c.id) {
             <option [value]="c.id" [selected]="c.id === targetId()">{{ optionText(c) }}</option>
+          }
+          @if (halves().own[0]?.head; as head) {
+            <optgroup [label]="head">
+              @for (c of halves().own; track c.id) {
+                <option [value]="c.id" [selected]="c.id === targetId()">{{ optionText(c) }}</option>
+              }
+            </optgroup>
           }
         </select>
         @if (warnLine()) {
@@ -261,9 +271,8 @@ export class NpcGrappleSheet {
       ? picked
       : (this.initiators()[0]?.id ?? '');
   });
-  protected readonly targets = computed(() =>
-    this.combatants().filter((c) => c.id !== this.initiatorId() && !c.defeated),
-  );
+  protected readonly targets = computed(() => toldTargets(this.combatants(), this.initiatorId()));
+  protected readonly halves = computed(() => bySide(this.targets()));
   protected readonly targetId = computed(() => {
     const picked = this.pickedTarget();
     return this.targets().some((c) => c.id === picked) ? picked : (this.targets()[0]?.id ?? '');
@@ -331,15 +340,8 @@ export class NpcGrappleSheet {
   }
 
   /** "Ogro · grande demais": a native option holds text only. */
-  protected optionText(c: { readonly id: string; readonly label: string }): string {
-    const reason = this.reasons().get(c.id);
-    const word =
-      reason === ContestTargetReason.TOO_BIG
-        ? 'grande demais'
-        : reason === ContestTargetReason.OUT_OF_REACH
-          ? 'fora do alcance'
-          : '';
-    return joinDots([c.label, word].filter(Boolean));
+  protected optionText(c: Combatant): string {
+    return joinDots([c.label, downWord(c), reasonWord(this.reasons().get(c.id))].filter(Boolean));
   }
 
   private async readOptions(id: string): Promise<void> {

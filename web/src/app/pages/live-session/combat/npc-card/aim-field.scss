@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+
+.aim__field {
+  width: 100%;
+}
+
+// The gavel of a target out of the rules stands at the end of its option, in the warning ink.
+.aim__gavel {
+  margin: 0 0 0 auto;
+  color: var(--mr-warning-ink);
+}
+
+// On a row of the creature's own side the handshake is already at the end: the gavel stands right after it.
+.side--end + .aim__gavel {
+  margin-left: 0;
+}
+
+// Half the window to choose the side "Alvo" opens to; once open it takes what is left there.
+::ng-deep div.mat-mdc-select-panel.nc-aim-panel {
+  max-height: 50vh;
+
+  .mdc-list-item__primary-text {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+  }
+}

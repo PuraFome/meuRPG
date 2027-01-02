@@ -1347,8 +1347,7 @@ test('a vez de quem está caído não passa sem o teste contra a morte, nem para
       await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
       await expect(party.getByText(after.master, { exact: true })).toBeVisible();
       await p.reload();
-      await m.reload();
-      await m.getByRole('button', { name: 'Voltar à sessão' }).click();
+      await m.reload(); // a fight that was over at the page's first read shows no summary
       await showMasterTab(m, 'grupo');
       await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
       await expect(party.getByText(after.master, { exact: true })).toBeVisible();
@@ -1620,17 +1619,95 @@ test('no celular, um toque parado põe a Bola de Fogo no quadrado tocado, e o se
     await openActionTab(p, 'Magias');
     await p.getByRole('button', { name: 'Conjurar Bola de Fogo' }).click();
     const sheet = p.getByRole('dialog', { name: 'Conjurar Bola de Fogo' });
-    const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Bola de Fogo' });
-    await map.scrollIntoViewIfNeeded();
-    const box = (await map.boundingBox())!;
+    // The part of the map the sheet shows: the map itself is wider than a phone.
+    const window = sheet.locator('app-area-window .scroller');
+    await window.scrollIntoViewIfNeeded();
+    await scrollStill(window);
+    const box = (await window.boundingBox())!;
     const tap = { x: box.x + box.width * 0.625, y: box.y + box.height * 0.55 };
     await p.touchscreen.tap(tap.x, tap.y);
-    // The diamond marks the square's center: within half a square of the finger, not 44 px above it.
+    // The diamond marks the square's center: within half a square of 44 px of the finger, not 44 px above it.
     const diamond = (await sheet.locator('.am__diamond').boundingBox())!;
-    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThan(10);
-    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThan(10);
+    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThanOrEqual(22);
+    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThanOrEqual(22);
     await p.touchscreen.tap(tap.x, tap.y);
     await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toBeVisible();
+  } finally {
+    await done();
+  }
+});
+
+/** A finger that goes from one point to another and lifts, as the browser takes it: it scrolls what is under it. */
+async function fingerDrag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [from]);
+  const steps = 8;
+  for (let i = 1; i <= steps; i++) {
+    await touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }]);
+  }
+  await touch('touchEnd', []);
+  await cdp.detach();
+}
+
+/** Waits until the box has stopped scrolling: a finger that stops a scroll chooses nothing. */
+function scrollStill(box: Locator): Promise<void> {
+  return box.evaluate(
+    (el) =>
+      new Promise<void>((resolve) => {
+        let last = '';
+        let still = 0;
+        const frame = () => {
+          const now = `${el.scrollLeft},${el.scrollTop}`;
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still < 10) {
+            requestAnimationFrame(frame);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+}
+
+test('no celular, arrastar o mapa da Bola de Fogo dentro da folha o move sem escolher nada, e um toque escolhe o quadrado', { tag: ['@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { p, campaignId, done } = await actingTable(browser, 'Arraste no mapa', playerFirst, [], undefined, fireballCaster, aroundGoblin1Far, true);
+  try {
+    await openSessionPage(p, campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Bola de Fogo' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Conjurar Bola de Fogo' });
+    const window = sheet.locator('app-area-window .scroller');
+    await window.scrollIntoViewIfNeeded();
+    // Where the map is on the screen, and how far it and the sheet around it have scrolled.
+    const at = () =>
+      window.evaluate((el) => {
+        let sum = 0;
+        for (let node: Element | null = el; node; node = node.parentElement) {
+          sum += node.scrollLeft + node.scrollTop;
+        }
+        return sum;
+      });
+    await scrollStill(window);
+    const before = await at();
+    const box = (await window.boundingBox())!;
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await fingerDrag(p, { x: middle.x + 60, y: middle.y + 60 }, { x: middle.x - 60, y: middle.y - 60 });
+    await expect.poll(at).not.toBe(before);
+    await scrollStill(window);
+    await expect(sheet.locator('.am__diamond')).toHaveCount(0);
+    await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toHaveCount(0);
+
+    const now = (await window.boundingBox())!;
+    const tap = { x: now.x + now.width / 2, y: now.y + now.height / 2 };
+    await p.touchscreen.tap(tap.x, tap.y);
+    // Within a square of 44 px of the finger: the diamond stands on the square's middle, or on its corner over a creature.
+    const diamond = (await sheet.locator('.am__diamond').boundingBox())!;
+    expect(Math.abs(diamond.x + diamond.width / 2 - tap.x)).toBeLessThan(44);
+    expect(Math.abs(diamond.y + diamond.height / 2 - tap.y)).toBeLessThan(44);
   } finally {
     await done();
   }

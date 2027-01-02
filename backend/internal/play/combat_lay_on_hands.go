@@ -331,7 +331,7 @@ func layOnHandsTargets(terrain grid.Terrain, cs []playdb.Combatant, who playdb.C
 	touch := resourcepool.ResourceList(layOnHandsAction)
 	self := int32(0) // the paladin's distance to itself
 	touch.Targets = append(touch.Targets, &playv1.ResourceTarget{Target: &playv1.TargetInReach{CombatantId: who.ID, Label: who.Label, State: stateOf(who), DistanceFt: &self}})
-	for _, t := range targetsFor(terrain, cs, who, v, meleeReachFt, targetScope{theatre: theatre}) {
+	for _, t := range targetsFor(terrain, cs, who, v, meleeReachFt, targetScope{theatre: theatre, helps: true}) {
 		touch.Targets = append(touch.Targets, &playv1.ResourceTarget{Target: t})
 	}
 	return touch

@@ -150,7 +150,7 @@ type EndSpellZoneParams struct {
 	EndedAt *time.Time
 }
 
-// A zone whose time ran out is kept, marked, for the undo.
+// A zone whose time ran out, or that the master ended, is kept, marked, for the undo.
 func (q *Queries) EndSpellZone(ctx context.Context, arg EndSpellZoneParams) error {
 	_, err := q.db.Exec(ctx, endSpellZone, arg.ID, arg.EndedAt)
 	return err
@@ -297,7 +297,7 @@ WHERE encounter_id = $1 AND ended_at IS NULL
 ORDER BY created_at, id
 `
 
-// The zones of a combat, oldest first. A zone that ended (with its concentration, or out of time) stays for the undo (ended_at) and is not
+// The zones of a combat, oldest first. A zone that ended (with its concentration, out of time or by the master's hand) stays for the undo (ended_at) and is not
 // read here, nor by any other read of the live zones.
 func (q *Queries) ListSpellZones(ctx context.Context, encounterID string) ([]SpellZone, error) {
 	rows, err := q.db.Query(ctx, listSpellZones, encounterID)

@@ -192,7 +192,7 @@ export class CombatState {
   /** Goes up on every `combat_log_changed` and every (re)connection: the log
    * panel reads the log again whenever it changes. */
   readonly logTick = signal(0);
-  /** The latest attack that hurt the player's own character, read from the combat log (the sheet says it as the attack's damage). */
+  /** The latest damage that landed on the player's own character, as the stream told it (`attack_hit`): an attack's, or one with no attack roll. */
   readonly ownHit = signal<OwnHit | null>(null);
   /** What hurt that character in the last seconds of a visible page (`HitNews`). */
   readonly hurt = signal<Hurt | null>(null);

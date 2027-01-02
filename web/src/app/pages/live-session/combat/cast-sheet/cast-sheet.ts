@@ -392,11 +392,7 @@ export class CastSheet {
       { step: () => this.ar.flow?.step(), nobody: this.ar.asks, unmarked: this.s.listAsking },
       { title: this.listTitle, change: this.changePlace, back: this.backToList },
     );
-    effect(() => {
-      if (this.s.error()) {
-        this.frame()?.scrollToTop();
-      }
-    });
+    effect(() => this.s.error() && this.frame()?.scrollToTop());
     // A new stage (the result) opens at its top, not where the last one was
     // scrolled; so does the whole result once the last damage is typed (the
     // player scrolled down to the field).
@@ -411,6 +407,10 @@ export class CastSheet {
     this.release && !this.s.done() ? this.releaseLead : this.caster.lead,
   );
   protected readonly headIcon = computed(() => (this.release && !this.s.done() ? 'alarm' : ''));
+
+  /** A phone's line for the square of a teleport (the picker's live region says it). */
+  private readonly teleport = viewChild(TeleportMap);
+  protected readonly teleportLine = computed(() => this.teleport()?.line() ?? '');
 
   /** An area draws its own foot, until the cast is made, held or its window gone. */
   protected readonly areaFoot = computed(() =>

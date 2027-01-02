@@ -1,4 +1,5 @@
 import { vitalsPool } from '../../../core/combat/form-pool';
+import type { MapAim } from '../../../core/combat/target-side';
 import type { RollDie } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { endTurnRefusal, owedDamages } from '../../../core/combat/owed-damage';
 import {
@@ -100,6 +101,9 @@ export abstract class CombatViewStateDirective {
   readonly vitals = input<readonly VitalsVm[]>([]);
   readonly partyInfo = input<ReadonlyMap<string, PartyMemberInfoVm>>(new Map());
   readonly sessionNumber = input(0);
+  /** For a full fight, which hides the page's own notices: the words of a lost connection ('' when all is well), and a sign-in that ended. */
+  readonly offline = input('');
+  readonly signedOut = input(false);
   /** The players' "O combate acabou" card is above: the summary does not repeat its heading on screen. */
   readonly cardAbove = input(false);
   /** The player's own armor class from their sheet (without Escudo's +5), for the Escudo result. */
@@ -128,6 +132,8 @@ export abstract class CombatViewStateDirective {
 
   /** The master is painting the sun on the map (#704): "Próximo turno" waits until "Pronto". */
   protected readonly sunPainting = signal(false);
+  /** What the NPC card's "Alvo" shows on the master's map. */
+  protected readonly mapAim = signal<MapAim | null>(null);
 
   /** The calls that answer with the combat: one at a time, the answer applied, a refusal said (`CombatCalls`). */
   protected readonly calls = new CombatCalls({
@@ -201,7 +207,9 @@ export abstract class CombatViewStateDirective {
   protected readonly image = computed(() => {
     const e = this.encounter();
     const map = this.mapState().map();
-    return e && map && map.id === e.mapId && map.image
+    // A player's map with fog is drawn only from what they see: nothing of it until that has arrived.
+    const waits = !this.isMaster() && map?.fogEnabled && !this.fogVision();
+    return e && map && map.id === e.mapId && map.image && !waits
       ? { url: map.image.url, width: map.image.width, height: map.image.height }
       : null;
   });

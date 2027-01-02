@@ -9,7 +9,7 @@ import { expect, type Page } from '@playwright/test';
 // 1. An icon with words in the same row (a button, a tag, a notice): the
 //    icon's middle lines up with the middle of the capitals, within 1px
 //    (with the first line, in a row aligned to the top). A button's or a
-//    chip's content sits in the middle of it, within 2px.
+//    chip's content sits in the middle of it, within 2px (a stack with a drawing in it, as a whole).
 // 2. No text runs over an icon by more than 2px. An open list lies over its field: what is in the list is compared with
 //    the list's own words, never with the words under it.
 // 3. A radio or checkbox drawn as a tile (it has a border): its words keep
@@ -181,6 +181,15 @@ function auditLayout(): LayoutIssue[] {
     ];
   };
 
+  // What a control stacks in a column when a part of it is a drawing with no words (a token over its bar of life): the
+  // whole stack is its content. Empty for every other control.
+  const stackOf = (c: Element): DOMRect[] => {
+    const cs = getComputedStyle(c);
+    if (!cs.display.includes('flex') || !cs.flexDirection.startsWith('column')) return [];
+    const parts = [...c.children].filter((el) => visible(el) && inFlow(el));
+    return parts.some((el) => el.textContent!.trim() === '') ? parts.map((el) => el.getBoundingClientRect()) : [];
+  };
+
   // 1b. A control's content (icon and one line of words) sits in the middle
   //     of the control.
   const controlCentre = (c: Element): LayoutIssue[] => {
@@ -192,8 +201,10 @@ function auditLayout(): LayoutIssue[] {
     );
     const texts = textsOf(c);
     if (texts.length === 0 || !isOneLine(texts)) return [];
-    const tops = [texts[0].top, ...icons.map((i) => i.getBoundingClientRect().top)];
-    const bottoms = [texts[0].bottom, ...icons.map((i) => i.getBoundingClientRect().bottom)];
+    const drawn = stackOf(c);
+    const boxes = drawn.length > 0 ? drawn : [texts[0], ...icons.map((i) => i.getBoundingClientRect())];
+    const tops = boxes.map((b) => b.top);
+    const bottoms = boxes.map((b) => b.bottom);
     const d = (Math.min(...tops) + Math.max(...bottoms)) / 2 - (box.top + box.height / 2);
     if (Math.abs(d) <= 2) return [];
     return [

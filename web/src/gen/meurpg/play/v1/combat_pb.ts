@@ -1088,6 +1088,7 @@ export type UseCreatureActionRequest = Message<"meurpg.play.v1.UseCreatureAction
   /**
    * The area on a map, as CastSpellRequest chooses it: a point (sphere, cylinder) or a
    * direction (cone, line, cube). Neither for an action centered on the creature.
+   * A point is a square of the map.
    *
    * @generated from oneof meurpg.play.v1.UseCreatureActionRequest.area
    */
@@ -6965,9 +6966,9 @@ export type ResourceTargets = Message<"meurpg.play.v1.ResourceTargets"> & {
   actionKey: string;
 
   /**
-   * The combatants the caller sees, in turn order: for Lay on Hands the touch's
-   * reach (5 ft, `too_far` beyond it), for Bardic Inspiration the 60 ft of the bard's
-   * voice. The paladin itself is listed for Lay on Hands, the bard never is.
+   * The combatants the caller sees: those on the user's own side first, or, for a feature aimed at enemies, those on the
+   * other side first, each in turn order. Lay on Hands has the touch's reach (5 ft, `too_far` beyond it), Bardic
+   * Inspiration the 60 ft of the bard's voice. The paladin itself is listed first for Lay on Hands, the bard never is.
    *
    * @generated from field: repeated meurpg.play.v1.ResourceTarget targets = 2;
    */
@@ -7026,7 +7027,8 @@ export type SpellTargets = Message<"meurpg.play.v1.SpellTargets"> & {
   spellKey: string;
 
   /**
-   * The combatants the caller sees, in turn order. `too_far` is for the spell's
+   * The combatants the caller sees: for a spell with an attack roll, a saving throw or damage, those on the other side of
+   * the caster first; for any other spell, those on its own side first; each side in turn order. `too_far` is for the spell's
    * range: Self reaches only the caster (or any target for a spell that comes
    * out of the caster, such as a cone), Touch 5 ft.
    *
@@ -7287,7 +7289,8 @@ export type AttackTargets = Message<"meurpg.play.v1.AttackTargets"> & {
   attackKey: string;
 
   /**
-   * The combatants the caller sees, except the defeated, in turn order. The
+   * The combatants the caller sees, except the defeated: those on the other side of the combatant whose turn options
+   * these are, then those on its own, each in turn order. The
    * attacker is left out of a weapon attack's list and listed in a spell
    * attack's (any spell attack): a caster may target itself.
    *
@@ -7333,7 +7336,9 @@ export type CreatureActionTargets = Message<"meurpg.play.v1.CreatureActionTarget
   actionKey: string;
 
   /**
-   * The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`.
+   * The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`. An action
+   * with an attack, a saving throw or damage has the other side of the creature first, any other its own side first; each
+   * side in turn order.
    *
    * @generated from field: repeated meurpg.play.v1.TargetInReach targets = 2;
    */
@@ -7364,7 +7369,8 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
   label: string;
 
   /**
-   * How hurt it is, as a word: never hit points.
+   * How hurt it is, as a word: never hit points. A player's character has one only at 0 hit points: the word
+   * Combatant.state holds for the caller ("Caído", "Estável", and "Morrendo" for the master only).
    *
    * @generated from field: meurpg.play.v1.CombatantState state = 3;
    */
@@ -9989,6 +9995,8 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
    * a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
    * sphere, a cylinder or one cube at a distance, a direction for a cone, a line
    * and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
+   * A player's point may be past the edge of the map, from -1,000 to 1,000 on each
+   * side: it comes into being on the near side. The master's point is on the map.
    *
    * @generated from oneof meurpg.play.v1.CastSpellRequest.area
    */
@@ -10325,8 +10333,11 @@ export const MetamagicChoiceSchema: GenMessage<MetamagicChoice> = /*@__PURE__*/
   messageDesc(file_meurpg_play_v1_combat, 156);
 
 /**
- * SpellOrigin is a square of the grid the caster chose as the point of origin of an
- * area: col 0 to grid_columns - 1 and row 0 to grid_rows - 1, from the top left.
+ * SpellOrigin is a square of the grid, counted from the top left: `col` 0 to
+ * grid_columns - 1 and `row` 0 to grid_rows - 1 are on the map, any other number,
+ * negative too, is past its edge. Each request field that carries one says who may
+ * pick past the edge. On a map with the fog of war, what a player is told of an area
+ * placed at a point may hold squares past the edge.
  *
  * @generated from message meurpg.play.v1.SpellOrigin
  */
@@ -10471,7 +10482,8 @@ export type MoveSpellZoneRequest = Message<"meurpg.play.v1.MoveSpellZoneRequest"
   zoneId: string;
 
   /**
-   * The new point of origin. Not set without a map.
+   * The new point of origin. Not set without a map. A player's point may be past the edge only on a map with the fog
+   * of war (MoveSpellZone says which squares are refused).
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 4;
    */
@@ -10678,7 +10690,7 @@ export type PreviewSpellZoneMoveRequest = Message<"meurpg.play.v1.PreviewSpellZo
   zoneId: string;
 
   /**
-   * The square picked.
+   * The square picked, as MoveSpellZoneRequest.origin.
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 4;
    */
@@ -10876,7 +10888,7 @@ export type PreviewSpellAreaRequest = Message<"meurpg.play.v1.PreviewSpellAreaRe
   slot?: SpellSlot | undefined;
 
   /**
-   * Where it is placed: as in CastSpellRequest.
+   * Where it is placed: as in CastSpellRequest, a player's point past the edge of the map included.
    *
    * @generated from oneof meurpg.play.v1.PreviewSpellAreaRequest.area
    */
@@ -10924,8 +10936,9 @@ export const PreviewSpellAreaRequestSchema: GenMessage<PreviewSpellAreaRequest> 
 export type PreviewSpellAreaResponse = Message<"meurpg.play.v1.PreviewSpellAreaResponse"> & {
   /**
    * The point of origin the area really has: the one asked for, or the near side
-   * of a wall for a player's point behind it; for a shape that comes out of the
-   * caster, the square of the caster's space it starts from.
+   * for a player's point behind a wall they know or, on a map without the fog of
+   * war, past the edge; for a shape that comes out of the caster, the square of
+   * the caster's space it starts from.
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 1;
    */
@@ -10965,8 +10978,8 @@ export type PreviewSpellAreaResponse = Message<"meurpg.play.v1.PreviewSpellAreaR
   rangeFt: number;
 
   /**
-   * True when the point of origin is not the one asked for (a wall was in the
-   * way).
+   * True when the point of origin is not the one asked for (a wall, or the edge of
+   * a map shown with one, was in the way).
    *
    * @generated from field: bool moved = 6;
    */
@@ -19607,7 +19620,9 @@ export enum EncounterBlockedReason {
    * UndoLastAction: the undo would write the "before" over a change made after the action, and lose
    * it, so nothing is undone. Either a combatant's hit points, temporary hit points, Wild Shape pool or
    * defeat are not the ones the action left (a correction, a rest or a level change), or the master
-   * corrected a character the action's stored events name (UndoLastAction). `combatant_ids`
+   * corrected a character the action's stored events name (UndoLastAction), or, for the undo of a removal,
+   * something of whoever left changed since (hit points, temporary ones too, exhaustion, a creature's own sheet, an
+   * effect or the Inspiration die held outside the fight) or a sheet is gone. `combatant_ids`
    * names the combatants that changed; the numbers are never sent.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED = 126;
@@ -23713,8 +23728,8 @@ export const CombatService: GenService<{
    * An effect on it under a concentration whose caster fell or keeps no effects ends. What it put on the others stays on
    * them with its time, held by its concentration too while that goes on; what lasts until a turn of its own ends, and
    * its areas end and let go of whoever they hold.
-   * It comes back with AddCombatants. In an ACTIVE combat every removal writes a line of the log
-   * (COMBAT_LOG_KIND_COMBATANT_LEFT), and cannot be undone, nor can what came before it. The lines written before read
+   * It comes back with AddCombatants, or as it was with UndoLastAction. In an ACTIVE combat every removal writes a line
+   * of the log (COMBAT_LOG_KIND_COMBATANT_LEFT); a removal in SETUP has no undo. The lines written before read
    * the same to each reader: whoever left keeps the name, and a creature hidden then stays unnamed to the players.
    *
    * Errors:
@@ -24099,8 +24114,11 @@ export const CombatService: GenService<{
    * change, a move, a mount or a dismount, a trap triggered in the combat, a
    * Shield, Parry, Slow Fall or Hellish Rebuke used, a Shield, Parry, Hellish
    * Rebuke or feature's question let pass, an opportunity offer turned down, a
-   * use of a consumable in a running combat, or the entry of a player's
-   * character into a running fight and the initiative rolled there. A used
+   * use of a consumable in a running combat, the entry of a player's
+   * character into a running fight and the initiative rolled there, a removal
+   * from a running fight (RemoveCombatant), or the master's end of an effect,
+   * of its hold on one creature or of an area in a running fight
+   * (EndLastingEffect, RemoveEffectTarget, EndSpellZone). A used
    * Hellish Rebuke whose saving throw is the master's takes two steps: the save,
    * then the cast; a fire that was typed is one more, before them. After a used
    * Counterspell or Cutting Words nothing older is taken back. It restores the hit points, the vitals (spell slots, class resources,
@@ -24131,6 +24149,17 @@ export const CombatService: GenService<{
    * close it: the undo passes over them. A correction of the vitals that passes the
    * turn closes it, as any change with no undo of its own. The undo of a move gives
    * back the cover of the square it goes back to.
+   *
+   * The undo of a removal from a running fight is one step: who left, and the creatures that left with a player's
+   * character, come back with the same ids and all they had, on them and put by them on others, and the turn; nothing is
+   * rolled again, and what came before can then be undone. The line leaves the log and `Encounter.left_characters`
+   * no longer has who came back. It is refused (UNDO_TARGET_CHANGED) when something of who left changed since (hit
+   * points, temporary ones too, exhaustion, a creature's own sheet, an effect or the Inspiration die they hold outside
+   * the fight) or a sheet is gone. A newer step of the session (a spell cast from a sheet, an effect somebody ended) is
+   * not a refusal of that kind: it closes the undo, as for any action.
+   * What the character explored on the map, the hit points the removal wrote on a creature's own sheet and the bard's
+   * switch for allies' rolls, which stays off, are not given back. A creature dismissed from its owner's sheet has no
+   * undo. A hidden combatant's removal and its undo are the master's alone.
    *
    * An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
    * action changed only if each of them still holds what the action left. If something
@@ -24323,6 +24352,10 @@ export const CombatService: GenService<{
    * is in the way comes into being on the near side of the wall (SRD, "Targets"):
    * `origin` of the answer is the effective one (the master is not held to this,
    * and the preview does not hold the master to the range: the cast warns).
+   * The edge of the map is an obstruction too: a player's point past it comes into
+   * being on the near side. On a map with the fog of war the preview answers such a
+   * point as any square the player has not seen; without the fog, `origin` is the
+   * last square of the line on the map and `moved` is true.
    *
    * The cover of each target is measured from the point of origin, not from the
    * caster, and counts only when the spell's saving throw is a Dexterity one
@@ -24343,7 +24376,9 @@ export const CombatService: GenService<{
    *     character.
    *   - `invalid_argument`: the spell is not one of the caster's, is no placed area,
    *     the slot does not fit, both or neither of origin and direction for a spell
-   *     that needs one, a point off the map, or a direction with both numbers 0.
+   *     that needs one, a point off the map for the master, one with a column or a row past 1,000,
+   *     either way, for a player, or a
+   *     direction with both numbers 0.
    *     While the caster's READIED window holds this spell, off its turn, the preview reads it at the
    *     slot level the spell was held with: it takes no free slot of that level and reads no slot from
    *     the request (the release spends none).
@@ -24374,8 +24409,10 @@ export const CombatService: GenService<{
    * replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
    * cost, is SetSpellZoneMembers.
    *
-   * On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
-   * map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+   * On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): drawn
+   * to them as a wall (a secret door is drawn as one), or off a map that shows its edge (the master's, and a player's
+   * without the fog of war). On a player's map with the fog of war a square past the edge is taken and comes into being
+   * on the near side; one with a column or a row past 1,000, either way, is refused. The master's map is the real one. Where the picked
    * square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
    * the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
    * none). A wall the line only crosses stops no area but the sphere.
@@ -24389,7 +24426,7 @@ export const CombatService: GenService<{
    *
    * Errors:
    *   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
-   *     with `by_caster`), or the square is off the map or a wall the caller knows.
+   *     with `by_caster`), or the square is one the caller may not pick (above) or a wall they know.
    *     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
    *     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
    *     any other zone.
@@ -24415,7 +24452,7 @@ export const CombatService: GenService<{
    * caller knows it (the walls and the creatures they see). It writes nothing.
    *
    * Errors:
-   *   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+   *   - `invalid_argument`: a combat without a map, a square MoveSpellZone does not take from this caller, or a zone
    *     that is not moved by an action (for a player, and with `by_caster`).
    *   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
    *     a player who does not play the caster gets MoveSpellZone's refusal.
@@ -24430,7 +24467,7 @@ export const CombatService: GenService<{
   /**
    * EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
    * concentration ended outside the app). Only the master may call it. The log tells that the
-   * zone ended and the master ended it.
+   * zone ended and the master ended it. In a running fight the master's undo takes it back.
    *
    * Errors:
    *   - `permission_denied`: the caller is not the master.

@@ -1,4 +1,4 @@
-<app-sheet-frame [title]="title()" [subtitle]="subtitle()" [phone]="inSheet" (closed)="close()">
+<app-sheet-frame [title]="title()" [subtitle]="subtitle()" [phone]="inSheet" [height]="data.map && inSheet ? '86dvh' : ''" (closed)="close()">
   @if (zone(); as z) {
     <div class="body">
       @if (data.map; as m) {
@@ -16,18 +16,16 @@
           [warnsBeyond]="warnsBeyond"
           [picked]="picked()"
           [sphere]="sphere()"
-          [answer]="rolled()?.refusal ? null : rolls.answer()"
+          [answer]="answer()"
           (pick)="pick($event)"
           (confirm)="move()"
         />
-        <app-move-summary [view]="sphere() ? rolled() : summary()" />
-        @if (sphere()) {
-          @if (rolls.error() || rolled()?.refusal; as why) {
-            <div class="mr-notice mr-notice--danger" role="alert">
-              <mat-icon aria-hidden="true">error</mat-icon>
-              <p>{{ why }}</p>
-            </div>
-          }
+        <app-move-summary [view]="sphere() ? rolled() : summary()" [still]="phone()" />
+        @if (!phone() && refused(); as why) {
+          <div class="mr-notice mr-notice--danger" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            <p>{{ why }}</p>
+          </div>
         }
       } @else if (list(); as l) {
         <app-cast-targets
@@ -52,7 +50,7 @@
     <p #gone class="gone" role="alert" tabindex="-1">Essa zona não existe mais. A tela foi atualizada.</p>
   }
 
-  <div foot class="foot" [class.foot--list]="!data.map">
+  <div foot class="foot" [class.foot--list]="!data.map" [class.foot--map]="!!data.map">
     @if (!data.map) {
       <!-- In the page from the start, so a change of the count is announced. -->
       <p class="status" role="status">
@@ -60,9 +58,14 @@
           <strong>{{ status().strong }}</strong> {{ status().rest }}
         }
       </p>
+    } @else if (zone()) {
+      <p class="status seen" role="status">
+        <mat-icon aria-hidden="true">{{ answer() ? 'visibility' : 'block' }}</mat-icon>
+        <span class="seen__words">{{ seen() }}</span>
+      </p>
     }
     @if (data.map || zone()) {
-      <button matButton="filled" type="button" class="btn" [class.mr-button--off]="off()" [disabled]="off()" disabledInteractive (click)="move()">
+      <button matButton="filled" type="button" class="btn btn--go" [class.mr-button--off]="off()" [disabled]="off()" disabledInteractive (click)="move()">
         {{ confirmText() }}
       </button>
     }

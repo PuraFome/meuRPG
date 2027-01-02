@@ -38,7 +38,7 @@ Other panels use a `line` border. A "burgundy border" is never used for anything
   While a fight runs the player's first tab reads "Combate", with an amber pill "Sua vez" or "Espera você" under the word (names "Combate, sua vez" and "Combate, espera você").
   From 1024 px the rail's "Ações" tab carries the same pill.
 - **The strip** (`app-table-strip` over `app-waiting-strip`): under 768 px, on "Conversa" and on "Ficha", never on the fight page.
-  From 768 to 1023 px there is no strip and no pill: those tabs do not exist, and the turn card stays on the page.
+  From 768 to 1023 px there is no strip and no pill: in a fight the conversation is under the board of the same page, and the turn card is out of sight while it is read.
   It says one thing at a time: the question with "Responder", then the turn with "Jogar", then a hit on the player's character.
   With the turn card off the screen, the turn alert shakes the strip.
   A hit that comes while another is up takes its second line for 8 seconds.
@@ -192,7 +192,8 @@ The player's page outside a combat (`live-session.html`, the `player-board` bloc
   With a scene open, the scene's card (`scene-player`) is its title and then tabs "Ações · Mapa · Imagens · n" (`app-tab-list`, the ARIA tabs pattern, every panel mounted and `hidden` while another is open; the state lives in memory):
   "Ações" is the stage chips and "O que você pode fazer" with each "Rolar"; "Mapa" is the map card (the preview, or the fog map, its caption and "Ver mapa", then "Procurar armadilhas" and the lights); "Imagens" is the thumbnails the master left, and its tab is not drawn without any.
   A group check that waits for the player lights "Ações" amber with "1" (the count is in words in the tab's name: "Ações, um teste em grupo espera você"), whichever tab is open.
-  After the roll the card and the sheet say "Esperando o mestre.", and name the group's result only when the master shows the DC.
+  After the roll the card and the sheet say "Esperando o mestre.".
+  The card names the group's result when the check ends, only when the master shows the DC.
   With the DC shown, the card of a check that is not a group's says "Ele encerra um teste de Furtividade quando quiser.".
   With the DC hidden, they say "O resultado do grupo fica com o mestre.", or "O resultado fica com o mestre." for a check judged one by one.
   Both say it only while the check is open.
@@ -203,6 +204,7 @@ The player's page outside a combat (`live-session.html`, the `player-board` bloc
 - **From 1024 px:** with an image shown or images left beside an open scene, a grid of two columns: the image (and the images left under it, filling the column) on the left, the scene on the right, equal in height; the map under both (its title "Mapa" with the map icon and, muted, "<nome> · mapa atual", and "Ver mapa" as a 44 px full-screen icon button at the right); the rail on the right with "Conversa" and "Ficha" (not while a combat is on screen: the combat keeps the whole width); "Rolagens da mesa" as a fold at the end.
   Without an image or images left the scene takes the whole column, and a page with neither shows the map under the scene as before.
   The map keeps its preview and "Ver mapa" on a computer.
+  For a player on a map with fog, the session's map, on a phone and on a computer, is the window of what the character has seen ([maps.md](maps.md#a-players-map-on-a-map-with-fog)).
   Between 768 and 1023 px it is one column, with the character's numbers under the scene.
 - In a fight the player's numbers write the temporary hit points as a tag under the hit points bar, "+8 temporários" ([combat](combat.md#the-turn)).
 - **"Ficha"** shows the numbers used in play and links to the rest; it is drawn once, where the width puts it. On a phone it is a panel of the session (a `section` named "Ficha", under the same bar, the pinned nav still at the bottom): the "Cena" is hidden but stays mounted, and the stream, the notices and the count on "Conversa" go on while it is open. From 1024 px it is the rail's second tab, mounted and `hidden` while "Conversa" is shown. It holds, top to bottom: the character's name and summary; the hit points in a card with a neutral border ("31 de 38 pontos de vida" on one line, a 4 px bar under it); three equal tiles with an icon each, "CA" (named "Classe de Armadura" for a screen reader), "PV temporários" and "Dados de vida" ("1 de 5 livres", with the sizes in words for a screen reader); the effects; the notice of a long rest (below); "Gastar dados de vida" (the player spends their dice during a session, so it stays), with a second line while a recovery of slots is unspent, "Recuperação Arcana: até 2 níveis de espaços"; "Espaços de magia" with its icon (one row per level, "1º", the dots and "3 de 4 livres"); "Magias" with its icon (one line, "Nada sendo conjurado agora. Concentração: nenhuma.", then the full-width outlined "Conjurar fora do combate", then "Revivificar" and its words only when the sheet has the spell, then the cast going on, the spells that last and the log); the Bardic Inspiration block; the line "Durante a sessão, só o mestre muda esses números, fora os dados de vida que você gasta."; and "Abrir a ficha completa". No button in "Ficha" is filled.
@@ -234,7 +236,7 @@ It draws what `ConversationState` holds; the server decides who may read a line,
   In a rail, and in the column from 1600 px, the panel is as tall as its lines, up to its room: the message box sits under the last line and the feed scrolls, never shorter than 64 px.
   In a window too low for both, the composer stays whole at the foot of the rail and the rail's panel area scrolls under it.
   From 1600 px the column is drawn only where no rail is, as for the master while the initiative is rolled.
-  On a phone (under 768 px) `app-session-tabs` is a three-part nav "Cena | Ficha | Conversa" ("Cena | Grupo | Conversa" for the master outside a combat): "Cena" is the page, "Ficha" opens the player's panel inside the session, and "Conversa" opens the full-screen view over the page (the page behind is `inert`).
+  On a phone (under 768 px) `app-session-tabs` is a three-part nav "Cena | Ficha | Conversa" ("Cena | Grupo | Conversa" for the master), whose first item reads "Combate" while a fight runs: "Cena" is the page, "Ficha" opens the player's panel inside the session, and "Conversa" opens the full-screen view over the page (the page behind is `inert`).
   The unread count is a 20 px pill in `--mr-accent` on "Conversa", capped at "99+"; the button's name says it in words ("Conversa, 3 mensagens novas"). The full-screen view has a back arrow "Voltar à sessão" and the scene's name under the title ("Você é o mestre" for the master). The count is of lines that arrived while the conversation was not on screen (the phone's other tabs, or the browser tab hidden) and clears when it is shown.
   The page keeps the last line read in its entry of `history.state` (`ReadMark`), so the count survives a reload.
   Nothing is sent or stored elsewhere, and a new tab starts without the mark.

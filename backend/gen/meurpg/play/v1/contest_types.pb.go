@@ -1972,7 +1972,8 @@ type ContestAttackOption struct {
 	// How many attacks of the Attack action are left, counting this one; 0 when the
 	// action is not taken yet and has none counted.
 	AttacksLeft int32 `protobuf:"varint,5,opt,name=attacks_left,json=attacksLeft,proto3" json:"attacks_left,omitempty"`
-	// The targets, with the size and the reach checked.
+	// The targets, with the size and the reach checked: those on the other side of the combatant, then those on its own,
+	// each in turn order.
 	Targets []*ContestTarget `protobuf:"bytes,6,rep,name=targets,proto3" json:"targets,omitempty"`
 	// What the combatant's Strength (Athletics) check would roll.
 	RollOption *CheckOption `protobuf:"bytes,7,opt,name=roll_option,json=rollOption,proto3" json:"roll_option,omitempty"`

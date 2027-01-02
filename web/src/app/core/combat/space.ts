@@ -246,7 +246,8 @@ export function landingBlockers(q: LandingQuestion): (at: Square) => Square[] {
 export function freeForLanding(q: LandingQuestion): (at: Square) => boolean {
   const side = landingSide(q.mover);
   const blockers = landingBlockers(q);
-  return (at) => at.col + side <= q.columns && at.row + side <= q.rows && blockers(at).length === 0;
+  const inside = (from: number, end: number) => from >= 0 && from + side <= end;
+  return (at) => inside(at.col, q.columns) && inside(at.row, q.rows) && blockers(at).length === 0;
 }
 
 /** What a squeeze leaves out of the block: the squares nobody can stand on, a shut door too while a smaller space fits

@@ -25,7 +25,7 @@ export function standingSquares(
 ): Square[] {
   const side = spaceSide(c);
   if (dragged || !c.squeezed) {
-    return blockSquares(clampCorner(dragged ?? c, side, columns, rows), side);
+    return blockSquares(dragged ?? clampCorner(c, side, columns, rows), side);
   }
   return heldSquares(c);
 }

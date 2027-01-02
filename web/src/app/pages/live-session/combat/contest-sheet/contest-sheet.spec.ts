@@ -149,6 +149,20 @@ describe('ContestSheet', () => {
   }
 
   describe('the choice of the target (board W7-Xa 2)', () => {
+    it("heads the initiator's own side, after the other", () => {
+      const grapple = grappleOption();
+      grapple.targets.unshift(target('b', CreatureSize.MEDIUM));
+      const { el } = setup({ attack: () => grapple });
+      const names = [...el.querySelectorAll('[aria-label="Alvo"] .card__name')];
+      expect(names.map((n) => n.textContent)).toEqual([
+        'Hobgoblin',
+        'Goblin 1',
+        'Gigante da colina',
+        'Brisa',
+      ]);
+      expect(el.querySelector('.side')!.textContent).toContain('Do seu lado');
+    });
+
     it('says what the grapple needs and lists who is at reach, with the size and the distance', () => {
       const { el, text } = setup();
       expect(plain(el.querySelector('h2')?.textContent)).toBe('Agarrar');

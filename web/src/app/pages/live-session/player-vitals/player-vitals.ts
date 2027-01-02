@@ -98,8 +98,8 @@ export class PlayerVitals {
   readonly campaignId = input.required<string>();
   /** While the druid is a beast: the armor class of the beast's book, in place of the character's own (the server sends none). */
   readonly beastAc = input<number | null>(null);
-  /** The combat's version (E6-05): the PV box and the shield side by side,
-   * then the slots; no temporary HP, hit dice or footer. */
+  /** The combat's version (E6-05): the PV box, with the temporary HP as a tag, and the shield
+   * side by side, then the slots; no hit dice or footer. */
   readonly compact = input(false);
   /** The link to the whole sheet and the line about who changes the numbers, under the card; off where the page draws them itself. */
   readonly foot = input(true);
@@ -311,7 +311,7 @@ export class PlayerVitals {
   /** Said once by screen readers when the master changes a number: the
    * screen changes under the player's eyes, and this says what changed. */
   protected readonly announcement = signal('');
-  /** The latest attack that hurt this character, from the combat log (`null` outside a combat or without one). */
+  /** The latest damage that landed on this character, from the stream (`null` outside a combat or without one). */
   readonly lastHit = input<OwnHit | null>(null);
   /** What else says the change in a fight, so it is said once. */
   readonly saidElsewhere = input<SaidElsewhere>(false);

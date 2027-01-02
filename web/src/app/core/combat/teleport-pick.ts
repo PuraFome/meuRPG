@@ -1,6 +1,6 @@
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { MapLayers } from '../maps/layers';
-import { Sight, type Vision } from '../maps/vision';
+import { Sight, squareCount, type Vision } from '../maps/vision';
 import { metersFixed } from '../units';
 import { DFT_PER_SQUARE, type Square } from './combat-grid';
 import {
@@ -69,6 +69,11 @@ function landing(scene: TeleportScene): LandingQuestion {
 
 /** A square tried, as the top left of the caster's space: pulled back so that the whole space is on the map. */
 export function onMap(scene: TeleportScene, square: Square): Square {
+  // A player on a map with fog is not told where it ends: nothing is pulled back, and past the edge is not seen.
+  const { master, fog } = scene;
+  if (!master && fog?.fogEnabled) {
+    return square;
+  }
   return clampCorner(square, landingSide(landing(scene).mover), scene.columns, scene.rows);
 }
 
@@ -101,22 +106,25 @@ export function reachRing(held: readonly Square[], reachFt: number) {
 
 /** The judge of a square (the top left of the space the caster would take), with the walls read once. */
 export function teleportJudge(scene: TeleportScene): (square: Square) => Verdict {
-  const { columns, fog } = scene;
+  const { columns, rows, fog } = scene;
   const question = landing(scene);
   const held = casterSpace(scene);
   const free = freeForLanding(question);
+  const onGrid = (s: Square) => s.col >= 0 && s.row >= 0 && s.col < columns && s.row < rows;
   const unseen = (s: Square) =>
-    !!fog?.fogEnabled && !SEEN_NOW.has(fog.states[keyOf(s, columns)] ?? Sight.Unseen);
+    !!fog?.fogEnabled && !(onGrid(s) && SEEN_NOW.has(fog.states[keyOf(s, columns)]));
   return (square) => {
     if (scene.master) {
       return 'ok';
     }
+    // Sight first: a square not seen has one answer, whatever its distance and who stands there.
+    if (blockSquares(square, landingSide(question.mover)).some(unseen)) {
+      return 'unavailable';
+    }
     if (held.length > 0 && rangeFromSpace(held, square) > scene.reachFt) {
       return 'far';
     }
-    return free(square) && !blockSquares(square, landingSide(question.mover)).some(unseen)
-      ? 'ok'
-      : 'unavailable';
+    return free(square) ? 'ok' : 'unavailable';
   };
 }
 
@@ -150,8 +158,10 @@ export function squareSpoken(
   square: Square,
   from: readonly Square[] | null,
   verdict: Verdict,
+  view: Square | null = null,
 ): string {
-  const place = `Coluna ${square.col + 1}, linha ${square.row + 1}`;
+  const { col, row } = squareCount(square, view);
+  const place = `Coluna ${col}, linha ${row}`;
   const far = from?.length ? `, a ${metersFixed(rangeFromSpace(from, square))}` : '';
   return verdict === 'ok'
     ? `${place}${far}. Escolhido.`

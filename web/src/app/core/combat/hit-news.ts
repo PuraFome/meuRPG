@@ -3,12 +3,12 @@ import { type Signal, type WritableSignal, effect, signal, untracked } from '@an
 import { TOAST_MS } from '../traps/toast-queue';
 import type { OwnHit } from './own-hit';
 
-/** What hurt the character a moment ago: an attack, or the master's correction of the hit points. */
+/** What changed the character's hit points a moment ago: a damage that landed, or the master's correction. */
 export type Hurt = OwnHit | 'correction';
 
 /**
- * What else says a change of the hit points, so the vitals do not say it again: `card`, the turn card's own numbers
- * (they say all of it); `bar`, the turn bar, and `strip`, which say a hit and no cure; `false`, nothing.
+ * What else says a change of the hit points, so the vitals do not say it again: `card`, the character's own numbers on
+ * the turn card or under a creature's card (they say all of it); `bar`, the turn bar, and `strip`, which say a hit and no cure; `false`, nothing.
  */
 export type SaidElsewhere = false | 'card' | 'bar' | 'strip';
 

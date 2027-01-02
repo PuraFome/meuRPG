@@ -176,9 +176,14 @@ test('Toren acende a tocha e passa a ver mais; a confirmação não empurra o ma
     const before = await seen(bp);
     const row = bp.getByRole('button', { name: /Luz que você carrega/ });
     await expect(row).toContainText('Nenhuma');
-    // Where the map sits in the page (not in the window: closing the sheet gives the focus back to the row, which may scroll).
-    const mapTop = () => bp.locator('app-fog-base').first().evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
-    const before_ = await mapTop();
+    // Where the map's frame sits in the page (not in the window: closing the sheet gives the focus back to the row, which may
+    // scroll), and its size. The picture in it moves: the torch shows more, and the view follows.
+    const mapFrame = () =>
+      bp.locator('app-fog-map .mv').first().evaluate((el) => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return { left, top: top + window.scrollY, width, height };
+      });
+    const frameBefore = await mapFrame();
 
     await row.click();
     const sheet = bp.getByRole('dialog', { name: 'Luz que você carrega' });
@@ -190,12 +195,13 @@ test('Toren acende a tocha e passa a ver mais; a confirmação não empurra o ma
     // The page says what it did, for six seconds, over the page: the map stays where it was.
     const toast = bp.getByRole('status').filter({ hasText: 'Você acendeu a tocha: 6 m claro + 6 m de penumbra.' });
     await expect(toast).toBeVisible();
-    expect(await mapTop()).toBe(before_);
+    expect(await mapFrame()).toEqual(frameBefore);
 
     await expect(row).toContainText('Tocha');
     await expect.poll(() => seen(bp)).toBeGreaterThan(before);
     await expect(bp.getByTestId('fog-caption')).toContainText('Luz que você carrega: tocha.');
     await expect(toast).toHaveCount(0, { timeout: 9000 });
+    expect(await mapFrame()).toEqual(frameBefore);
   });
 });
 

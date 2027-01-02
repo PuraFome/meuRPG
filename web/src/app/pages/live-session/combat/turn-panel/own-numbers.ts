@@ -32,9 +32,10 @@ export interface OwnHitPoints {
 }
 
 /**
- * "PV 23 de 23 · CA 12 · 1º ○○○● 2º ○○" (C4-03): the character's own numbers under the turn's title, so the hit points, the armor
- * class and the slots are on the first screen. From 440px each circle has its rings and "3 de 4"; on a phone the slots have a
- * line of their own, and the count "3/4" takes the place of the rings (and below 320px the icons go), the words still being the circle's accessible name. Only the player's own numbers are here (RN-20); an open ring is a free slot, a
+ * "PV 23 de 23 · CA 12 · 1º ○○○● 2º ○○" (C4-03): the character's own numbers under the turn's title, or under a creature's card
+ * while its tab is open. From 440px each circle has its rings and "3 de 4"; on a phone the slots have a line of their own, and the
+ * count "3/4" takes the place of the rings (and below 320px the icons go), the words still being the circle's accessible name. Only
+ * the player's own numbers are here (RN-20); an open ring is a free slot, a
  * crossed disc a used one, and each circle's words ("3 livres de 4") are its accessible name.
  */
 @Component({

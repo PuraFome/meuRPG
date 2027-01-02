@@ -80,14 +80,16 @@ export type ViewApi = any;
  */
 export function mountCombatView(opts: MountOptions) {
   TestBed.resetTestingModule();
-  const matching = opts.matches ?? [];
+  let matching = opts.matches ?? [];
+  const watchers: { query: string; listener: (e: { matches: boolean }) => void }[] = [];
   // `vi.stubGlobal` is undone by the setup file after each test, but under `--coverage` that file runs once per worker, not per spec
   // file: the stub (a wide screen, say) would reach the next file and change how its component draws. It is undone here, when the test ends.
   onTestFinished(() => void vi.unstubAllGlobals());
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: matching.includes(query),
     media: query,
-    addEventListener: () => undefined,
+    addEventListener: (_type: string, listener: (e: { matches: boolean }) => void) =>
+      watchers.push({ query, listener }),
     removeEventListener: () => undefined,
   }));
   const opened: Opened[] = [];
@@ -212,5 +214,12 @@ export function mountCombatView(opts: MountOptions) {
     opened,
     calls,
     callsOf: (name: string) => calls.filter((c) => c.name === name),
+    /** The window changes size: these are the media queries that match now. */
+    resize: (matches: readonly string[]) => {
+      matching = matches;
+      for (const { query, listener } of watchers) {
+        listener({ matches: matching.includes(query) });
+      }
+    },
   };
 }

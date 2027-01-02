@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { SideMark } from '../../../../shared/side-mark/side-mark';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -114,6 +115,7 @@ export function openContestSheet(
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-contest-sheet',
   imports: [
+    SideMark,
     OutsideRuleNote,
     RowReason,
     AttackSteps,
@@ -345,11 +347,7 @@ export class ContestSheet {
       }
     });
     // An error opens at the top of the scrolling body, where it is seen.
-    effect(() => {
-      if (this.error()) {
-        this.frame()?.scrollToTop();
-      }
-    });
+    effect(() => this.error() && this.frame()?.scrollToTop());
     // After the result, or when the roll goes with the escape, the focus goes to the one action.
     effect(() => this.view() && this.done()?.nativeElement.focus());
   }

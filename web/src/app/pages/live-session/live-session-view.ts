@@ -135,12 +135,12 @@ export class LiveSessionView {
     const own = e.combatants.find((c) => c.mine);
     return own ? arcaneShieldUp(own) : null;
   });
-  /** The latest attack that hurt the player's own character, for the sheet's announcement. */
+  /** The latest damage that landed on the player's own character, for the sheet's announcement. */
   readonly ownHit = computed(() => this.parts.combat.ownHit());
   private readonly fighting = computed(
     () => this.ownDeathSaves() !== null && !this.parts.combat.fullPage(),
   );
-  /** What else says a change of the hit points: on the fight page the turn card, on "Ficha" the strip. */
+  /** What else says a change of the hit points: on the fight page the turn card or the line under a creature's card, on "Ficha" the strip. */
   readonly cardSaid = computed(() => this.fighting() && this.parts.combat.numbersSaid());
   readonly sheetSaid = computed(() => (this.fighting() ? 'strip' : false));
   /** Whether it is the turn of the player's own combatant (it acts now): the death saves are rolled then. */

@@ -129,7 +129,7 @@ describe('target-pick: the words', () => {
     const named = pickWords({ ...base, rule: SINGLE, picks: ['a'] });
     expect(named.title).toBe('Raio de Fogo em Goblin 1');
     expect(named.hint).toContain('+5 para acertar');
-    expect(named.hint).toContain('toque em outro anel para trocar');
+    expect(named.hint).toContain('toque em outro alvo para trocar');
   });
 
   it('says "criatura" for a spell that is not an attack', () => {
@@ -172,5 +172,49 @@ describe('a target the acted-for character does not see', () => {
       { rangeFt: 5, longRangeFt: 0 },
     )[0];
     expect(row.reason).toBe('não vê este alvo');
+  });
+});
+
+describe('target-pick: the words of the side', () => {
+  const words = (picks: readonly string[], sides: ReadonlyMap<string, string>) =>
+    pickWords({
+      name: 'Raio de Fogo',
+      rule: SINGLE,
+      picks,
+      labels: new Map([['b', 'Brisa']]),
+      detail: '+6 para acertar',
+      foe: true,
+      sides,
+    });
+  const ally = new Map([['b', 'do seu lado']]);
+
+  it('says that allies have no ring only when one is in the list', () => {
+    expect(words([], ally).hint).toBe('Toque num inimigo com anel. Aliados ficam sem anel.');
+    expect(words([], new Map()).hint).toBe('Toque num inimigo com anel.');
+  });
+
+  it('names the side of an ally picked, before the numbers', () => {
+    expect(words(['b'], ally).lead).toBe('Brisa está do seu lado.');
+    expect(words(['g'], ally).lead).toBeUndefined();
+  });
+});
+
+describe('target-pick: darts with an ally offered', () => {
+  const darts = (sides: ReadonlyMap<string, string>) =>
+    pickWords({
+      name: 'Mísseis Mágicos',
+      rule: DARTS,
+      picks: [],
+      labels: new Map(),
+      detail: '',
+      foe: true,
+      sides,
+    }).hint;
+
+  it('says that allies have no ring', () => {
+    expect(darts(new Map([['b', 'do seu lado']]))).toBe(
+      'Cada toque põe um dardo; um alvo pode levar vários. Aliados ficam sem anel.',
+    );
+    expect(darts(new Map())).toBe('Cada toque põe um dardo; um alvo pode levar vários.');
   });
 });

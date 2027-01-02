@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { type AreaPick, samePick } from '../../core/combat/area-flow';
 import { AreaPointer } from './area-pointer';
 
-/** Each square is 20 px, and a touch chooses the square `lift` pixels above itself. */
+/** Each square is 20 px. */
 const SQ = 20;
 const at = (col: number, row: number): AreaPick => ({ kind: 'point', square: { col, row } });
 
@@ -14,7 +14,7 @@ function setup() {
   let confirms = 0;
   const pointer = new AreaPointer({
     readOnly: () => false,
-    pickUnder: (e, lift) => at(Math.floor(e.clientX / SQ), Math.floor((e.clientY - lift) / SQ)),
+    pickUnder: (e) => at(Math.floor(e.clientX / SQ), Math.floor(e.clientY / SQ)),
     hover,
     setHover: (pick) => hover.set(pick),
     tap: (pick) => {
@@ -26,16 +26,13 @@ function setup() {
       places.push(pick);
     },
   });
-  const event = (x: number, y: number, kind: string) =>
+  const event = (x: number, y: number, kind: string | undefined) =>
     ({
       pointerType: kind,
       pointerId: 1,
       clientX: x,
       clientY: y,
       button: 0,
-      currentTarget: {
-        getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 }),
-      },
     }) as unknown as PointerEvent;
   return {
     pointer,
@@ -45,6 +42,10 @@ function setup() {
     down: (x: number, y: number, kind = 'touch') => pointer.down(event(x, y, kind)),
     move: (x: number, y: number, kind = 'touch') => pointer.move(event(x, y, kind)),
     up: (x: number, y: number, kind = 'touch') => pointer.up(event(x, y, kind)),
+    click: (x: number, y: number, kind: string | undefined = 'touch') =>
+      pointer.click(event(x, y, kind)),
+    /** A click with no pointerType, as older Safari sends it. */
+    bare: (x: number, y: number) => pointer.click(event(x, y, undefined)),
   };
 }
 
@@ -53,88 +54,54 @@ const X = 6 * SQ + 10;
 const Y = 8 * SQ + 10;
 
 describe('AreaPointer', () => {
-  it('a still tap chooses the square under the finger, with no lift and no dotted line', () => {
+  it("a finger chooses on the browser's click alone, and shows nothing before it", () => {
     const t = setup();
     t.down(X, Y);
-    expect(t.hover()).toEqual(at(6, 8));
-    expect(t.pointer.finger()).toBeNull();
-    t.up(X, Y);
-    expect(t.places).toEqual([at(6, 8)]);
-  });
-
-  it('a second still tap on the same square confirms that square and no other', () => {
-    const t = setup();
-    t.down(X, Y);
-    t.up(X, Y);
-    t.down(X, Y);
-    t.up(X, Y);
-    expect(t.places).toEqual([at(6, 8)]);
-    expect(t.confirms()).toBe(1);
-  });
-
-  it('a tap that trembles up to 8 px stays a tap', () => {
-    const t = setup();
-    t.down(X, Y);
-    t.move(X + 8, Y);
-    expect(t.pointer.finger()).toBeNull();
-    expect(t.hover()).toEqual(at(6, 8));
-    t.up(X, Y + 8);
-    expect(t.places).toEqual([at(6, 8)]);
-  });
-
-  it('past 8 px it drags: the template follows 44 px above the finger, with the dotted line', () => {
-    const t = setup();
-    t.down(X, Y);
-    t.move(X + 40, Y);
-    expect(t.pointer.finger()).not.toBeNull();
-    expect(t.hover()).toEqual(at(8, 6));
-    t.up(X + 40, Y);
-    expect(t.places).toEqual([at(8, 6)]);
-    expect(t.pointer.finger()).toBeNull();
-  });
-
-  it('a drag that comes back stays a drag to the end of the touch', () => {
-    const t = setup();
-    t.down(X, Y);
-    t.move(X + 40, Y);
     t.move(X, Y);
-    expect(t.pointer.finger()).not.toBeNull();
     t.up(X, Y);
-    expect(t.places).toEqual([at(6, 6)]);
+    expect(t.hover()).toBeNull();
+    expect(t.places).toEqual([]);
+    t.click(X, Y);
+    expect(t.places).toEqual([at(6, 8)]);
   });
 
-  it('after a drag, a tap on the square where the area stands confirms it', () => {
+  it('a second tap on the same square confirms that square and no other', () => {
     const t = setup();
-    t.down(X, Y);
-    t.move(X + 40, Y);
-    t.up(X + 40, Y);
-    t.down(8 * SQ + 10, 6 * SQ + 10);
-    t.up(8 * SQ + 10, 6 * SQ + 10);
+    for (let i = 0; i < 2; i++) {
+      t.down(X, Y);
+      t.click(X, Y);
+    }
+    expect(t.places).toEqual([at(6, 8)]);
     expect(t.confirms()).toBe(1);
   });
 
-  it('the pen is the same', () => {
-    const t = setup();
-    t.down(X, Y, 'pen');
-    t.up(X, Y, 'pen');
-    expect(t.places).toEqual([at(6, 8)]);
-    t.down(X, Y, 'pen');
-    t.move(X + 40, Y, 'pen');
-    t.up(X + 40, Y, 'pen');
-    expect(t.places.at(-1)).toEqual(at(8, 6));
-  });
-
-  it('a cancelled drag places nothing, and the next touch starts still', () => {
+  it('a pan, which the browser ends with no click, chooses nothing', () => {
     const t = setup();
     t.down(X, Y);
     t.move(X + 40, Y);
     t.pointer.cancel();
-    expect(t.hover()).toBeNull();
-    expect(t.pointer.finger()).toBeNull();
-    t.up(X + 40, Y);
     expect(t.places).toEqual([]);
-    t.down(X, Y);
-    t.up(X, Y);
+  });
+
+  it('a click with no pointerType takes the one of the last pointerdown', () => {
+    const t = setup();
+    t.down(X, Y, 'pen');
+    t.up(X, Y, 'pen');
+    t.bare(X, Y);
     expect(t.places).toEqual([at(6, 8)]);
+    t.down(X, Y, 'mouse');
+    t.bare(X + SQ, Y);
+    expect(t.places).toHaveLength(1);
+  });
+
+  it('the mouse chooses on the release, and its click adds nothing', () => {
+    const t = setup();
+    t.move(X, Y, 'mouse');
+    expect(t.hover()).toEqual(at(6, 8));
+    t.down(X, Y, 'mouse');
+    t.up(X, Y, 'mouse');
+    t.click(X, Y, 'mouse');
+    expect(t.places).toEqual([at(6, 8)]);
+    expect(t.confirms()).toBe(0);
   });
 });

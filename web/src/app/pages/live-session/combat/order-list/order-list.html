@@ -7,7 +7,7 @@
     <ol class="strip__list">
       @for (c of flat(); track c.id) {
         <li>
-          <button type="button" class="strip__token" [attr.aria-label]="headName(c)" (click)="openFromStrip(c.id)">
+          <button type="button" class="strip__token" [attr.aria-label]="headName(c) + ', ' + initial(c)" (click)="openFromStrip(c.id)">
             <app-combatant-token
               [initial]="initial(c)"
               [npc]="npc(c)"

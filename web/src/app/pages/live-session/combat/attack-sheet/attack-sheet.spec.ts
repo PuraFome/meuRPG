@@ -299,13 +299,14 @@ describe('AttackSheet: the target list without a map (RN-25)', () => {
     },
   ];
 
-  it('says the master judges the reach, shows no distance, tags the ally and reads total cover as a target that cannot be chosen', () => {
+  it('says the master judges the reach, shows no distance, heads the own side and reads total cover as a target that cannot be chosen', () => {
     const { el } = setup({ diceMode: DiceMode.APP, targets });
     const text = plain(el.textContent);
     expect(text).toContain('Escolha o alvo (quem você vê)');
     expect(text).toContain('O mestre decide quem está ao alcance.');
     expect(text).not.toContain('Longe demais:');
-    expect(text).toContain('Aliada');
+    expect(text).toContain('Do seu lado');
+    expect(text).not.toContain('Aliada');
     expect(text).toContain('Meia cobertura (marcada pelo mestre)');
     const rows = [...el.querySelectorAll('.target')];
     const total = rows.find(
@@ -507,7 +508,8 @@ describe('AttackSheet: a squeezed target (#973)', () => {
       ],
     });
     const rows = Array.from(state.el.querySelectorAll('label.target'));
-    expect(rows.map((r) => !!r.querySelector('.squeezed'))).toEqual([false, true]);
+    // The other side first: the captain, then Brisa under her side's heading.
+    expect(rows.map((r) => !!r.querySelector('.squeezed'))).toEqual([true, false]);
   });
 });
 

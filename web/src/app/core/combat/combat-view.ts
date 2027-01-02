@@ -44,6 +44,16 @@ export function isDown(c: Pick<Combatant, 'state'>): boolean {
   );
 }
 
+/** The word of one who is at 0 hit points ("Caída", "Estável", "Morrendo"), from the state the viewer received, or `''`. */
+export function downWord(c: Pick<Combatant, 'state' | 'label'>): string {
+  return isDown(c) ? stateWord(c.state, c.label) : '';
+}
+
+/** A name where the row has no line of its own: "Brisa (Caída)" for one who is down. */
+export function saidName(c: Pick<Combatant, 'state' | 'label'>): string {
+  return isDown(c) ? `${c.label} (${downWord(c)})` : c.label;
+}
+
 /** The second line of a chip or a row for another player: "Jogador" (their
  * name is not sent), or the word of their state when they are down. */
 export function playerWord(c: Combatant): string {

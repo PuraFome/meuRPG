@@ -14,6 +14,8 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
+import { AreaPlacement } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { seenText } from '../../../../core/combat/area-text';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import type { Square } from '../../../../core/combat/combat-grid';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -35,8 +37,11 @@ import {
   zoneRangeText,
 } from '../../../../core/combat/zone-move';
 import type { ZoneMoveTarget } from '../../../../core/combat/zone-move-target';
+import { NEAR_FT } from '../../../../core/combat/zone-pattern';
 import { metersText } from '../../../../core/units';
+import { tokensOn } from '../../../../shared/area-picker/area-moves';
 import { ZoneMoveMap } from '../../../../shared/area-picker/zone-move-map';
+import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -111,13 +116,10 @@ export class ZoneMoveSheet {
     const zone = this.zone();
     const of = zone?.ownerLabel ? ` de ${zone.ownerLabel}` : '';
     const cost = zone && zoneMoveCost(zone) === 'bonus' ? 'a ação bônus' : 'a ação';
-    if (!this.data.map) {
-      return `Até ${metersText(this.rangeFt())} do ponto atual. Gasta ${cost}${of}.`;
+    if (this.data.map && this.data.mover === 'master') {
+      return `Sem limite de alcance e sem gastar ${cost}${of}.`;
     }
-    if (this.data.mover === 'master') {
-      return `Para onde? Sem limite de alcance e sem gastar ${cost}${of}. As setas movem o quadrado.`;
-    }
-    return `Para onde? Até ${metersText(this.rangeFt())} do ponto atual. Gasta ${cost}${of}. As setas movem o quadrado.`;
+    return `Até ${metersText(this.rangeFt())} do ponto atual. Gasta ${cost}${of}.`;
   });
   private readonly preview = computed(() => {
     const zone = this.zone();
@@ -150,6 +152,7 @@ export class ZoneMoveSheet {
         this.data.mover === 'actFor',
       ),
     () => this.zone()?.moveRangeFt ?? 0,
+    () => (this.sphere() ? 'a esfera' : undefined),
   );
   protected readonly rolled = computed(() => {
     const zone = this.zone();
@@ -164,6 +167,32 @@ export class ZoneMoveSheet {
         })
       : null;
   });
+  protected readonly phone = mediaQuery(PHONE_QUERY);
+  /** Why the server's preview refuses the square picked, for any area. */
+  protected readonly refused = computed(() => this.rolls.error() || (this.rolled()?.refusal ?? ''));
+  /** The server's answer the map draws and the line counts: none once it refuses the square. */
+  protected readonly answer = computed(() => (this.refused() ? null : this.rolls.answer()));
+  /** The line over the buttons of a phone: the refusal, else who the reader sees where the server's preview puts the area,
+   * or near the sphere. */
+  protected readonly seen = computed(() => {
+    if (this.refused()) {
+      return this.refused();
+    }
+    const answer = this.answer();
+    const m = this.data.map;
+    const near = this.sphere();
+    const targets =
+      answer &&
+      m &&
+      tokensOn(near ? answer.nearSquares : answer.squares, {
+        combatants: () => this.combatants().filter((c) => !c.defeated),
+        master: () => this.master,
+        columns: () => m.columns,
+        rows: () => m.rows,
+      });
+    const words = targets && { targets };
+    return seenText(words, this.rolls.asking(), AreaPlacement.POINT, near ? NEAR_FT : 0);
+  });
   /** A square other than where the zone already is, and one the range allows; for the sphere, one it moves to or hits. */
   protected readonly ready = computed(() => {
     const rolled = this.rolled();
@@ -171,7 +200,7 @@ export class ZoneMoveSheet {
       return rolled.ready && !this.preview()?.refused;
     }
     const p = this.preview();
-    return !!p && !p.refused && p.distanceFt > 0;
+    return !!p && !p.refused && p.distanceFt > 0 && !this.refused();
   });
 
   protected readonly spec = computed(() => {
@@ -218,12 +247,11 @@ export class ZoneMoveSheet {
       () => this.close(),
     );
     effect(() => this.sheet.lock(this.busy()));
-    // The combat changed under the sheet: where the sphere stops and whom it hits are asked again for the square picked.
-    const opened = this.revision();
+    // The combat changed under the sheet, or the screen became or stopped being a phone's: the square is asked about again.
     effect(() => {
-      if (this.revision() !== opened) {
-        untracked(() => this.askAgain());
-      }
+      this.revision();
+      this.asks();
+      untracked(() => this.askAgain());
     });
     // The zone ended under the sheet, and what had the focus went with it.
     effect(() => {
@@ -233,25 +261,30 @@ export class ZoneMoveSheet {
     });
   }
 
-  /** A square picked on the map. The sphere asks the server, unless there is nothing to ask about. */
+  /** A square picked on the map: the server is asked about it where it is asked at all, and the last answer is dropped. */
   protected pick(square: Square): void {
     this.picked.set(square);
-    if (this.sphere()) {
+    if (this.asks()) {
       this.error.set('');
-      this.askRoll(square);
     }
+    this.askRoll(square);
   }
 
   private askRoll(square: Square): void {
     const p = this.preview();
-    void this.rolls.ask(p && !p.refused && p.distanceFt > 0 ? square : null);
+    void this.rolls.ask(this.asks() && p && !p.refused && p.distanceFt > 0 ? square : null);
   }
 
   private askAgain(): void {
     const at = this.picked();
-    if (at && this.sphere() && !this.busy()) {
+    if (at && !this.busy()) {
       this.askRoll(at);
     }
+  }
+
+  /** The sphere always asks where it stops; another area only for a phone's line. */
+  private asks(): boolean {
+    return this.sphere() || this.phone();
   }
 
   protected toggle(id: string): void {

@@ -1,6 +1,6 @@
 import { article } from '../format/article';
 
-/** The latest attack that hurt the player's own character, as the server told it to them (`attack_hit`). */
+/** The latest damage that landed on the player's own character, as the server told it to them (`attack_hit`). */
 export interface OwnHit {
   /** The pending damage that was applied, so a hit is announced once. */
   readonly id: string;
@@ -36,8 +36,8 @@ function damageWords(typePt: string): string {
 }
 
 /** The sentence the sheet says for a damage that landed: "A Espada voadora 2 acertou você: 9 de dano cortante.".
- * A hidden attacker is "Alguém": the player is told they were hit, not by what. With no attack roll it names nobody:
- * "Você levou 14 de dano de fogo.". */
+ * An attacker that the player does not see is "Alguém": the player is told they were hit, not by what. With no attack
+ * roll it names nobody: "Você levou 14 de dano de fogo.". */
 export function ownHitOf(hit: AttackHit): OwnHit {
   const a = hit.actorLabel && article(hit.actorLabel);
   const who = hit.actorLabel ? `${a === 'a' ? 'A' : 'O'} ${hit.actorLabel}` : 'Alguém';

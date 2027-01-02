@@ -1059,7 +1059,9 @@ const (
 	// UndoLastAction: the undo would write the "before" over a change made after the action, and lose
 	// it, so nothing is undone. Either a combatant's hit points, temporary hit points, Wild Shape pool or
 	// defeat are not the ones the action left (a correction, a rest or a level change), or the master
-	// corrected a character the action's stored events name (UndoLastAction). `combatant_ids`
+	// corrected a character the action's stored events name (UndoLastAction), or, for the undo of a removal,
+	// something of whoever left changed since (hit points, temporary ones too, exhaustion, a creature's own sheet, an
+	// effect or the Inspiration die held outside the fight) or a sheet is gone. `combatant_ids`
 	// names the combatants that changed; the numbers are never sent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNDO_TARGET_CHANGED EncounterBlockedReason = 126
 	// CharacterService.SetEquipped, by a player in a running combat: the body armor
@@ -6307,6 +6309,7 @@ type UseCreatureActionRequest struct {
 	TargetIds []string `protobuf:"bytes,5,rep,name=target_ids,json=targetIds,proto3" json:"target_ids,omitempty"`
 	// The area on a map, as CastSpellRequest chooses it: a point (sphere, cylinder) or a
 	// direction (cone, line, cube). Neither for an action centered on the creature.
+	// A point is a square of the map.
 	//
 	// Types that are valid to be assigned to Area:
 	//
@@ -15826,9 +15829,9 @@ type ResourceTargets struct {
 	// The feature action, as in rules.v1.Action.key ("feature:lay-on-hands",
 	// "feature:bardic-inspiration-d6").
 	ActionKey string `protobuf:"bytes,1,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
-	// The combatants the caller sees, in turn order: for Lay on Hands the touch's
-	// reach (5 ft, `too_far` beyond it), for Bardic Inspiration the 60 ft of the bard's
-	// voice. The paladin itself is listed for Lay on Hands, the bard never is.
+	// The combatants the caller sees: those on the user's own side first, or, for a feature aimed at enemies, those on the
+	// other side first, each in turn order. Lay on Hands has the touch's reach (5 ft, `too_far` beyond it), Bardic
+	// Inspiration the 60 ft of the bard's voice. The paladin itself is listed first for Lay on Hands, the bard never is.
 	Targets       []*ResourceTarget `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -15942,7 +15945,8 @@ type SpellTargets struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The spell, as in rules.v1.Spell.key.
 	SpellKey string `protobuf:"bytes,1,opt,name=spell_key,json=spellKey,proto3" json:"spell_key,omitempty"`
-	// The combatants the caller sees, in turn order. `too_far` is for the spell's
+	// The combatants the caller sees: for a spell with an attack roll, a saving throw or damage, those on the other side of
+	// the caster first; for any other spell, those on its own side first; each side in turn order. `too_far` is for the spell's
 	// range: Self reaches only the caster (or any target for a spell that comes
 	// out of the caster, such as a cone), Touch 5 ft.
 	Targets []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
@@ -16361,7 +16365,8 @@ type AttackTargets struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The attack, as in rules.v1.Attack.key.
 	AttackKey string `protobuf:"bytes,1,opt,name=attack_key,json=attackKey,proto3" json:"attack_key,omitempty"`
-	// The combatants the caller sees, except the defeated, in turn order. The
+	// The combatants the caller sees, except the defeated: those on the other side of the combatant whose turn options
+	// these are, then those on its own, each in turn order. The
 	// attacker is left out of a weapon attack's list and listed in a spell
 	// attack's (any spell attack): a caster may target itself.
 	Targets []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
@@ -16438,7 +16443,9 @@ type CreatureActionTargets struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The action's key in the stat block, as in UseCreatureActionRequest.action_key.
 	ActionKey string `protobuf:"bytes,1,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
-	// The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`.
+	// The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`. An action
+	// with an attack, a saving throw or damage has the other side of the creature first, any other its own side first; each
+	// side in turn order.
 	Targets       []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -16493,7 +16500,8 @@ type TargetInReach struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CombatantId string                 `protobuf:"bytes,1,opt,name=combatant_id,json=combatantId,proto3" json:"combatant_id,omitempty"`
 	Label       string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	// How hurt it is, as a word: never hit points.
+	// How hurt it is, as a word: never hit points. A player's character has one only at 0 hit points: the word
+	// Combatant.state holds for the caller ("Caído", "Estável", and "Morrendo" for the master only).
 	State CombatantState `protobuf:"varint,3,opt,name=state,proto3,enum=meurpg.play.v1.CombatantState" json:"state,omitempty"`
 	// The distance in feet: the squares between the centres, rounded down, times
 	// 5 ft (RN-21), so a diagonal neighbour is 5 ft away. Unset when either of them
@@ -20774,6 +20782,8 @@ type CastSpellRequest struct {
 	// a grid (see CastSpell and PreviewSpellArea). At most one is set: a point for a
 	// sphere, a cylinder or one cube at a distance, a direction for a cone, a line
 	// and a cube of a Self spell. A sphere or a cylinder that is Self takes neither.
+	// A player's point may be past the edge of the map, from -1,000 to 1,000 on each
+	// side: it comes into being on the near side. The master's point is on the map.
 	//
 	// Types that are valid to be assigned to Area:
 	//
@@ -21427,8 +21437,11 @@ func (x *MetamagicChoice) GetBeyondReach() bool {
 	return false
 }
 
-// SpellOrigin is a square of the grid the caster chose as the point of origin of an
-// area: col 0 to grid_columns - 1 and row 0 to grid_rows - 1, from the top left.
+// SpellOrigin is a square of the grid, counted from the top left: `col` 0 to
+// grid_columns - 1 and `row` 0 to grid_rows - 1 are on the map, any other number,
+// negative too, is past its edge. Each request field that carries one says who may
+// pick past the edge. On a map with the fog of war, what a player is told of an area
+// placed at a point may hold squares past the edge.
 type SpellOrigin struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Col           int32                  `protobuf:"varint,1,opt,name=col,proto3" json:"col,omitempty"`
@@ -21675,7 +21688,8 @@ type MoveSpellZoneRequest struct {
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
 	// The zone (Encounter.zones.id).
 	ZoneId string `protobuf:"bytes,3,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
-	// The new point of origin. Not set without a map.
+	// The new point of origin. Not set without a map. A player's point may be past the edge only on a map with the fog
+	// of war (MoveSpellZone says which squares are refused).
 	Origin *SpellOrigin `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
 	// Makes a retry harmless.
 	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -22046,7 +22060,7 @@ type PreviewSpellZoneMoveRequest struct {
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
 	// The zone (Encounter.zones.id).
 	ZoneId string `protobuf:"bytes,3,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
-	// The square picked.
+	// The square picked, as MoveSpellZoneRequest.origin.
 	Origin *SpellOrigin `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
 	// As MoveSpellZoneRequest.by_caster.
 	ByCaster      bool `protobuf:"varint,5,opt,name=by_caster,json=byCaster,proto3" json:"by_caster,omitempty"`
@@ -22391,7 +22405,7 @@ type PreviewSpellAreaRequest struct {
 	SpellKey string `protobuf:"bytes,4,opt,name=spell_key,json=spellKey,proto3" json:"spell_key,omitempty"`
 	// The slot, as in CastSpellRequest. Unset for a cantrip.
 	Slot *SpellSlot `protobuf:"bytes,5,opt,name=slot,proto3" json:"slot,omitempty"`
-	// Where it is placed: as in CastSpellRequest.
+	// Where it is placed: as in CastSpellRequest, a player's point past the edge of the map included.
 	//
 	// Types that are valid to be assigned to Area:
 	//
@@ -22530,8 +22544,9 @@ func (*PreviewSpellAreaRequest_Direction) isPreviewSpellAreaRequest_Area() {}
 type PreviewSpellAreaResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The point of origin the area really has: the one asked for, or the near side
-	// of a wall for a player's point behind it; for a shape that comes out of the
-	// caster, the square of the caster's space it starts from.
+	// for a player's point behind a wall they know or, on a map without the fog of
+	// war, past the edge; for a shape that comes out of the caster, the square of
+	// the caster's space it starts from.
 	Origin *SpellOrigin `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
 	// The squares inside, in rows from the top.
 	Squares []*SpellOrigin `protobuf:"bytes,2,rep,name=squares,proto3" json:"squares,omitempty"`
@@ -22546,8 +22561,8 @@ type PreviewSpellAreaResponse struct {
 	// area placed at a point, 0 for a spell that comes out of the caster. The screen
 	// dims the squares beyond it.
 	RangeFt int32 `protobuf:"varint,5,opt,name=range_ft,json=rangeFt,proto3" json:"range_ft,omitempty"`
-	// True when the point of origin is not the one asked for (a wall was in the
-	// way).
+	// True when the point of origin is not the one asked for (a wall, or the edge of
+	// a map shown with one, was in the way).
 	Moved bool `protobuf:"varint,6,opt,name=moved,proto3" json:"moved,omitempty"`
 	// The squares of a wall's burning side (Wall of Fire), as SpellZone.burning_squares; empty for any other
 	// spell.

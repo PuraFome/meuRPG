@@ -9,22 +9,15 @@
   margin: 0;
   font-size: var(--mr-font-15);
   line-height: 20px;
+
+  // Two lines before and after the tap, so the map under it stays put.
+  @media (max-width: 767.98px) {
+    min-height: 40px;
+  }
 }
 
 .map {
   min-width: 0;
-}
-
-// A big map zooms in: the box is wider than the screen, so its parent scrolls (the "Mover" page's way); on a phone it is a
-// window, not the whole page.
-.zoomable {
-  position: relative;
-}
-
-.scroller--zoomed {
-  overflow: auto;
-  overscroll-behavior: contain;
-  max-height: 320px;
 }
 
 // The picker's layer over the battle map: no stacking context of its own, so each mark takes its place among the map's (the
@@ -109,12 +102,6 @@
   stroke-dasharray: 5 4;
 }
 
-.am__finger {
-  stroke: var(--mr-map-token-ink);
-  stroke-width: 1.5;
-  stroke-dasharray: 2 3;
-}
-
 // The point of origin: a diamond in the map's garnet with a light rim.
 .am__diamond,
 .am__start,
@@ -137,6 +124,16 @@
 
 .am__diamond {
   transform: translate(-50%, -50%) rotate(45deg);
+}
+
+// The frame of a picked square that holds a creature: the token is read, and the diamond goes to its corner.
+.am__frame {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  border: 3px solid var(--mr-map-accent);
+  box-shadow: 0 0 0 1.5px var(--mr-map-token-surface);
+  pointer-events: none;
 }
 
 // The first square of a straight wall (the center of a ring): its own square outlined in the accent, with a light ring.
@@ -189,10 +186,12 @@
 // The layer that takes the taps and the keys: over the whole map, under nothing.
 .am__app {
   position: absolute;
-  inset: 0;
+  // In a window the taps and the keys reach past the grid, as far as it goes.
+  inset: var(--cm-past, 0);
   z-index: 6;
   cursor: crosshair;
-  touch-action: none;
+  // One finger pans the window, or the page under a map that fits it.
+  touch-action: pan-x pan-y;
 
   &:focus-visible {
     outline: 2px solid var(--mr-focus);
@@ -202,7 +201,6 @@
 
 .am__app--still {
   cursor: default;
-  touch-action: pan-x pan-y;
 }
 
 .mr-legend {

@@ -66,6 +66,8 @@ import { heldToOpen } from './held-to-open';
   host: {
     '[attr.data-encounter-id]': 'encounter()?.id ?? null',
     '[attr.data-encounter-revision]': 'encounter()?.revision ?? null',
+    '[class.full-fight]': 'layout.fight?.full()',
+    '[class.full-fight--cover]': 'layout.fight?.cover()',
   },
 })
 export class CombatView extends CombatViewItemsDirective {
@@ -88,13 +90,13 @@ export class CombatView extends CombatViewItemsDirective {
     effects: this.effectsCount,
     encounter: computed(() => this.encounter() ?? null),
     theatre: computed(() => this.theatre()),
+    runs: computed(() => this.isMaster() && this.active() && !this.signedOut()),
   });
-  /** The answer went to the order: on a small screen the order is its own tab, so it opens first. */
+  /** The answer went to the order: on a small screen its tab opens first; a full fight has none, so tab and focus stay. */
   protected override focusOrder(): void {
-    if (!this.laptop()) {
-      this.layout.phoneTab.set('order');
+    if (this.laptop() || this.layout.openOrder()) {
+      super.focusOrder();
     }
-    super.focusOrder();
   }
 
   constructor() {
@@ -116,7 +118,7 @@ export class CombatView extends CombatViewItemsDirective {
       inject(ElementRef),
       computed(() => this.isMaster() && this.active()),
       this.laptop,
-      computed(() => this.encounter()?.status),
+      computed(() => `${this.encounter()?.status} ${this.layout.fight?.full()}`),
     );
     // The rail's conversation tab is open (and the rail is there): the page counts nothing as unread.
     effect(() => {

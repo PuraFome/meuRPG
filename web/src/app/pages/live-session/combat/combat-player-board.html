@@ -65,6 +65,7 @@
           [locked]="r.waiting()?.title ?? ''"
           [drag]="r.laptop() && !!me.placed"
           [reading]="r.turn.awaiting()"
+          [layers]="r.layers()"
         />
       }
     </app-combat-map-card>

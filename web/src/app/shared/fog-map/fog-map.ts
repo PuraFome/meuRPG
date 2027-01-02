@@ -13,15 +13,23 @@ import { MatIconModule } from '@angular/material/icon';
 import { CharacterKind } from '../../../gen/meurpg/characters/v1/characters_pb';
 import type { MapPoint, MapToken } from '../../../gen/meurpg/maps/v1/maps_pb';
 import { isPinKind } from '../../core/traps/trap-text';
+import { squareAt } from '../../core/combat/combat-grid';
 import { combatantInitial } from '../../core/combat/combat-view';
 import type { FogError, FogStatus } from '../../core/maps/fog-view';
 import { type DoorSquare, hasLayers, type MapLayers, NO_LAYERS } from '../../core/maps/layers';
 import { tokenKey } from '../../core/maps/map-state';
-import { type Vision, Sight, seenCount, tileRects, visionLegend } from '../../core/maps/vision';
+import {
+  type Vision,
+  Sight,
+  fightWindow,
+  seenCount,
+  tileRects,
+  visionLegend,
+} from '../../core/maps/vision';
 import { CombatantToken } from '../combatant-token/combatant-token';
 import { DoorPicks } from '../map-layers/door-picks';
 import { MapLayersLegend } from '../map-layers/map-layers-legend';
-import { centroid, tokenInitial, ViewToken } from '../map-view/map-geometry';
+import { BP_MAX, centroid, tokenInitial, ViewToken } from '../map-view/map-geometry';
 import { type MapMove, MapView } from '../map-view/map-view';
 import { PHONE_QUERY, mediaQuery } from '../map-view/media-query';
 import { MapPins } from '../map-pins/map-pins';
@@ -51,8 +59,8 @@ export interface FogViewer {
  *   read once) with "parte N de M", still stripes where a tile has not come. A tile that arrives later
  *   brings back neither. **The party never vanishes** (docs/design/README.md): its tokens are drawn over a
  *   place still on its way; only an NPC's waits for its tile.
- * - **Tokens:** NPCs first, the viewer's own last, on top. On a phone the map opens at 2x on the party,
- *   and the party's chips (44 px) take the view to a character.
+ * - **Tokens:** NPCs first, the viewer's own last, on top. On a phone a map that is not a window opens at 2x
+ *   on the party, and the party's chips (44 px) take the view to a character.
  * - **Legend:** only the marks this map draws; the fog's states come from the squares (a viewer without
  *   darkvision has no "No escuro, em cinza"), the companion's initial is the companion's own.
  * - **"Você vê" (players):** the character's senses, the light carried, who is in sight, and what grey
@@ -100,7 +108,7 @@ export class FogMap {
   readonly viewer = input<FogViewer | null>(null);
   /** The screen's opening spot: it takes the place of the party's centre, once, and the map stays where the person leaves it. */
   readonly openAt = input<{ xBp: number; yBp: number } | null>(null);
-  /** The party's chips and the "Você vê" card, both for looking: a view that only moves a token leaves them out. */
+  /** The party's chips and the "Você vê" card, both for looking: a view that only moves a token leaves them out, and shows no window. */
   readonly chipsAndCaption = input(true);
   /** The master's own map: hidden tokens and points are drawn (dashed), and the legend names his marks. */
   readonly isMaster = input(false);
@@ -152,6 +160,40 @@ export class FogMap {
     width: this.imageWidth(),
     height: this.imageHeight(),
   }));
+  /** A player's own map with fog: its frame is the screen's, before the vision arrives too. */
+  protected readonly framed = computed(
+    () =>
+      !this.isMaster() &&
+      !this.forCharacter() &&
+      this.tools() &&
+      this.chipsAndCaption() &&
+      this.vision()?.fogEnabled !== false,
+  );
+  /** What that frame shows: the window the fight's map has too. */
+  protected readonly windowed = computed(() => {
+    const vision = this.vision();
+    if (!vision || !this.framed()) {
+      return null;
+    }
+    const squares = this.tokens().map((t) => ({
+      ...squareAt(t.xBp / BP_MAX, t.yBp / BP_MAX, vision.columns, vision.rows),
+      placed: true,
+    }));
+    const known = fightWindow(vision, squares, false);
+    return known && { known, vision };
+  });
+  /** The zoom row: which buttons are off, and what "Ajustar" says. */
+  protected readonly zoom = computed(() => {
+    const view = this.vision() ? this.view() : undefined;
+    const framed = this.framed();
+    return {
+      out: view?.shown.atMin() ?? true,
+      in: view?.shown.atMax() ?? true,
+      fit: !view?.shown.canFit(),
+      label: framed ? 'Ajustar ao que você já viu' : 'Ajustar à tela',
+      word: framed ? 'Ajustar' : '',
+    };
+  });
   protected readonly noLayers = NO_LAYERS;
   protected readonly layerSet = computed(() => this.layers() ?? NO_LAYERS);
 
@@ -228,7 +270,8 @@ export class FogMap {
         Math.min(v.columns - 1, Math.floor((me.xBp / 10000) * v.columns))
       : -1;
     const grey = v.states.some((s, n) => s === Sight.Grey && n !== ownSquare);
-    const shown = { ...l, grey };
+    // A window shows black whatever was seen.
+    const shown = { ...l, grey, unseen: l.unseen || this.framed() };
     // A map with nothing but "Visto" (the master's own) has no shading to explain.
     return shown.dim || shown.grey || shown.remembered || shown.unseen ? shown : null;
   });
@@ -237,7 +280,7 @@ export class FogMap {
     this.viewer()?.own === false ? this.viewer()!.name : 'Você',
   );
   protected readonly ownView = computed(() => this.viewer()?.own !== false);
-  /** The spot a phone opens on: the party, at 2x (the person pans and zooms from there). */
+  /** The spot a phone opens on: the party, at 2x (the person pans and zooms from there). A window does not use it. */
   protected readonly startAt = computed(() => {
     const v = this.vision();
     return this.phone() && v && !this.isMaster() && !this.empty() ? centroid(this.party()) : null;

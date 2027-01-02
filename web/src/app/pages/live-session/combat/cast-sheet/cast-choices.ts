@@ -1,3 +1,4 @@
+import { harmsKind, toldSide } from '../../../../core/combat/target-side';
 import { type Signal, computed, effect, untracked } from '@angular/core';
 
 import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -20,7 +21,7 @@ import {
   toggled,
 } from '../../../../core/combat/cast-flow';
 import type { Square } from '../../../../core/combat/combat-grid';
-import { isPlayer } from '../../../../core/combat/combat-view';
+import { isPlayer, saidName } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { type DistanceRow, withMark } from '../../../../core/combat/reach-mark';
 import type { DistanceList } from '../../../../core/combat/live-distances';
@@ -171,7 +172,13 @@ export class CastChoices {
   readonly beyondLineId: Signal<string>;
   /** A player's choice does not reach: nothing is rolled. */
   readonly refused: Signal<boolean>;
-  readonly targetRows = computed(() => this.targetList().rows);
+  /** The rows; for what harms, the caster's own side last. */
+  readonly targetRows = computed(() => {
+    const rows = this.targetList().rows;
+    const all = this.s.data.state.encounter()?.combatants ?? [];
+    const { casterId, master } = this.s.data;
+    return toldSide(rows, all, casterId, !!master, harmsKind(this.kind())).rows;
+  });
   /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
   readonly reachAsk = computed(() =>
     this.hpArea()
@@ -224,6 +231,9 @@ export class CastChoices {
   readonly metaRows = computed(() => metamagicRows(this.metaOptions, this.s.chosenMeta()));
   readonly metaCost = computed(() => metamagicCost(this.metaOptions, this.s.chosenMeta()));
   readonly metaLine = computed(() => chosenLine(this.metaOptions, this.s.chosenMeta()));
+  readonly saidNames = computed(
+    () => new Map(this.s.data.state.encounter()?.combatants.map((c) => [c.id, saidName(c)])),
+  );
   /** The creatures the options of Metamagic can pick among: the spell's own targets that can be chosen. */
   readonly metaCandidates = computed(() => this.targetRows().filter((t) => !t.blocked));
   /** 1 + the level the spell is cast at (a cantrip is level 0). */
@@ -236,7 +246,7 @@ export class CastChoices {
       !!this.area.flow,
       this.targetRows(),
       this.s.chosen(),
-    ),
+    ).map((r) => ({ ...r, label: this.saidNames().get(r.id) ?? r.label })),
   );
   /** Why "Conjurar" is not ready yet, in words; empty when it is. */
   readonly missing = computed(() =>
