@@ -584,7 +584,8 @@ async function scanXpOutsiderScreens(browser: Browser, colorScheme: 'light' | 'd
     // Created after the fight, so this character was never in it.
     const outsider = await thirdPlayer(browser, { m, campaignId } as TrapTable, toren);
     await outsider.close();
-    await openLive(m, `/campaigns/${campaignId}/session`, 'Combate encerrado', 30_000);
+    await m.goto(`/campaigns/${campaignId}/session`);
+    await m.getByRole('button', { name: /XP do combate ainda não dado/ }).click({ timeout: 30_000 });
     const block = m.getByRole('region', { name: 'Experiência do combate' });
     const box = block.getByRole('checkbox', { name: 'Marcar Toren' });
     await expect(box).not.toBeChecked();
