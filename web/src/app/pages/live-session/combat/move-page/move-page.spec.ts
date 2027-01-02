@@ -128,6 +128,12 @@ function setup(
   return { fixture, el, choose, press, confirmed, jumped, disengaged: () => disengaged };
 }
 
+/** The legend's entries that are seen: "Quadrado escolhido" keeps its room, hidden, before a choice. */
+const named = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll<HTMLElement>('.mr-legend li'))
+    .filter((li) => li.style.visibility !== 'hidden')
+    .map((li) => plain(li.textContent));
+
 describe('MovePage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -149,7 +155,7 @@ describe('MovePage', () => {
     expect(el.querySelectorAll('app-map-layers .sq--wall').length).toBe(1);
     expect(el.querySelectorAll('app-map-layers .sq--terrain').length).toBe(1);
     // The legend names every mark that is drawn, layers first (docs/design/README.md).
-    const legend = Array.from(el.querySelectorAll('.mr-legend li'), (li) => plain(li.textContent));
+    const legend = named(el);
     // The chosen square is named only once there is one.
     expect(legend).toEqual(['Parede', 'Terreno difícil', 'Você alcança', 'Alcance de 9,0 m']);
     expect(plain(el.textContent)).toContain(
@@ -170,7 +176,7 @@ describe('MovePage', () => {
     });
     expect(el.querySelectorAll('app-map-layers .sq--water').length).toBe(1);
     expect(el.querySelectorAll('app-map-layers .sq--climb').length).toBe(2);
-    const legend = Array.from(el.querySelectorAll('.mr-legend li'), (li) => plain(li.textContent));
+    const legend = named(el);
     expect(legend).toEqual([
       'Parede',
       'Terreno difícil',

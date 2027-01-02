@@ -12,6 +12,9 @@
       100dvh - var(--mr-app-bar-height) -
         1px - var(--mr-page-top, 0px) - var(--mr-fight-top, 0px) - var(--mr-session-nav, 0px)
     );
+    // Two lines of what is said; what grows over them takes the rule's line too.
+    --said: 74px;
+    --rule-room: 32px;
     // The page's bottom padding is under the dock, not between it and the tabs.
     margin-bottom: calc(-1 * var(--mr-space-8));
 
@@ -39,6 +42,42 @@
     app-combat-map {
       flex: none;
       margin: 0 auto;
+    }
+
+    // The box keeps its height; what is longer, and the trap's question, grows up and never over the zoom.
+    .move__said {
+      position: relative;
+      display: block;
+      height: var(--said);
+      // The box is the frame of what stands in it.
+      --said-frame: 0;
+    }
+
+    .move:has(.move__rule) .move__said {
+      --rule: var(--rule-room);
+    }
+
+    .move__talk,
+    .move__ask {
+      position: absolute;
+      border: 1px solid var(--mr-line);
+      border-radius: var(--mr-radius-lg);
+      background: var(--mr-surface);
+    }
+
+    .move__talk {
+      inset: auto 0 0;
+      justify-content: safe center;
+      min-height: calc(100% - 2px);
+      max-height: calc(100% + 22px + var(--rule, 0px));
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding-inline: 4px;
+    }
+
+    .move__ask {
+      inset: auto 0 100%;
+      padding: 8px 12px;
     }
   }
 }
@@ -244,7 +283,9 @@
   outline-offset: 1px;
 }
 
-.move__body {
+.move__body,
+.move__said,
+.move__talk {
   display: flex;
   flex-direction: column;
   gap: var(--mr-space-3);
@@ -252,6 +293,7 @@
 
 // Under the map, where the thumb is; on a phone it stays at the foot of the screen while the rest scrolls (E9-05, 320 x 568).
 .move__foot {
+  position: relative;
   margin: var(--mr-space-3) 0 0;
 }
 
@@ -283,6 +325,15 @@
     .move__go {
       --mat-button-filled-horizontal-padding: 2px;
     }
+  }
+
+  :host(.fill) {
+    --said: 56px;
+    --rule-room: 0px;
+  }
+
+  .move__dock--live:has(.move__ask):not(:has(.move__buttons--stack)) app-move-adjust {
+    display: none;
   }
 
   .move__rule,
