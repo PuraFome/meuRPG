@@ -88,6 +88,8 @@ export class GiveCreatureSheet {
   protected readonly maxCr = signal('');
   protected readonly found = signal<readonly CreatureSummary[] | null>(null);
   protected readonly total = signal(0);
+  /** The name the list shown was searched with: what is typed may be ahead of it. */
+  private readonly searched = signal('');
   /** How many creatures the book has in all (the first, unfiltered search). */
   protected readonly catalog = signal(0);
   protected readonly picked = signal<CreatureSummary | null>(null);
@@ -113,10 +115,11 @@ export class GiveCreatureSheet {
       art: true,
     })),
   );
-  /** "2 de 334 · em ordem de nome": how many of the book's creatures pass the filters. */
+  /** "2 de 334 · em ordem de nome": how many of the book's creatures pass the filters. A search by name has another order, and says none. */
   protected readonly count = computed(() => {
     const shown = this.found()?.length ?? 0;
-    const text = `${formatInt(this.total())} de ${formatInt(this.catalog())} · em ordem de nome`;
+    const order = this.searched() ? '' : ' · em ordem de nome';
+    const text = `${formatInt(this.total())} de ${formatInt(this.catalog())}${order}`;
     return shown < this.total() ? `${text} · mostrando as ${formatInt(shown)} primeiras` : text;
   });
   protected readonly goText = computed(() => {
@@ -174,9 +177,10 @@ export class GiveCreatureSheet {
 
   private async search(): Promise<void> {
     const seq = ++this.seq;
+    const query = this.query().trim();
     try {
       const res = await this.client.search(this.data.campaignId, {
-        query: this.query().trim(),
+        query,
         type: this.type(),
         maxCr: this.maxCr(),
         pageSize: 100,
@@ -184,6 +188,7 @@ export class GiveCreatureSheet {
       if (seq !== this.seq) {
         return;
       }
+      this.searched.set(query);
       this.found.set(res.creatures);
       this.total.set(res.total);
       this.catalog.update((n) => Math.max(n, res.total));

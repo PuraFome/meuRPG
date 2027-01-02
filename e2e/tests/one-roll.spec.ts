@@ -21,6 +21,10 @@ for (const width of [390, 1280]) {
       await card.getByRole('button', { name: 'Rolar dano' }).press('Enter');
       await expect(card.getByRole('button', { name: 'Aplicar nos 2' })).toBeVisible();
       await expect(card).toContainText(/Resistência a fogo/);
+      // Rolled, the card is in sight with no scroll of its own, and the master's form waits behind it.
+      await expect(card.getByRole('button', { name: 'Aplicar nos 2' })).toBeInViewport();
+      expect(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+      await expect(m.getByRole('button', { name: 'Rolar ataque' })).toHaveCount(0);
       // One per target: a row's own steps are a list inside it.
       const rows = card.getByRole('list', { name: 'Quem foi pego' }).locator('> li');
       await expect(rows).toHaveCount(2);
@@ -49,6 +53,8 @@ for (const width of [390, 1280]) {
       await expect(card).toHaveCount(0);
       const line = m.locator('app-pending-damages p:focus');
       await expect(line).toContainText('Dano aplicado em');
+      await expect(line).toBeInViewport({ ratio: 1 });
+      expect((await line.boundingBox())!.height).toBeGreaterThan(10);
       for (const name of names) {
         await expect(line).toContainText(name);
       }

@@ -510,8 +510,3 @@ export const SPECIAL_ATTACKS_NOTE =
 /** The same note of a creature in a beast's shape: only the shove is there, as a beast has no free hand to grapple. */
 export const SHOVE_ATTACK_NOTE =
   'Empurrar usa o seu ataque. Com mais de um ataque, você escolhe qual troca.';
-
-/** The note under the attacks of a hidden combatant: the advantage, and that the attack gives the position away for everyone. */
-export function hiddenAttackNote(hidden: string): string {
-  return `Atacar de onde você está ${hidden} dá vantagem ao ataque. Depois do ataque, acertando ou errando, você deixa de estar ${hidden} para todos.`;
-}

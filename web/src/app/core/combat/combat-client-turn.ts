@@ -3,6 +3,7 @@ import {
   type GetCombatHighlightsResponse,
   type ListCombatLogResponse,
   EncounterMode,
+  type CombatantSide,
   type InitiativeCorrection,
   HitRiderChoice,
 } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -54,6 +55,7 @@ export class CombatTurnCalls {
               count: m.count,
               name: m.name ?? '',
               ...(m.hidden === undefined ? {} : { hidden: m.hidden }),
+              ...(m.side === undefined ? {} : { side: m.side }),
             })),
             monsterHitPoints: toHitPoints(extras.monsterHp),
             monstersHidden: extras.monstersHidden ?? true,
@@ -74,6 +76,7 @@ export class CombatTurnCalls {
       readonly name: string;
       readonly hp: MonsterHp;
       readonly hidden: boolean;
+      readonly side?: CombatantSide;
     },
     idempotencyKey: string,
   ): Promise<AddMonstersResult> {
@@ -86,6 +89,7 @@ export class CombatTurnCalls {
       name: add.name,
       hitPoints: toHitPoints(add.hp),
       hidden: add.hidden,
+      ...(add.side === undefined ? {} : { side: add.side }),
     });
     return { encounter: need(res.encounter, 'AddMonsters'), combatantIds: res.combatantIds };
   }

@@ -19,6 +19,8 @@ import { featShotScale } from './feat-options-support';
 import { treasureRoute } from './treasure-support';
 import { expectScreenPasses, open } from './a11y-support';
 import { leaveAnyway } from './leave-support';
+import { toren } from './combat-support';
+import { thirdPlayer, type TrapTable } from './trap-support';
 
 /** A campaign with a full-sheet enemy, created through the API as the
  * master. */
@@ -562,6 +564,50 @@ async function scanXpScreens(browser: Browser, colorScheme: 'light' | 'dark', wi
     await master.close();
     await player.close();
   }
+}
+
+/** "Quem recebe" with a living character that was not in the fight (MR-016): unticked and saying so, then ticked. */
+async function scanXpOutsiderScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const combat = await tableForXpCombat(m, p, `Acessibilidade XP de fora ${Date.now()}`, { experiencePoints: 2600 });
+    campaignId = combat.table.campaignId;
+    await winCombatRPC(m, combat);
+    // Created after the fight, so this character was never in it.
+    const outsider = await thirdPlayer(browser, { m, campaignId } as TrapTable, toren);
+    await outsider.close();
+    await m.goto(`/campaigns/${campaignId}/session`);
+    await m.getByRole('button', { name: /XP do combate ainda não dado/ }).click({ timeout: 30_000 });
+    const block = m.getByRole('region', { name: 'Experiência do combate' });
+    const box = block.getByRole('checkbox', { name: 'Marcar Toren' });
+    await expect(box).not.toBeChecked();
+    await expect(block.getByText('Não lutou neste combate.')).toBeVisible();
+    await expectScreenPasses(m, `Quem recebe, um personagem que não lutou ${where}`);
+    await box.check();
+    await expect(block.getByRole('button', { name: /^Dar 175 XP/ })).toBeVisible();
+    await expectScreenPasses(m, `Quem recebe, quem não lutou marcado ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`quem não lutou, em "Quem recebe", passa no axe e nas conferências de layout no tema ${colorScheme === 'light' ? 'claro, no desktop' : 'escuro, no celular'}`, { tag: ['@a11y', '@MR-016'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanXpOutsiderScreens(browser, colorScheme, width);
+  });
 }
 
 test('as telas de XP passam no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@MR-016'] }, async ({ browser }) => {

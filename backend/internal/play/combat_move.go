@@ -517,7 +517,7 @@ func (s *Service) chooseSquare(ctx context.Context, a *moveAttempt) error {
 		if err != nil {
 			return err
 		}
-		sq, ok := p.Next(spreadOf(a.cs, a.target, true).Side)
+		sq, ok := p.Next(spreadOf(a.cs, a.target, true).Side, a.target.Side == words.SidePartyKey)
 		if !ok {
 			return errNoRoom()
 		}

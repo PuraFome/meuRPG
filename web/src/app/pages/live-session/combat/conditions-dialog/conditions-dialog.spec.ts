@@ -4,12 +4,13 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ConditionsDialog } from './conditions-dialog';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 
 describe('ConditionsDialog', () => {
-  function open() {
-    const before = combatant({ id: 'g', label: 'Goblin', conditions: [] });
+  function open(who: { kind?: CombatantKind; ownerCharacterId?: string } = {}) {
+    const before = combatant({ id: 'g', label: 'Goblin', conditions: [], ...who });
     const poisoned = { ...before, conditions: ['condition:poisoned'] };
     const state = new CombatState();
     state.apply(encounter({ id: 'e1', revision: 1, combatants: [before] }));
@@ -42,6 +43,54 @@ describe('ConditionsDialog', () => {
     expect(note).toContain('velocidade 0');
     expect(note).toContain('vantagem ou desvantagem');
     expect(note).not.toContain('Só rótulos');
+  });
+
+  it('says which conditions only the master and that player read, and marks each of them', () => {
+    const { fixture } = open({ kind: CombatantKind.PLAYER });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.note')?.textContent).toContain(
+      'Os jogadores veem as condições de quem eles veem. As marcadas (Amedrontado, Enfeitiçado, ' +
+        'Envenenado, Exaustão, Invisível e Surdo), só você e o jogador do personagem leem.',
+    );
+    const marked = Array.from(el.querySelectorAll('.cond'))
+      .filter((row) => row.querySelector('.cond__owner'))
+      .map((row) => {
+        const icon = row.querySelector('.cond__owner')!;
+        expect(icon.textContent?.trim()).toBe('visibility_off');
+        expect(icon.getAttribute('aria-hidden')).toBe('true');
+        expect(row.querySelector('.mr-visually-hidden')?.textContent?.trim()).toBe(
+          'só você e o jogador leem',
+        );
+        return row.querySelector('.cond__name')?.textContent?.trim();
+      });
+    expect(marked).toEqual([
+      'Amedrontado',
+      'Enfeitiçado',
+      'Envenenado',
+      'Exaustão',
+      'Invisível',
+      'Surdo',
+    ]);
+  });
+
+  it("says only the master reads the marked ones of an NPC of the master's", () => {
+    const { fixture } = open({ kind: CombatantKind.NPC });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.note')?.textContent).toContain(
+      'Envenenado, Exaustão, Invisível e Surdo), só você lê.',
+    );
+    const said = Array.from(el.querySelectorAll('.cond .mr-visually-hidden'), (s) =>
+      s.textContent?.trim(),
+    );
+    expect(said).toEqual(Array(6).fill('só você lê'));
+  });
+
+  it("keeps the player's words for a player's creature", () => {
+    const { fixture } = open({ kind: CombatantKind.CREATURE, ownerCharacterId: 'c9' });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.note')?.textContent).toContain(
+      'só você e o jogador do personagem leem.',
+    );
   });
 
   const sentKeys = (call: unknown[]) => (call[3] as { keys: string[] }).keys;

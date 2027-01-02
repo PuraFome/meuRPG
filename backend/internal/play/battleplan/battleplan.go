@@ -130,12 +130,12 @@ func Entries(c *rules.Content, in []*playv1.MonsterGroup, unknown func(key strin
 }
 
 // StartsHidden says whether a kind of a started encounter starts hidden from the players: its
-// own switch, else the start's one for all the kinds, else hidden, as any new NPC.
+// own switch, else shown for an ally, else the start's one for all the kinds, else hidden, as any new NPC.
 func StartsHidden(g *playv1.MonsterGroup, forAll *bool) bool {
 	if g.Hidden != nil {
 		return g.GetHidden()
 	}
-	return forAll == nil || *forAll
+	return g.GetSide() != playv1.CombatantSide_COMBATANT_SIDE_PARTY && (forAll == nil || *forAll)
 }
 
 // SummaryOf is a creature as a list row shows it (the bestiary's CreatureSummary).

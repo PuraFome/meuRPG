@@ -33,6 +33,7 @@ import { creatureRefusal, creatureRefusalFor } from '../../../core/combat/comman
 import { textActionWarned, standUpWarned } from './commanded-warned';
 import { CombatViewPartsDirective } from './combat-view-parts';
 import type { RevealAnswer } from './hidden-reveal/hidden-reveal-card';
+import type { Reveal } from './order-list/hidden-band';
 import type { RiderPick } from './hit-rider/hit-rider-card';
 
 /**
@@ -162,7 +163,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract endTab(tab: MineTab): Promise<void>;
   protected abstract settled(): void;
   protected abstract endCombat(): Promise<boolean>;
-  protected abstract reveal(change: { id: string; hidden: boolean }): Promise<boolean>;
+  protected abstract reveal(change: Reveal): Promise<boolean>;
   protected abstract loseConcentration(id: string): Promise<boolean>;
   protected abstract endAid(id: string): Promise<boolean>;
   protected remove(id: string): Promise<boolean> {
@@ -176,7 +177,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract undoMove(): Promise<boolean>;
   protected abstract setSide(change: { id: string; side: CombatantSide }): Promise<boolean>;
   protected abstract setCover(change: { id: string; cover: CoverDegree }): Promise<boolean>;
-  protected abstract place(id: string): Promise<void>;
+  protected abstract place(ids: readonly string[]): Promise<void>;
   protected abstract askFamiliarEyes(): void;
   protected abstract leave(): void;
 
@@ -212,6 +213,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     sunPainting: this.sunPainting,
     mapAim: this.mapAim,
     unplaced: this.unplaced,
+    noRoom: this.placing.noRoom,
+    onBattlePoint: this.onBattlePoint,
     creatureTab: this.creatureTab,
     creatureLocked: this.creatureLocked,
     creaturePending: (id: string) => this.creaturePending(id),
@@ -349,7 +352,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     leaveForm: () => this.leaveForm(),
     stayForm: () => this.stayForm(),
     adjustFor: (id: string) => this.adjustFor(id),
-    reveal: (change: { id: string; hidden: boolean }) => this.reveal(change),
+    reveal: (change: Reveal) => this.reveal(change),
     remove: (id: string) => this.remove(id),
     loseConcentration: (id: string) => this.loseConcentration(id),
     endAid: (id: string) => this.endAid(id),
@@ -363,7 +366,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     setParryAsk: (change: { id: string; ask: boolean }) => this.setParryAsk(change),
     setSunlight: (on: boolean) => this.setSunlight(on),
     endCombat: () => this.endCombat(),
-    place: (id: string) => this.place(id),
+    place: (ids: readonly string[]) => this.place(ids),
     counted: (n: number) => this.effectsCount.set(n),
     begin: () => this.begin(),
     leave: () => this.leave(),

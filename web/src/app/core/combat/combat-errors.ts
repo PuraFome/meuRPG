@@ -148,7 +148,7 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
     'Não dá para passar por aí: há uma parede ou outra criatura no caminho.',
   ],
   [EncounterBlockedReason.WALL_ON_SQUARE, 'Esse quadrado é uma parede: ninguém fica dentro dele.'],
-  [EncounterBlockedReason.NO_FREE_SQUARE, 'Não há quadrado livre longe dos jogadores neste mapa.'],
+  [EncounterBlockedReason.NO_FREE_SQUARE, 'Não há quadrado livre neste mapa.'],
   [EncounterBlockedReason.SPACE_OFF_MAP, 'Não cabe aqui: a criatura passa da borda do mapa.'],
   [EncounterBlockedReason.TARGET_DEAD, 'Não dá para curar quem já morreu.'],
   [EncounterBlockedReason.ENEMY_IN_THE_WAY, 'Um inimigo está no caminho.'],

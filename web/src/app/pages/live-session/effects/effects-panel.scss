@@ -101,6 +101,14 @@
   overflow-wrap: anywhere;
 }
 
+// "Vela ligou", under the name of a state its player turned on.
+.fx__on {
+  margin: 0;
+  font-size: var(--mr-font-15);
+  color: var(--mr-ink-muted);
+  overflow-wrap: anywhere;
+}
+
 .fx__who,
 .fx__origin {
   display: none;
@@ -393,6 +401,11 @@
     font-size: var(--mr-font-15);
   }
 
+  // A state has no target column of its own: who turned it on takes that one and the origin's.
+  .fx__on {
+    grid-column: 2 / span 2;
+  }
+
   .fx__origin {
     color: var(--mr-ink-muted);
   }
@@ -515,6 +528,12 @@
 
   .fx__end {
     grid-area: end;
+  }
+
+  .fx__on {
+    grid-area: who;
+    font-size: var(--mr-font-14);
+    line-height: 19px;
   }
 
   .fx__see {

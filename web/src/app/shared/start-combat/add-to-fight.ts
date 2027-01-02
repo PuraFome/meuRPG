@@ -6,7 +6,7 @@ import type { JoinSpec, MonsterHp } from '../../core/combat/combat-client-types'
 import { encounterBlocked } from '../../core/combat/combat-errors';
 import { newKey } from '../../core/connect/idempotency';
 import { namesList } from '../../core/effects/effects-text';
-import type { MonsterKind } from './monster-kinds';
+import { type MonsterKind, allySide, kindHidden } from './monster-kinds';
 
 /** No answer from the server: the call may have been made, so it is repeated as it was. */
 const NO_ANSWER: readonly Code[] = [
@@ -133,7 +133,14 @@ export class FightAdder {
   }
 
   private monsterCall(m: MonsterKind, a: Addition): Call {
-    const add = { creatureKey: m.key, count: m.count, name: '', hp: a.hp, hidden: m.hidden };
+    const add = {
+      creatureKey: m.key,
+      count: m.count,
+      name: '',
+      hp: a.hp,
+      hidden: kindHidden(m),
+      ...allySide(m.ally),
+    };
     const key = newKey();
     return async (on) => {
       const made = await this.combat.turn.addMonsters(this.campaignId, this.encounterId, add, key);

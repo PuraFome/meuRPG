@@ -22,7 +22,7 @@ The code is in `backend/internal/progression`.
 
 | Mode | The total | Accepted by |
 | --- | --- | --- |
-| `ENEMIES` | The sum of `xp_value` of the defeated NPCs of an **ended** combat; one award per combat unless undone | Enemies campaigns |
+| `ENEMIES` | The sum of `xp_value` of the defeated NPCs that are not on the party's side, in an **ended** combat; one award per combat unless undone | Enemies campaigns |
 | `GOLD` | 1 XP per gp | Gold campaigns |
 | `MANUAL` | The number the master typed | Enemies and gold campaigns |
 

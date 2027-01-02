@@ -24,6 +24,7 @@ import {
   partEconomy,
   turnMembers,
 } from '../../../../core/combat/joint-turn';
+import { turnOf } from '../../../../core/combat/turn-options-state';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
 import { MasterHides } from '../contest-master/master-hides';
@@ -84,28 +85,29 @@ export class JointCard {
   protected readonly live = computed(() => this.missing() || this.passedTo());
 
   constructor() {
-    // When the joint turn is over, the line says who has the turn now; it goes when that turn is over too.
+    // When the joint turn passes, the line says who has the turn now; it goes when that turn is over too. A group that loses
+    // a member has not passed its turn (`turnOf`).
     let wasJoint = false;
     let announced = '';
+    let turn = '';
     effect(() => {
       const joint = this.joint();
       const e = this.encounter();
       untracked(() => {
-        const key = `${e.round}:${turnMembers(e)
-          .map((m) => m.id)
-          .join(',')}`;
+        const before = turn;
+        turn = turnOf(e, before);
         if (joint) {
           wasJoint = true;
           announced = '';
           this.passedTo.set('');
-        } else if (wasJoint) {
+        } else if (wasJoint && turn !== before) {
           wasJoint = false;
           const next = turnMembers(e);
-          announced = next.length > 0 ? key : '';
+          announced = next.length > 0 ? turn : '';
           this.passedTo.set(
             next.length > 0 ? `A vez passou para ${listNames(next.map((m) => m.label))}` : '',
           );
-        } else if (announced !== key) {
+        } else if (announced !== turn) {
           announced = '';
           this.passedTo.set('');
         }

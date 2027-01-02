@@ -4,12 +4,22 @@ import type { Encounter, GetTurnOptionsResponse } from '../../../gen/meurpg/play
 import type { CombatClient } from './combat-client';
 import { askAgain, OptionsReads } from './options-reads';
 
-/** The turn the options are asked in: the round and who is on turn (in a joint turn, the group). */
+/**
+ * The turn the options are asked in: the round and who is on turn (in a joint turn, the group). Inside a round nobody takes
+ * two turns, so it is still the turn of `previous` while a member of that one is on turn: one that falls, or comes back by an
+ * undo, starts no other turn. Whoever keeps a key passes it.
+ */
 export function turnOf(
   e: Pick<Encounter, 'round' | 'currentCombatantId' | 'turnGroupIds'>,
+  previous = '',
 ): string {
-  const who = e.turnGroupIds.length > 1 ? [...e.turnGroupIds].sort().join() : e.currentCombatantId;
-  return `${e.round}:${who}`;
+  const ids = e.turnGroupIds.length > 0 ? e.turnGroupIds : [e.currentCombatantId].filter(Boolean);
+  const [round, before = ''] = previous.split(':');
+  const held = before.split(',');
+  if (round === `${e.round}` && ids.some((id) => held.includes(id))) {
+    return previous;
+  }
+  return `${e.round}:${[...ids].sort().join()}`;
 }
 
 /** What the last answer listed of the fight's damages, and whom it was asked for. */

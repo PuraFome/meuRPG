@@ -220,6 +220,7 @@ for (const width of [390, 1280]) {
       const card = m.getByRole('region', { name: /^(Ações do|Vez do) Capitão Goblin$/ });
       await card.getByRole('combobox', { name: 'Alvo' }).click();
       await m.getByRole('option', { name: /Pensantus/ }).click();
+      await card.getByRole('button', { name: /^Como rolar o d20/ }).click();
       await card.getByRole('radiogroup', { name: 'Como rolar o d20' }).getByText('Vantagem', { exact: true }).click();
       await card.getByLabel('Motivo').fill('Terreno alto');
       await card.getByRole('button', { name: 'Digitar o resultado' }).click();

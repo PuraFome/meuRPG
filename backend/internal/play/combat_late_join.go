@@ -143,9 +143,9 @@ func initiativeRows(cs []playdb.Combatant) []latejoin.Row {
 
 // lateInitiative ends an initiative rolled in a running fight: it gives the turn when nobody had it, and keeps in the
 // event who came and, when no turn started, what the undo needs. late is nil at the setup.
-func lateInitiative(ctx context.Context, c *combatTx, late *latejoin.Roll, ev map[string]any, started *bool) (map[string]any, error) {
+func lateInitiative(ctx context.Context, c *combatTx, id string, late *latejoin.Roll, ev map[string]any, started *bool) (map[string]any, error) {
 	if late == nil {
-		return ev, nil
+		return c.stampList(ctx, ev, "", id)
 	}
 	var err error
 	if *started, err = startWaitingTurn(ctx, c); err != nil {
@@ -162,7 +162,7 @@ func lateInitiative(ctx context.Context, c *combatTx, late *latejoin.Roll, ev ma
 		}
 	}
 	late.Store(ev, c.enc.Round, *started)
-	return ev, nil
+	return c.stampList(ctx, ev, "", id)
 }
 
 // inTurnsRow is a combatant as latejoin.InTurns reads it: its id and whether it is on turn.

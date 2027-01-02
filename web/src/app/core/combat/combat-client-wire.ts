@@ -78,7 +78,8 @@ export function toHitPoints(hp: MonsterHp | undefined): MonsterHitPoints {
 }
 
 export function toParticipant(spec: JoinSpec): MessageInitShape<typeof ParticipantSchema> {
-  return { characterId: spec.characterId, count: spec.count ?? 1, hidden: spec.hidden };
+  const { characterId, count = 1, hidden, side } = spec;
+  return { characterId, count, hidden, ...(side === undefined ? {} : { side }) };
 }
 
 /** The answer of `RollAttack`, and the attack of `AnswerHeldRoll`: a held roll has the d20 in its question and no

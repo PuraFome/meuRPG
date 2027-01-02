@@ -28,6 +28,7 @@
   [deathDismissed]="r.deaths.later()"
   (askDeath)="r.deaths.askAgain($event)"
   (reveal)="r.reveal($event)"
+  (band)="r.reveal($event)"
   (remove)="r.remove($event)"
   (endConcentration)="r.loseConcentration($event)"
   (endAid)="r.endAid($event)"

@@ -19,12 +19,13 @@ import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import {
   REFUSAL_MAX,
+  appliedStealthSaid,
   applyLabel,
   notNoticing,
   observerRows,
 } from '../../../../core/combat/contest-master';
 import type { ContestState } from '../../../../core/combat/contest-state';
-import { hiddenWord, pronoun } from '../../../../core/combat/contest-view';
+import { pronoun } from '../../../../core/combat/contest-view';
 import { ActionKey } from '../../../../core/connect/idempotency';
 
 let nextId = 0;
@@ -33,7 +34,7 @@ let nextId = 0;
  * "Brisa tenta se esconder: Furtividade 19" (W7-X, board W7-Xc 8, the master's side): the Hide that waits for him. The total
  * against the passive Perception of each creature that could see the hider (his only: the hider reads "Você está escondida" and
  * nothing more, RN-10 and RN-20), a "Vê claramente" key on each row for the cover the app does not see, and the decision:
- * "Aplicar: escondida (3 não notam)" (one state per creature) or "Recusar: não há onde se esconder" with a one-sentence reason
+ * "Aplicar Furtividade (3 não notam)" (one state per creature) or "Recusar: não há onde se esconder" with a one-sentence reason
  * the hider reads. A tie keeps the creature noticed (the app's reading). Answers with `ResolveHide`; the key is made once.
  */
 @Component({
@@ -149,7 +150,7 @@ export class HideMasterCard {
   });
   protected readonly rows = computed(() => observerRows(this.encounter(), this.attempt()));
   protected readonly applyText = computed(() =>
-    applyLabel(hiddenWord(this.hiderLabel()), notNoticing(this.rows(), this.clearly())),
+    applyLabel(notNoticing(this.rows(), this.clearly())),
   );
 
   protected refuse(): void {
@@ -188,6 +189,7 @@ export class HideMasterCard {
       refusal: refuse ? this.reason().trim() : '',
       seesClearlyIds: refuse ? [] : [...this.clearly()].sort(),
     };
+    const unaware = notNoticing(this.rows(), this.clearly());
     this.busy.set(true);
     this.error.set('');
     try {
@@ -202,7 +204,7 @@ export class HideMasterCard {
       this.said.emit(
         refuse
           ? `Esconderijo de ${this.hiderLabel()} recusado.`
-          : `${this.hiderLabel()} está ${hiddenWord(this.hiderLabel())}.`,
+          : appliedStealthSaid(this.hiderLabel(), unaware),
       );
     } catch (err) {
       this.error.set(combatErrorMessage(err, 'decidir o esconderijo'));

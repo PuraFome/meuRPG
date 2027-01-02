@@ -31,6 +31,19 @@ export const CONDITIONS: readonly ConditionInfo[] = [
   { key: 'condition:deafened', name: 'Surdo' },
 ];
 
+/**
+ * The conditions of a combatant that only the master and its player read; the others at the table are told nothing of
+ * them (RN-20). The effects content says which (`visibility: "owner"`).
+ */
+export const OWNER_ONLY_CONDITIONS: readonly string[] = [
+  'condition:charmed',
+  'condition:deafened',
+  'condition:exhaustion',
+  'condition:frightened',
+  'condition:invisible',
+  'condition:poisoned',
+];
+
 /** The conditions that take every action and reaction from a combatant (SRD 5.1, Conditions: Incapacitated and what includes it). */
 const INCAPACITATING = [
   'condition:incapacitated',

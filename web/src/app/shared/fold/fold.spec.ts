@@ -107,4 +107,15 @@ describe('Fold', () => {
     fixture.detectChanges();
     expect(body.hidden).toBe(false);
   });
+
+  it('keeps the note in the header when it is a plain title, whether it started so or turned so', () => {
+    const plain = setup({ foldable: false });
+    expect(plain.el.querySelector('.mr-fold__note')?.textContent?.trim()).toBe('Só você vê');
+
+    const { fixture, el } = setup();
+    fixture.componentInstance.foldable = false;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(el.querySelector('.mr-fold__note')?.textContent?.trim()).toBe('Só você vê');
+  });
 });

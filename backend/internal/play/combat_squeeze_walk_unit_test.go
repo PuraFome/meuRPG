@@ -126,7 +126,7 @@ func TestSpaceSqueezeIsNeverChosenByATeleportOrAPlacement(t *testing.T) {
 		t.Error("the corridor is room for a teleport")
 	}
 	p := newPlacement(walledRows(0, 11, 1, 3, 5, 7, 9, 11), nil, nil)
-	if sq, ok := p.Next(2); ok {
+	if sq, ok := p.Next(2, false); ok {
 		t.Errorf("placement chose %v in corridors one square wide", sq)
 	}
 }

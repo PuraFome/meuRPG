@@ -95,6 +95,31 @@ describe("JointCard (the master's)", () => {
     );
   });
 
+  it('says nothing passed when a member falls, and says it when the turn does', () => {
+    const fixture = TestBed.createComponent(JointCard);
+    fixture.componentRef.setInput('encounter', joint);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const live = () => el.querySelector('[role="status"]')?.textContent;
+    const down = combatant({ id: 't', label: 'Toren', kind: P, initiative: 19, defeated: true });
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({ combatants: [brisa, down], turnGroupIds: ['b'], currentCombatantId: 'b' }),
+    );
+    fixture.detectChanges();
+    expect(live()).toBe('');
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [brisa, down, combatant({ id: 'c', label: 'Capitão Goblin' })],
+        turnGroupIds: ['c'],
+        currentCombatantId: 'c',
+      }),
+    );
+    fixture.detectChanges();
+    expect(live()).toBe('A vez passou para Capitão Goblin');
+  });
+
   it('drops "A vez passou para" once the turn it announced is over', () => {
     const fixture = TestBed.createComponent(JointCard);
     fixture.componentRef.setInput('encounter', joint);

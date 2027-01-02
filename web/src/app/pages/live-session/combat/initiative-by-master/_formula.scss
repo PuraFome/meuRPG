@@ -10,7 +10,7 @@
   line-height: 28px;
 }
 
-// The buttons of a row of the setup's list: they wrap, and on a wide list share one line.
+// The buttons of a row of the setup's list: they wrap onto another line when they do not fit one.
 @mixin actions {
   display: flex;
   grid-area: actions;
@@ -21,11 +21,6 @@
 
   @container (min-width: 600px) {
     justify-content: flex-end;
-  }
-
-  @container (min-width: 760px) {
-    flex-wrap: nowrap;
-    white-space: nowrap;
   }
 
   .mat-mdc-outlined-button {

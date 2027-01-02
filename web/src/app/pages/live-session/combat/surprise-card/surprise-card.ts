@@ -25,7 +25,7 @@ let nextId = 0;
 /**
  * "Quem está surpreso?" (W7-X, board W7-Xc 11, the master's side; SRD 5.1, Surprise): in the combat's setup, before "Começar o combate",
  * the app compares the Stealth of each creature that hides with the passive Perception of every creature (`GetSurpriseSuggestion`:
- * "Percepção passiva 9 · Furtividade de Brisa 19 vence") and the master decides: "Surpreso" on any creature, player characters
+ * "Percepção passiva 9. Não nota ninguém: a Furtividade de todos é maior.") and the master decides: "Surpreso" on any creature, player characters
  * included, one by one (`SetSurprised`; a surprised creature does not move, act, take a bonus action or react until its first turn
  * ends: the bonus action is the app's reading). "Marcar os sugeridos" marks the app's suggestion in one go; nothing is marked until the
  * master says so. The player reads only their own state. It reads the suggestion again after each mark.

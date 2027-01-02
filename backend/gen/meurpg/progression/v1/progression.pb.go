@@ -33,7 +33,8 @@ type XPAwardMode int32
 
 const (
 	XPAwardMode_XP_AWARD_MODE_UNSPECIFIED XPAwardMode = 0
-	// The XP of the defeated NPCs of an ended combat.
+	// The XP of the defeated NPCs of an ended combat that are not on the party's
+	// side.
 	XPAwardMode_XP_AWARD_MODE_ENEMIES XPAwardMode = 1
 	// 1 XP per gold piece the group found.
 	XPAwardMode_XP_AWARD_MODE_GOLD XPAwardMode = 2

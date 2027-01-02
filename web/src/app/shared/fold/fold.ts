@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 
 let nextId = 0;
@@ -14,7 +15,7 @@ const DEFAULT_LEVEL = 3;
  */
 @Component({
   selector: 'app-fold',
-  imports: [MatIconModule],
+  imports: [MatIconModule, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'mr-panel mr-panel--fold',
@@ -44,16 +45,18 @@ const DEFAULT_LEVEL = 3;
           }
           <ng-content select="[foldMark]" />
           <span class="mr-fold__title">{{ title() }}</span>
-          <span class="mr-fold__note"><ng-content select="[foldNote]" /></span>
+          <span class="mr-fold__note"><ng-container [ngTemplateOutlet]="note" /></span>
           @if (chevron() === 'end') {
             <mat-icon aria-hidden="true">{{ open() ? 'expand_less' : 'expand_more' }}</mat-icon>
           }
         </button>
       } @else {
         <span class="mr-fold__title">{{ title() }}</span>
-        <span class="mr-fold__note"><ng-content select="[foldNote]" /></span>
+        <span class="mr-fold__note"><ng-container [ngTemplateOutlet]="note" /></span>
       }
     </div>
+    <!-- One outlet for the note: a second ng-content of the same words would take nothing. -->
+    <ng-template #note><ng-content select="[foldNote]" /></ng-template>
     @if (keep() || open() || !foldable()) {
       <div class="mr-fold__body" [id]="id + '-body'" [hidden]="foldable() && !open()">
         <ng-content />

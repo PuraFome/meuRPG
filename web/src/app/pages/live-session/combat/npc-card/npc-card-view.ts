@@ -178,15 +178,21 @@ function resultWord(roll: AttackRoll, stopped: boolean, shield: string): string 
   return stopped ? `Errou: o ${shield} segurou` : outcomeWord(roll.outcome);
 }
 
-/** The armor class the roll was compared with ("contra CA 18 do Toren"), or `''` when the server sent none. */
+/** The armor class the roll was compared with last, when it can be said: a miss a reaction stopped says it only when it
+ * is the one the reaction raised. */
+function comparedWith(roll: AttackRoll, stopped: boolean | number): number | undefined {
+  const ac = typeof stopped === 'number' ? stopped : roll.targetArmorClass;
+  return stopped === false || classRaised(ac, roll.d20?.total) ? ac : undefined;
+}
+
+/** "contra CA 18 do Toren", or `''` when there is no class to say. */
 function againstText(
   roll: AttackRoll,
   target: Combatant | undefined,
   stopped: boolean | number,
 ): string {
-  const ac = typeof stopped === 'number' ? stopped : roll.targetArmorClass;
-  // A miss a reaction stopped says the class only when it is the one the reaction raised.
-  if (ac === undefined || (stopped !== false && !classRaised(ac, roll.d20?.total))) {
+  const ac = comparedWith(roll, stopped);
+  if (ac === undefined) {
     return '';
   }
   const label = target?.label ?? '';
@@ -222,6 +228,35 @@ function verdictOf(roll: AttackRoll, stopped: boolean, shield: string, destroyed
     : { word, icon: 'close', tone: 'miss' };
 }
 
+/** Whether the roll reached its target: a reaction that holds it or a Escudo that stopped it did not. */
+function landed(roll: AttackRoll, stopped: boolean): boolean {
+  return !roll.heldForReaction && !stopped && isHit(roll.outcome);
+}
+
+/** The d20 as the result box says it. */
+function dieOf({ d20 }: AttackRoll) {
+  return {
+    total: d20?.total ?? 0,
+    formula: d20 ? rollFormula(d20) : '',
+    physical: d20?.physical ?? false,
+  };
+}
+
+type Verdict = ReturnType<typeof verdictOf>;
+
+/** The roll in the card's line: "19, acertou.", "9, errou contra CA 14." or, stopped by a reaction that raised the class,
+ * "18, errou: o Escudo Arcano segurou (CA 20).". */
+function saidOf(
+  roll: AttackRoll,
+  { word, tone }: Verdict,
+  stopped: boolean | number,
+  struck = false,
+): string {
+  const ac = tone === 'hit' || struck ? undefined : comparedWith(roll, stopped);
+  const against = ac === undefined ? '' : stopped === false ? ` contra CA ${ac}` : ` (CA ${ac})`;
+  return `${roll.d20?.total ?? 0}, ${word.charAt(0).toLowerCase()}${word.slice(1)}${against}.`;
+}
+
 /** The roll with the class the log has for it (the one it was compared with last), and what stopped it. */
 function asLogged(sent: AttackRoll, logged: LoggedStop) {
   if (typeof logged !== 'object') {
@@ -247,16 +282,16 @@ export function resultOf(
   const attack = attacks.find((a) => a.key === roll.attackKey);
   const target = e.combatants.find((c) => c.id === roll.targetId);
   const duplicate = duplicateOf(roll);
+  const verdict = verdictOf(roll, !!stopped, shield, !!duplicate?.destroyed);
   return {
     duplicate,
-    ...verdictOf(roll, !!stopped, shield, !!duplicate?.destroyed),
+    ...verdict,
+    said: saidOf(roll, verdict, stopped, duplicate?.struck),
     held: roll.heldForReaction,
-    hit: !roll.heldForReaction && !stopped && isHit(roll.outcome),
+    hit: landed(roll, !!stopped),
     // The head of the block (C7-02): "Cimitarra em Brisa".
     head: attack && target ? `${attackName(attack)} em ${target.label}` : '',
-    total: roll.d20?.total ?? 0,
-    formula: roll.d20 ? rollFormula(roll.d20) : '',
-    physical: roll.d20?.physical ?? false,
+    ...dieOf(roll),
     // A duplicate's armor class is nobody's to read.
     against: duplicate?.struck ? '' : againstText(roll, target, stopped),
   };

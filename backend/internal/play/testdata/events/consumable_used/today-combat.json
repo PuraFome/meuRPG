@@ -1189,6 +1189,7 @@
     "name_hash": "x",
     "rolled": true,
     "hidden": true,
+    "ally": true,
     "items": [
       {
         "id": "x",

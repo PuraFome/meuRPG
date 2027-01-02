@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/seat"
@@ -49,6 +50,31 @@ func groupRuns(cs []playdb.Combatant) [][]playdb.Combatant {
 	return out
 }
 
+// playerGroups are the groups of two or more that a player is told of before any of them is on turn, as lists of IDs in
+// the order: npcOnly, the NPCs that take one turn, to name them by a plural; shared, the ones that hold the party, to show
+// who acts together (RN-20). The runs come from the whole order, so a hidden or defeated combatant in between never makes
+// two groups one; only then is each run filtered for the viewer, without the defeated and the creatures that act with
+// their owner's bonus action. The master's copy has neither: the totals are there.
+func (d *encounterData) playerGroups(v combatViewer) (npcOnly, shared []*playv1.NpcGroup) {
+	if v.master || d.enc.Status != statusActive {
+		return nil, nil
+	}
+	for _, run := range groupRuns(d.cs) {
+		seen := slices.DeleteFunc(slices.Clone(run), func(c playdb.Combatant) bool { return c.Defeated || c.ActsOnOwnerBonus || !v.sees(c) })
+		if len(seen) <= 1 {
+			continue
+		}
+		group := &playv1.NpcGroup{CombatantIds: idsOf(seen)}
+		switch {
+		case slices.ContainsFunc(seen, inParty):
+			shared = append(shared, group)
+		case !slices.ContainsFunc(run, inParty):
+			npcOnly = append(npcOnly, group)
+		}
+	}
+	return npcOnly, shared
+}
+
 // livingIDs are the IDs of the group's members that can take the turn: not
 // defeated, not skip (the one that is leaving), not a commanded creature, which starts
 // with its owner, and with an initiative. One that came into a running fight and has not
@@ -61,6 +87,11 @@ func livingIDs(group []playdb.Combatant, skip string) []string {
 		}
 	}
 	return ids
+}
+
+// sharedIDs are the group's IDs as the turn is told: a defeated member has left it, but for current (see firstActing).
+func sharedIDs(group []playdb.Combatant, current string) []string {
+	return idsOf(slices.DeleteFunc(slices.Clone(group), func(c playdb.Combatant) bool { return c.Defeated && c.ID != current }))
 }
 
 // nextTurnGroup says who takes the turn after the group that holds current:

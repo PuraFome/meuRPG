@@ -338,7 +338,7 @@ var deltaSafeKinds = map[string]bool{
 // sinceSeqOf is the number the log is filtered by: sinceSeq, or 0 (the whole log) when an event after it may have changed an
 // entry the app holds. The master hears of every such event. A player hears only of what they may see, so the answer tells them
 // nothing a secret or unseen write did:
-//   - an event the player does not hear of (Secret, or off the fog's list) is ignored, but for a removal (the next but one);
+//   - an event the player does not hear of (Secret, or off the fog's list) is ignored, but for a removal, show or hide (below);
 //   - an undo counts only when the action it took back is one the player may see (not Secret, seen), not when the undo itself is;
 //   - a combatant toggle (shown, hidden, summoned, dismissed, removed) counts only when the combatant is in a line the player holds:
 //     one at or below sinceSeq that is not Secret, not the master's alone and seen. Lines that stay secret stay invisible after a
@@ -392,7 +392,7 @@ func changesHeldView(e playdb.ListEncounterEventsRow, sinceSeq int64, v combatVi
 	switch {
 	case e.Kind == eventActionUndone:
 		return undoneMaySeen(ev, v, events)
-	case e.Kind != eventCombatantRemoved && !ev.heardBy(v):
+	case e.Kind != eventCombatantRemoved && e.Kind != eventCombatantHiddenSet && !ev.heardBy(v):
 		return false
 	case e.Kind == eventCombatantsAdded && addedAllHidden(ev, e.Payload), e.Kind == eventCombatantRemoved && ev.NowHidden:
 		return false // added all hidden, or taken away while hidden: no player has a view to change

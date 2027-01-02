@@ -20,7 +20,6 @@ import {
   orderItems,
 } from '../../../../core/combat/joint-turn';
 import { commandedLine, withCommanded } from '../../../../core/combat/commanded';
-import { orderWithoutCommanded } from '../../../../core/combat/order-rows';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { combatPool } from '../../../../core/combat/form-pool';
 import { labelTags } from '../../../../core/effects/effects';
@@ -132,7 +131,7 @@ export class OrderColumn {
     return isCreature(c);
   }
 
-  /** Boxes only for groups that hold a player's character (RN-20). */
+  /** Boxes only for groups that hold the party, a character or one of its creatures (RN-20). */
   protected readonly items = computed(() => orderItems(this.encounter(), false));
   private readonly joint = computed(() => jointTurn(this.encounter()));
 
@@ -140,9 +139,14 @@ export class OrderColumn {
     return !this.joint() && c.id === this.encounter().currentCombatantId;
   }
 
-  /** Its place in the whole order, from 1. */
+  /** The rows that carry a number, as drawn: a box keeps its members together, and what fell comes after it. */
+  private readonly drawn = computed(() =>
+    this.items().flatMap((i) => (i.kind === 'group' ? i.members : [i.combatant])),
+  );
+
+  /** Its place in the column, from 1. */
   protected number(c: Combatant): number {
-    return orderWithoutCommanded(this.encounter()).indexOf(c) + 1;
+    return this.drawn().indexOf(c) + 1;
   }
 
   protected readonly withCommanded = withCommanded;

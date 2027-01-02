@@ -11,8 +11,8 @@ import { TableRulesClient } from '../../core/campaigns/table-rules';
 import { CombatClient } from '../../core/combat/combat-client';
 import { encounter } from '../../core/combat/combat-testing';
 import { CreaturesClient } from '../../core/creatures/creatures-client';
-import { FakeCreaturesClient } from '../../core/creatures/creatures-testing';
-import { BANDIT } from '../../core/encounters/encounters-testing';
+import { FakeCreaturesClient, flat } from '../../core/creatures/creatures-testing';
+import { BANDIT, GOBLIN } from '../../core/encounters/encounters-testing';
 import { RosterClient } from '../../core/maps/roster-client';
 import { CreaturePick } from '../creature-pick/creature-pick';
 import { StartCombatDialog, type StartCombatData } from './start-combat-dialog';
@@ -136,6 +136,19 @@ describe('StartCombatDialog: monsters picked from the bestiary in place', () => 
       monsters: [{ creatureKey: 'monster:bandit', count: 1, name: '', hidden: true }],
       monsterHp: 'average',
     });
+  });
+
+  it('counts the picked creatures in "NPCs da campanha": none, one, several', async () => {
+    const { el, settle, pick } = await setup();
+    const count = () => flat(el.querySelector('#npcs-title + .sec__count'));
+    expect(count()).toContain('0 NPCs no combate');
+    pick().picked.emit(BANDIT);
+    await settle();
+    expect(count()).toContain('1 NPC no combate');
+    pick().picked.emit(BANDIT);
+    pick().picked.emit(GOBLIN);
+    await settle();
+    expect(count()).toContain('3 NPCs no combate');
   });
 
   it('a monster alone is enough to start, even with the whole party unchecked; at 0 it is out', async () => {

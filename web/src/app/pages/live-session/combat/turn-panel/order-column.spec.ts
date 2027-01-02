@@ -251,4 +251,26 @@ describe('OrderColumn', () => {
     const row = (fixture.nativeElement as HTMLElement).querySelector('.row__word');
     expect(row?.textContent?.trim()).toBe('Ileso');
   });
+
+  it('numbers the rows as it draws them, a member that fell after its box', () => {
+    const fixture = TestBed.createComponent(OrderColumn);
+    const pc = (id: string, label: string) =>
+      combatant({ id, label, kind: CombatantKind.PLAYER, initiative: 10 });
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          pc('brisa', 'Brisa'),
+          combatant({ id: 'cap', label: 'Capitão Goblin', initiative: 10, defeated: true }),
+          pc('toren', 'Toren'),
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const numbers = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.row__n'),
+      (n) => n.textContent?.trim(),
+    );
+    expect(numbers).toEqual(['1', '2', '3']);
+  });
 });
