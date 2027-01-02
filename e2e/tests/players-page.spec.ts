@@ -1,7 +1,7 @@
 import { expect, type Browser } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { adjustVitalsRPC, passTurnsToAndWait } from './combat-support';
+import { adjustVitalsRPC, passTurnsTo, passTurnsToAndWait } from './combat-support';
 import { openConversaTable, say } from './conversa-support';
 import { openSessionPage, showMasterTab } from './live-session-support';
 import { damageCombatantRPC } from './rests-support';
@@ -204,6 +204,31 @@ for (const who of ['Vex', 'Maximiliana Ventoescurano']) {
 }
 
 /** Where the character's numbers are drawn: off the turn, on it, and under the card of a creature of theirs. */
+test('PV temporários que o mestre dá e tira não mudam a altura do cartão dos pontos de vida', { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const t = await vexTable(browser, 'Cartão parado');
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    const card = t.p.locator('app-player-vitals .top--compact').filter({ visible: true });
+    const heights = async () => {
+      const got: number[] = [];
+      for (const width of [320, 390, 1280]) {
+        await t.p.setViewportSize({ width, height: 844 });
+        got.push(await heightOf(card));
+      }
+      return got;
+    };
+    const before = await heights();
+    for (const temporary of [8, 0]) {
+      await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { hitPointsTemporary: temporary });
+      await expect(card.getByText(/\+\d+ temporários/)).toHaveCount(temporary ? 1 : 0);
+      expect(await heights(), `com ${temporary} temporários`).toEqual(before);
+    }
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+});
+
 const PLACES = { 'fora da vez': blockOf, 'na própria vez': lineOf, 'com a aba da criatura aberta': lineOf } as const;
 
 for (const where of Object.keys(PLACES) as (keyof typeof PLACES)[]) {
@@ -345,7 +370,7 @@ for (const width of [390, 1280]) {
     test.setTimeout(180_000);
     const t = await vexTable(browser, 'Motivo junto do botão', { playerWidth: width });
     try {
-      await passTurnsToAndWait(t.m, t.campaignId, 'Vex', t.p);
+      await passTurnsTo(t.m, t.campaignId, 'Vex');
       await vexHitsGoblin(t);
       await openSessionPage(t.p, t.campaignId);
       await expect(t.p.getByRole('dialog')).toHaveCount(0);
