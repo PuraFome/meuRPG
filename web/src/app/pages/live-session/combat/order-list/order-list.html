@@ -57,7 +57,7 @@
     }
   </div>
 
-  <div #scroller class="order__scroll" (scroll)="measure()">
+  <div #scroller class="order__scroll">
     <ol class="order__list">
       @for (item of items(); track key(item)) {
         @if (item.kind === 'group') {

@@ -163,8 +163,7 @@
   cursor: pointer;
 }
 
-// The row of the turn held at the edge of the list it would leave by: part of the list, with no shadow and a line on its
-// side, closed to its head (a shared turn to the box's first line). The same row, not a copy (`turn-row.ts`).
+// The turn's row held at an edge (`turn-row.ts`): no shadow, a line on its side, closed to its head or the box's first line.
 li.mo-turn:not(.row) {
   display: flow-root;
 }

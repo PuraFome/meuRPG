@@ -14,34 +14,35 @@ import { keepClear } from '../../../../shared/scroll-clearance/scroll-clearance'
 /** The room left between the held row and what takes the focus beside it, in px. */
 const GAP = 16;
 /** What a held row closes: the opened part, the commanded rows under it and the rows of a shared turn. */
-const CLOSABLE = '.row__open, .row--under, .rows, app-row-held';
+const CLOSABLE = '.row__open, .row--under, .rows';
 const HELD = ['mo-held', 'mo-held--top', 'mo-held--bottom'];
 
-type View = Pick<DOMRect, 'top' | 'bottom'>;
+/** Who was on turn, and in which round. */
+interface Turn {
+  readonly round: number;
+  readonly ids: readonly string[];
+}
 
 /** What a question of the list, a menu of it or a cover being marked look like. */
 const ASKING = '[aria-haspopup][aria-expanded="true"], [role="alertdialog"], app-cover-mark';
 
 /**
- * The row of the turn (#1906), for the order of the master and its folded strip. When the turn passes, the list scrolls by
- * itself until that row has one row above it; the page never moves, and neither does the list while the reader is using it.
- * Scrolled away, the same row (the `.mo-turn` item) sticks at the edge it would leave by, closed (`mo-held`). Where the
- * list is as tall as its rows and the page scrolls (a phone), the edges are the app's bar and the turn's bar.
+ * The row of the turn (#1906), of the master's order and its strip: a new turn scrolls the list (never the page) to one row
+ * above it, unless it is in use; scrolled away, that `.mo-turn` item sticks closed (`mo-held`) at the edge it left by.
  */
 export class TurnRow {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private followed: string | null = null;
+  private followed: Turn | null = null;
   private list: HTMLElement | null = null;
-  private pointer = false;
+  /** A token of the strip was pressed: the list to be drawn shows the row that opened. */
+  private opened = false;
+  /** The heads of the held row that were open, said closed until it is let go. */
+  private shut: Element[] = [];
   private readonly heldTop = signal<HTMLElement | undefined>(undefined);
   private readonly heldBottom = signal<HTMLElement | undefined>(undefined);
-
   private observer: ResizeObserver | null = null;
 
-  /**
-   * Built in the list's own injection context: the host is the list. `layout` reads what changes the rows, and `measured`
-   * is told each time the held row is placed again.
-   */
+  /** Built in the list's injection context. `layout` reads what changes the rows; `measured` hears each new placing. */
   constructor(
     private readonly encounter: () => Encounter,
     layout: () => unknown,
@@ -51,47 +52,38 @@ export class TurnRow {
     keepClear(() => this.heldBottom(), 'bottom');
     this.listen(inject(DestroyRef));
     afterRenderEffect(() => {
-      this.turn();
+      const turn = this.turn();
       layout();
-      untracked(() => this.update());
+      untracked(() => this.update(turn));
     });
   }
 
   private listen(destroy: DestroyRef): void {
     const hold = () => this.hold();
     const later = () => queueMicrotask(hold);
-    const down = () => (this.pointer = true);
-    const up = () => (this.pointer = false);
     const press = (e: Event) => this.press(e);
     this.observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.update());
     this.host.addEventListener('scroll', hold, true);
     this.host.addEventListener('focusin', later);
     this.host.addEventListener('focusout', later);
-    this.host.addEventListener('pointerdown', down);
     this.host.addEventListener('click', press, true);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
     window.addEventListener('scroll', hold, { passive: true });
     window.addEventListener('resize', hold);
     destroy.onDestroy(() => {
       this.observer?.disconnect();
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
       window.removeEventListener('scroll', hold);
       window.removeEventListener('resize', hold);
     });
   }
 
-  /** Changes when the turn does; a shared turn is one, whichever of its members the server names. */
-  private turn(): string {
+  private turn(): Turn {
     const e = this.encounter();
-    const joint = jointTurn(e);
-    return `${e.round}:${joint ? `joint ${joint.members[0].initiative}` : e.currentCombatantId}`;
+    const ids = jointTurn(e)?.members.map((m) => m.id);
+    return { round: e.round, ids: ids ?? [e.currentCombatantId] };
   }
 
-  private update(): void {
-    const turn = this.turn();
+  private update(turn = this.turn()): void {
     const list = this.host.querySelector<HTMLElement>('.order__scroll, .strip__list');
     if (list !== this.list) {
       // A list drawn anew (folded or opened) is placed as on its first draw.
@@ -103,7 +95,7 @@ export class TurnRow {
       }
     }
     this.release();
-    if (list && turn !== this.followed && this.follow(list)) {
+    if (list && (sameTurn(this.followed, turn) || this.follow(list))) {
       this.followed = turn;
     }
     this.hold();
@@ -111,10 +103,8 @@ export class TurnRow {
 
   /** Whether this turn is dealt with: false while the list is not on screen yet. */
   private follow(list: HTMLElement): boolean {
-    if (!list.clientHeight) {
-      return false;
-    }
-    const item = list.querySelector<HTMLElement>('.mo-turn');
+    const wanted = this.opened ? '.row--open' : '.mo-turn';
+    const item = list.clientHeight ? list.querySelector<HTMLElement>(wanted) : null;
     if (!item) {
       return false;
     }
@@ -122,18 +112,21 @@ export class TurnRow {
       const behavior = this.followed === null ? 'auto' : glide();
       list.scrollTo({ top: placeOf(list, item), behavior });
     }
+    this.opened = false;
     return true;
   }
 
   private inUse(): boolean {
+    // A list drawn anew has no place to be pulled from, so the pointer over it does not count then.
     return (
-      this.pointer ||
+      (this.followed !== null && this.host.matches(':hover')) ||
       this.host.contains(document.activeElement) ||
       !!this.host.querySelector(ASKING)
     );
   }
 
   private release(): void {
+    this.shut.splice(0).forEach((head) => head.setAttribute('aria-expanded', 'true'));
     for (const held of this.host.querySelectorAll<HTMLElement>('.mo-held')) {
       held.classList.remove(...HELD);
       Object.assign(held.style, { top: '', bottom: '', marginBottom: '' });
@@ -148,20 +141,17 @@ export class TurnRow {
     this.release();
     const list = this.list;
     const item = list?.querySelector<HTMLElement>('.mo-turn');
-    const held = list && item && this.mayHold(list, item) ? this.stick(list, item) : null;
+    const held = list && item && this.mayHold(item) ? this.stick(list, item) : null;
     const page = !!list && pageScrolls(list);
     this.heldTop.set(page && held === 'top' ? item! : undefined);
     this.heldBottom.set(page && held === 'bottom' ? item! : undefined);
     this.measured();
   }
 
-  private mayHold(list: HTMLElement, item: HTMLElement): boolean {
-    const scrolls = pageScrolls(list) || list.scrollHeight > list.clientHeight + 1;
+  private mayHold(item: HTMLElement): boolean {
     // Holding would close what has the focus or a question.
     const closed = document.activeElement?.closest(CLOSABLE);
-    return (
-      scrolls && !(closed && item.contains(closed)) && !item.querySelector('[role="alertdialog"]')
-    );
+    return !(closed && item.contains(closed)) && !item.querySelector(ASKING);
   }
 
   private stick(list: HTMLElement, item: HTMLElement): 'top' | 'bottom' | null {
@@ -180,6 +170,8 @@ export class TurnRow {
       return null;
     }
     item.classList.add(`mo-held--${edge}`);
+    this.shut = Array.from(item.querySelectorAll('.row__head[aria-expanded="true"]'));
+    this.shut.forEach((head) => head.setAttribute('aria-expanded', 'false'));
     // What closed keeps its room in the list, so nothing under the finger jumps.
     const margin = parseFloat(getComputedStyle(item).marginBottom) || 0;
     item.style.marginBottom = `${margin + Math.max(0, box.height - closed)}px`;
@@ -199,6 +191,7 @@ export class TurnRow {
   /** A press on the held row takes the reader to its place; there it opens, and an open one stays open. */
   private press(event: Event): void {
     const target = event.target as Element;
+    this.opened ||= !!target.closest('.strip__token');
     const held = target.closest<HTMLElement>('.mo-held');
     const list = this.list;
     if (!held || !list) {
@@ -206,11 +199,8 @@ export class TurnRow {
     }
     this.release();
     if (pageScrolls(list)) {
-      const above = rowAbove(list, held) ?? held;
-      window.scrollBy({
-        top: above.getBoundingClientRect().top - viewOf(list).top,
-        behavior: glide(),
-      });
+      const above = (rowAbove(list, held) ?? held).getBoundingClientRect();
+      window.scrollBy({ top: above.top - viewOf(list).top, behavior: glide() });
     } else {
       list.scrollTo({ top: placeOf(list, held), behavior: glide() });
     }
@@ -222,20 +212,20 @@ export class TurnRow {
 
 const pageScrolls = (list: HTMLElement) => getComputedStyle(list).overflowY === 'visible';
 
-const glide = (): ScrollBehavior =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-    ? 'auto'
-    : 'smooth';
+const sameTurn = (was: Turn | null, now: Turn) =>
+  was?.round === now.round && now.ids.some((id) => was.ids.includes(id));
 
-function viewOf(list: HTMLElement): View {
+const glide = (): ScrollBehavior =>
+  globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+function viewOf(list: HTMLElement): Pick<DOMRect, 'top' | 'bottom'> {
   if (!pageScrolls(list)) {
     return list.getBoundingClientRect();
   }
-  const appBar = document.querySelector('.app-bar');
-  const turnBar = document.querySelector('.phone__bar');
+  const bar = (name: string) => document.querySelector(name)?.getBoundingClientRect();
   return {
-    top: appBar?.getBoundingClientRect().bottom ?? 0,
-    bottom: turnBar?.getBoundingClientRect().top ?? window.innerHeight,
+    top: bar('.app-bar')?.bottom ?? 0,
+    bottom: bar('.phone__bar')?.top ?? window.innerHeight,
   };
 }
 

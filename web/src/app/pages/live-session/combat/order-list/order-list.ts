@@ -267,7 +267,7 @@ export class OrderList {
     new TurnRow(
       this.encounter,
       () => [this.items(), this.folded(), this.openIds()],
-      () => this.measure(),
+      () => this.below.set(rowsBelow(this.scroller()?.nativeElement)),
     );
     // Opening the confirmation puts the focus on the safe button.
     effect(() => this.back()?.nativeElement.focus({ focusVisible: true } as FocusOptions));
@@ -341,11 +341,6 @@ export class OrderList {
 
   protected facts(c: Combatant): string {
     return rowFacts(c, this.shield(c), this.aid(c) > 0 ? this.aidTag(this.aid(c)) : '');
-  }
-
-  /** How many rows lie wholly below the room of the list: "Mais 6 abaixo". */
-  protected measure(): void {
-    this.below.set(rowsBelow(this.scroller()?.nativeElement));
   }
 
   protected scrollDown(): void {
