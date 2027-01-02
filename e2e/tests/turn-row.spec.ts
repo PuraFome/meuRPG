@@ -1,6 +1,11 @@
 import { expect } from '@playwright/test';
 
+import { summonCannon } from './cannon-support';
+import { openOrderRow } from './combat-layout';
+import { beginCreatureCombat, passTurnsTo, sessionRoute, tableForCreatureCombat } from './creatures-combat-support';
 import { test } from './diagnostics';
+import { endOpenSessionRPC } from './live-session-support';
+import { authStatePath } from './support';
 import { expectFirst, expectHeld, expectTurnInRoom, list, longFight, nextTurn, turnItem, type LongFight } from './turn-row-support';
 
 // The row of the turn (#1906): the list follows the turn by its own scroll, and the turn's row, scrolled away, stays at the
@@ -101,5 +106,48 @@ test('no celular a vez fica à vista entre as barras, e a página não se move q
     await expect(turnItem(t.m).getByText('Goblin 2', { exact: true })).toBeInViewport({ ratio: 1 });
   } finally {
     await t.done();
+  }
+});
+
+test('a linha da vez presa fecha a parte aberta e a criatura comandada, em 1366 × 650', { tag: ['@MR-013'] }, async ({ browser }) => {
+  test.setTimeout(300_000);
+  const contexts = await Promise.all(
+    (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
+      browser.newContext({ storageState: authStatePath(user), viewport: { width: 1366, height: 650 } }),
+    ),
+  );
+  const [m, p, t] = await Promise.all(contexts.map((c) => c.newPage()));
+  await Promise.all([m.goto('/'), p.goto('/'), t.goto('/')]);
+  const table = await tableForCreatureCombat(m, p, t, `A linha da vez com o canhão ${Date.now()}`);
+  const { campaignId } = table;
+  try {
+    await summonCannon(m, p, campaignId, table.heroId);
+    await beginCreatureCombat(m, table, { Sálvia: p, Toren: t }, { Sálvia: 20, Toren: 12, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 }, {
+      'Canhão': [6, 8],
+      'Capitão Goblin': [21, 3],
+      'Goblin 1': [18, 5],
+      'Goblin 2': [20, 7],
+    });
+    await passTurnsTo(m, campaignId, 'Sálvia');
+    await m.goto(sessionRoute(campaignId));
+    // The other rows open too, so the list is long enough to scroll the turn's item out of it.
+    for (const label of ['Toren', 'Capitão Goblin', 'Sálvia', 'Canhão']) {
+      await openOrderRow(m, label);
+    }
+    // The focus left on the cannon's head would keep the item from being held.
+    await m.evaluate(() => (document.activeElement as HTMLElement).blur());
+    const opened = turnItem(m).locator('.row__open').filter({ visible: true });
+    const commanded = turnItem(m).locator('.row--under');
+    await expect(opened).toHaveCount(2);
+    await expect(commanded).toBeVisible();
+
+    await list(m).evaluate((element) => (element.scrollTop = 10_000));
+    await expectHeld(m, 'top');
+    await expect(opened).toHaveCount(0);
+    await expect(commanded).toBeHidden();
+    await expect(turnItem(m).locator('.row__head').first()).toHaveAttribute('aria-expanded', 'false');
+  } finally {
+    await endOpenSessionRPC(m, campaignId);
+    await Promise.all(contexts.map((c) => c.close()));
   }
 });
