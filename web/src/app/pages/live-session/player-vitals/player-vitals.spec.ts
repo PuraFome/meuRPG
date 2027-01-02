@@ -438,6 +438,24 @@ describe('PlayerVitals "Gastar dados de vida" (decisions batch 2 B 6)', () => {
     },
   );
 
+  it('gives each of two recoveries a line', () => {
+    const resources = ['arcane_recovery', 'natural_recovery'].map((key) => ({
+      key,
+      total: 1,
+      used: 0,
+      recharge: 'long_rest' as const,
+    }));
+    const { button } = render({
+      resources,
+      arcaneRecoveryAllowance: 2,
+      naturalRecoveryAllowance: 1,
+    });
+    expect(more(button()).split('\n')).toEqual([
+      'Recuperação Arcana: até 2 níveis de espaços',
+      'Recuperação Natural: até 1 nível de espaços',
+    ]);
+  });
+
   it('says nothing of a recovery to who has none', () => {
     expect(more(render({ resources: [] }).button())).toBe('');
   });

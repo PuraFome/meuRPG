@@ -2133,7 +2133,7 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`o botão do descanso curto diz o nome da recuperação de espaços, e passa na acessibilidade (${colorScheme})`, { tag: ['@MR-014', '@RN-02'] }, async ({ browser }) => {
+  test(`o botão do descanso curto diz o nome da recuperação de espaços, e passa na acessibilidade (${colorScheme})`, { tag: ['@a11y', '@MR-014', '@RN-02'] }, async ({ browser }) => {
     test.setTimeout(180_000);
     const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme });
     const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport: { width: 390, height: 844 } });
