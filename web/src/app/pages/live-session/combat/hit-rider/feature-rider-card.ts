@@ -145,6 +145,8 @@ import type { FeaturePick } from './feature-rider-flow';
 
     .rider {
       align-items: flex-start;
+      // Brought into view (`focusRider`), it stands clear of the page's top bar.
+      scroll-margin-top: calc(var(--mr-app-bar-height) + var(--mr-space-2));
     }
 
     .rider__body,
