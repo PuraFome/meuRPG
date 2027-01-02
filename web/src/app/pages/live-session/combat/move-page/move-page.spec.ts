@@ -310,7 +310,9 @@ describe('MovePage', () => {
   it('still lets the server judge when the options could not be read', () => {
     const { el, choose, press, confirmed } = setup({ options: null, failed: true });
     expect(plain(el.textContent)).toContain('Não deu para ler o alcance.');
-    expect(plain(el.textContent)).toContain('Dá para tentar um quadrado: o servidor diz se vale.');
+    expect(plain(el.textContent)).toContain(
+      'Não deu para ler o alcance. Escolha um quadrado e tente.',
+    );
     choose(9, 8);
     expect(
       el.querySelector<HTMLButtonElement>('.move__go')!.getAttribute('aria-disabled'),

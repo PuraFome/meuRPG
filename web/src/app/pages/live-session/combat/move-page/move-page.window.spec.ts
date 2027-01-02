@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 
 import {
+  type GetMoveOptionsResponse,
   GetMoveOptionsResponseSchema,
   MoveRefusal,
   ReachableSquareSchema,
@@ -9,6 +10,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { JumpLimitsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { lineLengthDft } from '../../../../core/combat/jump-plan';
 import { decodeVision } from '../../../../core/maps/vision';
 import { visionResponse } from '../../../../core/maps/vision-testing';
 import { MovePage } from './move-page';
@@ -43,20 +45,93 @@ class Observer {
   }
 }
 
-/** The walls of the known part: its last column and its last row, and the squares behind them that a map has. */
-const walled = (columns: number, rows: number) => {
-  const refused = [];
-  for (let row = 0; row < Math.min(rows, 6); row++) {
-    for (let col = 0; col < Math.min(columns, 8); col++) {
-      if (col >= 5 || row >= 3) {
-        refused.push(create(RefusedSquareSchema, { col, row, reason: MoveRefusal.WALL }));
-      }
-    }
-  }
-  return create(GetMoveOptionsResponseSchema, { ...options, refused });
-};
+/** The known part ends at walls: columns from 5 and rows from 3 are behind them, on whatever of the map goes that far. */
+const behind = (col: number, row: number) => col >= 5 || row >= 3;
 
-async function page(columns: number, rows: number, fog = true, given = options, who = me) {
+/** The squares of the grid within `dft` of the mover, as the server walks them (`Judged`, `JumpOptions`). */
+const within = (columns: number, rows: number, dft: number) =>
+  Array.from({ length: columns * rows }, (_, i) => ({
+    col: i % columns,
+    row: Math.floor(i / columns),
+  })).filter((at) => (at.col !== me.col || at.row !== me.row) && lineLengthDft(me, at) <= dft);
+
+const reached = (columns: number, rows: number, dft: number) =>
+  within(columns, rows, dft)
+    .filter(({ col, row }) => !behind(col, row))
+    .map((at) => create(ReachableSquareSchema, { ...at, costDft: lineLengthDft(me, at) }));
+
+/** A walk's answer: every square of its circle, reached or refused with the reason. */
+const walkAnswer = (left: number) => (columns: number, rows: number) =>
+  create(GetMoveOptionsResponseSchema, {
+    movementLeftDft: left,
+    reachable: reached(columns, rows, left),
+    refused: within(columns, rows, left)
+      .filter(({ col, row }) => behind(col, row))
+      .map((at) => create(RefusedSquareSchema, { ...at, reason: MoveRefusal.WALL })),
+  });
+
+/** A long jump's answer: only where it can land. */
+const jumpAnswer = (limit: number) => (columns: number, rows: number) =>
+  create(GetMoveOptionsResponseSchema, {
+    movementLeftDft: 300,
+    reachable: reached(columns, rows, limit),
+  });
+
+/** Squares before the walls, behind them on both maps, and off the smaller or both. */
+const TAPS = [
+  [3, 2],
+  [1, 1],
+  [5, 2],
+  [2, 3],
+  [6, 2],
+  [2, 4],
+  [7, 5],
+  [-1, 2],
+  [-2, -2],
+] as const;
+
+interface Read {
+  readonly jumping: boolean;
+  readonly answer?: (columns: number, rows: number) => GetMoveOptionsResponse;
+  readonly failed?: boolean;
+  /** The long jump's limit. */
+  readonly limit?: number;
+}
+
+/** What the page shows tap by tap on a map of that size, with what was read of it. */
+async function seenOn(columns: number, rows: number, read: Read) {
+  const t = await page(columns, rows, true, null);
+  const ref = t.fixture.componentRef;
+  const limit = read.limit ?? 300;
+  ref.setInput(
+    'jumps',
+    create(JumpLimitsSchema, {
+      longRunningDft: limit,
+      longStandingDft: limit,
+      runningStart: true,
+    }),
+  );
+  if (read.jumping) {
+    await t.jumpMode();
+  }
+  ref.setInput('options', read.answer?.(columns, rows) ?? null);
+  ref.setInput('optionsFailed', !!read.failed);
+  await t.fixture.whenStable();
+  const seen = [];
+  for (const [col, row] of TAPS) {
+    seen.push({ col, row, ...(await t.tap(col, row)) });
+  }
+  TestBed.resetTestingModule();
+  return seen;
+}
+
+async function page(
+  columns: number,
+  rows: number,
+  fog = true,
+  given: GetMoveOptionsResponse | null = options,
+  who = me,
+) {
   const states = Array.from({ length: rows }, (_, r) =>
     Array.from({ length: columns }, (_, c) => (c <= 5 && r <= 3 ? 'B' : '.')).join(''),
   );
@@ -89,6 +164,7 @@ async function page(columns: number, rows: number, fog = true, given = options, 
     width: map().style.width,
     zoom: [off('Afastar o mapa'), off('Aproximar o mapa')],
     go: el.querySelector('.move__go')!.classList.contains('move__go--off'),
+    chosen: fixture.componentInstance['frame'](),
     words: el.querySelector('.move')!.textContent,
   });
   const chosen = () => fixture.componentInstance['chosen']();
@@ -107,6 +183,12 @@ async function page(columns: number, rows: number, fog = true, given = options, 
 }
 
 describe('MovePage counts from its window', () => {
+  // jsdom has its own `offsetWidth` and `offsetHeight`: they go back after each test.
+  const measured = ['offsetWidth', 'offsetHeight'] as const;
+  const own = measured.map(
+    (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const,
+  );
+
   beforeEach(() => {
     room = { width: 390, height: 400 };
     measures = [];
@@ -126,8 +208,13 @@ describe('MovePage counts from its window', () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    Reflect.deleteProperty(HTMLElement.prototype, 'offsetWidth');
-    Reflect.deleteProperty(HTMLElement.prototype, 'offsetHeight');
+    for (const [name, was] of own) {
+      if (was) {
+        Object.defineProperty(HTMLElement.prototype, name, was);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, name);
+      }
+    }
   });
 
   it('lets the arrows go to the first and last square of a window that begins at -2', async () => {
@@ -181,38 +268,62 @@ describe('MovePage counts from its window', () => {
     }
   });
 
-  it('says and does the same on two maps whose known part ends at walls, tap by tap', async () => {
-    // The known part, its walls, the squares behind them and the squares before the grid.
-    const taps = [
-      [3, 2],
-      [1, 1],
-      [5, 2],
-      [2, 3],
-      [6, 2],
-      [2, 4],
-      [7, 5],
-      [-1, 2],
-      [-2, -2],
-    ];
-    const walk = async (columns: number, rows: number) => {
-      const t = await page(columns, rows, true, walled(columns, rows));
-      const seen = [t.said()];
-      for (const jumping of [false, true]) {
-        if (jumping) {
-          await t.jumpMode();
-        }
-        for (const [col, row] of taps) {
-          seen.push(await t.tap(col, row));
-        }
-        await t.press('Aproximar o mapa');
-        seen.push(t.said());
-        await t.press('Afastar o mapa');
-        seen.push(t.said());
+  it('says a square behind a wall the same on two maps, inside and past the circle', async () => {
+    for (const left of [150, 300]) {
+      const read = { jumping: false, answer: walkAnswer(left) };
+      const seen = await seenOn(6, 4, read);
+      expect(seen).toEqual(await seenOn(12, 8, read));
+      for (const { col, row, go, words } of seen.filter((s) => behind(s.col, s.row))) {
+        expect(go).toBe(true);
+        expect(words).toContain(
+          lineLengthDft(me, { col, row }) > left ? 'Longe demais' : 'Sem caminho reto',
+        );
       }
-      TestBed.resetTestingModule();
-      return seen;
-    };
-    expect(await walk(6, 4)).toEqual(await walk(12, 8));
+    }
+  });
+
+  it('judges no square of two maps before the answer or after a failed read', async () => {
+    for (const jumping of [false, true]) {
+      for (const failed of [false, true]) {
+        const seen = await seenOn(6, 4, { jumping, failed });
+        expect(seen).toEqual(await seenOn(12, 8, { jumping, failed }));
+        for (const { go, words } of seen) {
+          expect(go).toBe(false);
+          expect(words).not.toContain('Sem caminho');
+        }
+      }
+    }
+  });
+
+  it('does not offer a jump through a wall, on two maps, inside and past the limit', async () => {
+    for (const limit of [100, 200]) {
+      const read = { jumping: true, answer: jumpAnswer(limit), limit };
+      const seen = await seenOn(6, 4, read);
+      expect(seen).toEqual(await seenOn(12, 8, read));
+      for (const { col, row, go, words } of seen.filter((s) => behind(s.col, s.row))) {
+        expect(go).toBe(true);
+        expect(words).toContain(
+          lineLengthDft(me, { col, row }) > limit
+            ? 'Longe demais'
+            : 'Um salto não atravessa parede.',
+        );
+      }
+    }
+  });
+
+  it('says a creature seen where a jump would land is in the way', async () => {
+    const t = await page(12, 8, true, jumpAnswer(300)(12, 8));
+    t.fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        gridColumns: 12,
+        gridRows: 8,
+        combatants: [me, combatant({ id: 'g', label: 'Goblin', col: 5, row: 2 })],
+      }),
+    );
+    await t.jumpMode();
+    await t.tap(5, 2);
+    expect(t.status()).toContain('Ocupado');
   });
 
   it('keeps a chosen size of square when the room changes, and steps from the size shown', async () => {

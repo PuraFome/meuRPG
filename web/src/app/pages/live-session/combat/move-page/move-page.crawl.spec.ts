@@ -250,8 +250,26 @@ describe('MovePage: a prone character crawls, and stands up there (#1924)', () =
   it('turns the row off while the turn waits, with why', () => {
     const t = setup(brisa(), { inputs: { locked: 'Esperando o mestre' } });
     expect(t.button()!.getAttribute('aria-disabled')).toBe('true');
+    const why = t.el.querySelector('app-move-crawl .row__why')!;
+    expect(plain(why?.textContent)).toContain('Esperando o mestre');
+    expect(t.button()!.getAttribute('aria-describedby')).toBe(why.id);
     t.button()!.click();
     expect(t.stands).not.toHaveBeenCalled();
+  });
+
+  it('counts what stays from what the page shows as left, which a drag halves', () => {
+    const halved = create(GetMoveOptionsResponseSchema, {
+      movementLeftDft: 150,
+      draggingHalved: true,
+    });
+    const t = setup(brisa({ standUpCostDft: 100 }), { inputs: { options: halved } });
+    expect(t.text('.bar__left')).toBe('Restam 4,5 m');
+    expect(t.text('app-move-crawl .row__detail')).toBe('Gasta 1,5 m. Depois restam 3,0 m.');
+  });
+
+  it('says only the cost while it cannot know what is left', () => {
+    const t = setup(brisa(), { inputs: { options: null } });
+    expect(t.text('app-move-crawl .row__detail')).toBe('Gasta 4,5 m.');
   });
 
   it('says why a creature with no speed cannot stand up', () => {
