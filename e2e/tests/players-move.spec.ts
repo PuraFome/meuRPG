@@ -7,6 +7,7 @@ import { endOpenSessionRPC, openSessionPage } from "./live-session-support";
 import { movingTable, paintRPC, tapSquare } from "./move-support";
 import { proneRPC } from "./move-ways-support";
 import { vexTable } from "./players-page-support";
+import { fireReadied, moveWindow, readyMapTable } from "./ready-map-support";
 import { boxOf, callRPC, newSignedInContext } from "./support";
 import { trapRPC } from "./trap-support";
 
@@ -476,3 +477,74 @@ for (const viewport of phones) {
     );
   }
 }
+
+/** Pensantus on a short phone, a Goblin beside him: a walk to (3, 7) leaves its reach. */
+for (const width of [390, 320]) {
+  test(
+    `o aviso de ataque de oportunidade se lê sem rolar o que a página diz (${width}x640)`,
+    { tag: ["@MR-034", "@RN-21"] },
+    async ({ browser }) => {
+      test.setTimeout(180_000);
+      const t = await movingTable(browser, `Aviso ${width}x640`, faces, {
+        viewport: { width, height: 640 },
+        at: {
+          "Capitão Goblin": [15, 3],
+          "Goblin 1": [6, 7],
+          "Goblin 2": [15, 11],
+        },
+      });
+      try {
+        await openSessionPage(t.p, t.campaignId);
+        await t.p.getByRole("button", { name: "Mover", exact: true }).click();
+        await tapSquare(t.p, 3, 7);
+        const warning = t.p.getByText(/^\s*Sair do alcance do Goblin 1/);
+        await expect(warning).toBeAttached();
+        // The first line of the words, inside what the box shows without scrolling it.
+        const seen = await warning.evaluate((el) => {
+          const box = el.closest(".move__talk")!;
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          const first = words.getClientRects()[0];
+          const shown = box.getBoundingClientRect();
+          return (
+            box.scrollTop === 0 &&
+            first.top >= shown.top - 0.5 &&
+            first.bottom <= shown.bottom + 0.5
+          );
+        });
+        expect(seen).toBe(true);
+        await expect(
+          t.p.getByRole("button", { name: "Mover para cá" }),
+        ).toBeInViewport({ ratio: 1 });
+      } finally {
+        await t.done();
+      }
+    },
+  );
+}
+
+test(
+  "no movimento preparado os dois botões ficam na tela de um celular baixo (390x640)",
+  { tag: ["@RN-31", "@RN-21"] },
+  async ({ browser }) => {
+    test.setTimeout(300_000);
+    const t = await readyMapTable(browser, "Preparado baixo", "move", {
+      width: 390,
+      height: 640,
+    });
+    try {
+      await fireReadied(t.m);
+      await moveWindow(t.p).getByTestId("release-to-map").click();
+      await expect(
+        t.p.getByRole("heading", { name: "Mover Pensantus" }),
+      ).toBeVisible();
+      for (const name of ["Mover para cá", "Voltar"]) {
+        await expect(
+          t.p.getByRole("button", { name, exact: true }),
+        ).toBeInViewport({ ratio: 1 });
+      }
+    } finally {
+      await t.done();
+    }
+  },
+);

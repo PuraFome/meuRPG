@@ -99,6 +99,16 @@ describe('MovePage: moving with a grappled creature (board W7-Xb 6)', () => {
     expect(textOf(el.querySelector('.bar__left')!)).toBe('Restam 4,5 m');
   });
 
+  it('says the square chosen before the drag, so its cost is read first', () => {
+    const { el, choose } = setup();
+    choose(6, 7);
+    const choice = el.querySelector('app-move-status .status__title')!;
+    for (const id of ['drag-line', 'drag-text']) {
+      const said = el.querySelector(`[data-testid="${id}"]`)!;
+      expect(choice.compareDocumentPosition(said)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    }
+  });
+
   it('names the dashed token in the legend', () => {
     const { el } = setup();
     const legend = Array.from(el.querySelectorAll('.mr-legend li'), (li) => textOf(li));

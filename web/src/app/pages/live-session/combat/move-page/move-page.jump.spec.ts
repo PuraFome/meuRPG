@@ -211,6 +211,13 @@ describe('MovePage: the jump card and the lines of the page', () => {
     expect(plain(el.querySelector('app-move-status')?.textContent)).not.toContain('Toque');
   });
 
+  it('has no stop for the keyboard on what is said when the box has no height to keep', () => {
+    const said = (t: { el: HTMLElement }) => t.el.querySelector('.move__talk')!;
+    expect(said(jumpMode()).getAttribute('tabindex')).toBe('0');
+    const high = said(highMode());
+    expect(['tabindex', 'role', 'aria-label'].filter((a) => high.hasAttribute(a))).toEqual([]);
+  });
+
   it('says there is no high jump when not even a step fits the movement left', () => {
     const { el } = highMode(5);
     expect(plain(el.querySelector('.err__title')?.textContent)).toBe('Sem salto em altura');
