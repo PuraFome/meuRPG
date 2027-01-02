@@ -11,13 +11,13 @@ async function scanHeld(browser: Browser, colorScheme: 'light' | 'dark', width: 
   const where = `(${colorScheme}, ${width}px)`;
   const phone = width < 1024;
   try {
-    await t.passTo(phone ? 'Goblin 11' : 'Goblin 13');
+    await t.passTo('Goblin 10');
     if (phone) {
       await t.m.getByRole('tab', { name: /^Ordem/ }).click();
       await t.m.evaluate(() => window.scrollTo(0, 0));
     } else {
       // The list has followed before the hand takes it.
-      await expectFirst(t.m, 'Goblin 12');
+      await expectFirst(t.m, 'Goblin 9');
       await list(t.m).evaluate((element) => (element.scrollTop = 0));
     }
     await expectHeld(t.m, 'bottom');

@@ -35,12 +35,12 @@ test('a lista segue a vez com uma linha acima, sem mover a página, em 1366 × 8
     await listTo(t, 10_000);
     await expectHeld(t.m, 'top');
     await expect(turnItem(t.m).getByText('Goblin 4', { exact: true })).toBeInViewport({ ratio: 1 });
-    await t.passTo('Goblin 13');
+    await t.passTo('Goblin 10');
     // The list has followed before the hand takes it.
-    await expectFirst(t.m, 'Goblin 12');
+    await expectFirst(t.m, 'Goblin 9');
     await listTo(t, 0);
     await expectHeld(t.m, 'bottom');
-    await expect(turnItem(t.m).getByText('Goblin 13', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(turnItem(t.m).getByText('Goblin 10', { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(t.m.getByRole('button', { name: /^Mais \d+ abaixo$/ })).toBeVisible();
     expect(await scrollY(t)).toBe(before);
   } finally {
