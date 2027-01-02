@@ -308,6 +308,16 @@ describe('the row of the turn', () => {
     expect(head.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('keeps the room of what it closes on the next row, so the end of the list does not push it away', async () => {
+    f = await draw(6);
+    const next = turnRow().nextElementSibling as HTMLElement;
+    await handScroll(f, 520);
+    expect(held(f)?.style.marginBottom).toBe('');
+    expect(next.style.marginTop).not.toBe('');
+    await handScroll(f, 300);
+    expect(next.style.marginTop).toBe('');
+  });
+
   const asks = (signal: 'marking' | 'removing') =>
     (f.componentInstance as unknown as Record<string, { set(id: string): void }>)[signal].set('g6');
 

@@ -92,10 +92,11 @@ const edges = (target: Locator) =>
     return { top: box.top, bottom: box.bottom };
   });
 
-/** The room the list has: its own box, or the page between the app's bar and the turn's bar (a phone). */
+/** The room the list has: its own box down to the window's edge, or the page between the app's bar and the turn's bar (a phone). */
 export async function room(m: Page): Promise<{ top: number; bottom: number }> {
   if ((await list(m).evaluate((element) => getComputedStyle(element).overflowY)) !== 'visible') {
-    return edges(list(m));
+    const box = await edges(list(m));
+    return { top: box.top, bottom: Math.min(box.bottom, await m.evaluate(() => window.innerHeight)) };
   }
   return { top: (await edges(m.locator('.app-bar'))).bottom, bottom: (await edges(m.locator('.phone__bar'))).top };
 }

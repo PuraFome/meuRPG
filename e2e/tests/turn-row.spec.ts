@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { summonCannon } from './cannon-support';
 import { openOrderRow } from './combat-layout';
@@ -15,6 +15,12 @@ const laptop = { width: 1366, height: 850 };
 const phone = { width: 390, height: 844 };
 
 const scrollY = (t: LongFight) => t.m.evaluate(() => window.scrollY);
+
+/** Takes the focus and the pointer out of the list, which follows no turn while it is in use. */
+async function letGo(m: Page): Promise<void> {
+  await m.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await m.mouse.move(0, 0);
+}
 
 /** Scrolls the list to one of its ends, as a hand would. */
 const listTo = (t: LongFight, top: number) => list(t.m).evaluate((element, to) => (element.scrollTop = to), top);
@@ -35,6 +41,15 @@ test('a lista segue a vez com uma linha acima, sem mover a página, em 1366 × 8
     await listTo(t, 10_000);
     await expectHeld(t.m, 'top');
     await expect(turnItem(t.m).getByText('Goblin 4', { exact: true })).toBeInViewport({ ratio: 1 });
+    // A press on the held row takes the reader to its place, where it opens; a second one closes it.
+    const head = turnItem(t.m).locator('.row__head');
+    await head.click();
+    await expect(head).toHaveAttribute('aria-expanded', 'true');
+    await expect(turnItem(t.m)).not.toHaveClass(/mo-held/);
+    await expectTurnInRoom(t.m);
+    await head.click();
+    await expect(head).toHaveAttribute('aria-expanded', 'false');
+    await letGo(t.m);
     await t.passTo('Goblin 10');
     // The list has followed before the hand takes it.
     await expectFirst(t.m, 'Goblin 9');
@@ -134,8 +149,9 @@ test('a linha da vez presa fecha a parte aberta e a criatura comandada, em 1366 
     for (const label of ['Sálvia', 'Canhão', 'Toren', 'Capitão Goblin']) {
       await openOrderRow(m, label);
     }
-    // The focus left in the list would keep the item from being held.
-    await m.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await letGo(m);
+    // Opening the last rows took the turn's item out of the list's room.
+    await list(m).evaluate((element) => (element.scrollTop = 0));
     const opened = turnItem(m).locator('.row__open').filter({ visible: true });
     const commanded = turnItem(m).locator('.row--under');
     await expect(opened).toHaveCount(2);
