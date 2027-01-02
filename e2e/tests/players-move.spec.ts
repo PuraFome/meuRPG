@@ -4,7 +4,8 @@ import { test } from './diagnostics';
 import { passTurnsToAndWait } from './combat-support';
 import { beginFogCombat, sessionRoute, tableForFog } from './fog-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
-import { movingTable } from './move-support';
+import { movingTable, tapSquare } from './move-support';
+import { proneRPC } from './move-ways-support';
 import { vexTable } from './players-page-support';
 import { newSignedInContext } from './support';
 
@@ -51,6 +52,52 @@ for (const viewport of phones) {
     }
   });
 }
+
+const away: Record<string, [number, number]> = { Pensantus: [3, 7], 'Capitão Goblin': [15, 2], 'Goblin 1': [16, 3], 'Goblin 2': [17, 2] };
+
+const noScroll = (p: Page) => expect.poll(() => p.evaluate(() => document.scrollingElement!.scrollHeight <= window.innerHeight)).toBe(true);
+
+for (const viewport of [phones[0], phones[1]]) {
+  test(`caído, "Mover" diz o rastejo, levanta ali e não rola a página (${viewport.width}x${viewport.height})`, { tag: ['@MR-034', '@RN-21'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const t = await movingTable(browser, `Caído ${viewport.width}x${viewport.height}`, faces, { viewport, at: away });
+    try {
+      await openSessionPage(t.p, t.campaignId);
+      await proneRPC(t.m, t.campaignId, 'Pensantus');
+      await t.p.getByRole('button', { name: 'Mover', exact: true }).click();
+      await expect(t.p.getByText(/^Rastejando, cada metro conta dobrado: até /)).toBeVisible();
+      await noScroll(t.p);
+      await tapSquare(t.p, 4, 7);
+      await expect(t.p.getByRole('button', { name: 'Mover para cá' })).toBeEnabled();
+      await noScroll(t.p);
+      await t.p.getByRole('button', { name: 'Levantar-se', exact: true }).click();
+      await expect(t.p.getByText(/^Pensantus se levantou\. Restam /)).toBeAttached();
+      await expect(t.p.getByRole('heading', { name: 'Mover Pensantus' })).toBeFocused();
+      await expect(t.p.getByText(/^Rastejando/)).toHaveCount(0);
+      await expect(t.p.getByRole('button', { name: 'Mover para cá' })).toBeDisabled();
+      await noScroll(t.p);
+    } finally {
+      await t.done();
+    }
+  });
+}
+
+test('caído sem movimento para se levantar, o botão fica desligado com o motivo', { tag: ['@RN-21'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const t = await movingTable(browser, 'Caído sem movimento', faces, { viewport: phones[0], at: away });
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    await t.p.getByRole('button', { name: 'Mover', exact: true }).click();
+    await tapSquare(t.p, 7, 7);
+    await t.p.getByRole('button', { name: 'Mover para cá' }).click();
+    await proneRPC(t.m, t.campaignId, 'Pensantus');
+    await t.p.getByRole('button', { name: 'Mover', exact: true }).click();
+    await expect(t.p.getByText(/Faltam .* de movimento\./)).toBeVisible();
+    await expect(t.p.getByRole('button', { name: 'Levantar-se', exact: true })).toHaveAttribute('aria-disabled', 'true');
+  } finally {
+    await t.done();
+  }
+});
 
 /** The master, Pensantus's player and Toren's at the cave with the fog on, on Pensantus's turn. */
 async function atFogTable(browser: Browser, name: string, viewport: { width: number; height: number }, body: (p: Page) => Promise<void>): Promise<void> {
