@@ -25,9 +25,9 @@ describe('OwnNumbers', () => {
     expect(text).toContain('CA 17');
   });
 
-  it('says the temporary hit points apart, only while there are some', () => {
+  it('says the temporary hit points apart, after the hit points, only while there are some', () => {
     const { text, el } = render({ hitPoints: { current: 24, max: 24, temporary: 8 } }, {});
-    expect(text).toContain('+8 temporários');
+    expect(text).toMatch(/PV 19 de 28 ?\+8 temporários/);
     expect(el.querySelector('.num--temp')).not.toBeNull();
     const none = render({ hitPoints: { current: 24, max: 24, temporary: 0 } });
     expect(none.text).not.toContain('temporários');

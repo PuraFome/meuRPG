@@ -22,6 +22,13 @@
   }
 }
 
+// As wide as "+100 temporários" and after the armor class, so the points that come and go move nothing.
+.num--temp {
+  order: 1;
+  min-width: 108px;
+  min-height: 19px;
+}
+
 .slot {
   display: inline-flex;
   align-items: center;
@@ -49,6 +56,12 @@
 }
 
 @container (max-width: 439px) {
+  // The slots have their own line, under the rest.
+  .num--slots {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
   app-slot-dots {
     display: none;
   }
@@ -92,26 +105,25 @@
   }
 }
 
-// Off the turn under 1024px: one height, the hit points large and the rest beside them.
+// Off the turn under 1024px: one height, the hit points large with the temporary ones under them, and the armor class beside.
 :host(.block) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-content: center;
+  align-content: start;
   gap: 2px 14px;
   box-sizing: border-box;
   height: 78px;
 
-  .num:first-child {
-    grid-area: 1 / 1 / span 2;
+  .num--pv {
     font-size: var(--mr-font-18);
   }
 
-  .num:not(:first-child) {
-    grid-column: 2;
+  .num--temp {
+    grid-area: 2 / 1 / auto / -1;
   }
 
   // The slots take the card's whole width and wrap: five levels do not fit beside the hit points.
-  .num[role='group'] {
+  .num--slots {
     grid-column: 1 / -1;
     flex-wrap: wrap;
     gap: 0 6px;
@@ -121,8 +133,8 @@
 
 // A hit takes the block's whole width under the hit points, so its sentence fits in the height.
 :host(.block.hurt) {
-  .num:first-child {
-    grid-area: 1 / 1;
+  .num--temp {
+    grid-area: 1 / 2;
   }
 
   .num.num--hit {
@@ -144,7 +156,7 @@
       white-space: nowrap;
     }
 
-    .num:first-child {
+    .num--pv {
       font-size: var(--mr-font-14);
     }
 
