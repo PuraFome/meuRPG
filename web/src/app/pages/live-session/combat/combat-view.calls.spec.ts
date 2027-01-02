@@ -1987,13 +1987,13 @@ describe('CombatView calls: opening the movement', () => {
 
   it('"Levantar-se" of the "Mover" page is the same call, and a refusal is said on the page', async () => {
     const own = mountCombatView({ enc: grid('t', toren()) });
-    await own.view.moves.standUp();
+    await own.view.moves.stoodUp(own.view.standUp());
     expect(own.callsOf('standUp')[0].args).toEqual(['c', 'enc', 't']);
     const refused = mountCombatView({
       enc: grid('t', toren()),
       api: { standUp: refuse(Code.PermissionDenied) },
     });
-    await refused.view.moves.standUp();
+    await refused.view.moves.stoodUp(refused.view.standUp());
     expect(refused.view.moves.moveError()).not.toBe('');
     expect(refused.view.error()).toBe('');
   });

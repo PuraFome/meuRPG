@@ -280,7 +280,8 @@
 
 // A short phone or tablet: the arrows and the button share a row, "Cancelar" is the arrow at the top, and the line about the circle goes.
 @media (max-width: 1023.98px) and (max-height: 699.98px) {
-  .move__rule {
+  .move__rule,
+  .move--stuck app-move-choices {
     display: none;
   }
 

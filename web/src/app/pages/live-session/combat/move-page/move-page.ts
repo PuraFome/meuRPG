@@ -71,6 +71,7 @@ import {
 } from './move-page-view';
 import { creatureJump, creatureSubject } from '../../../../core/combat/commanded-words';
 import { MoveChoices } from './move-choices';
+import { MoveCrawl, crawlOf } from './move-crawl';
 import { MoveDrag } from './move-drag';
 import { MovePageMap } from './move-page-map';
 import { PageWays } from './move-page-ways';
@@ -107,6 +108,7 @@ export type { JumpRequest } from './move-page-view';
     MatIconModule,
     MoveAdjust,
     MoveChoices,
+    MoveCrawl,
     MoveStatus,
     ReleaseBandView,
     SpellAreas,
@@ -155,6 +157,7 @@ export class MovePage {
   readonly jump = output<JumpRequest>();
   /** "Desengajar (gasta a ação)": takes the action here, so the warning goes. */
   readonly disengage = output<void>();
+  readonly standUp = output<void>();
   /** What the page reads from the server (`GetMoveOptions`): the squares of a long jump (`runningStart` as the limits say), or `null` for a walk. */
   readonly readJump = output<{ readonly runningStart: boolean } | null>();
   /** "Cancelar", or the back arrow. */
@@ -223,7 +226,8 @@ export class MovePage {
   protected readonly jumping = computed(
     () => this.mode() === 'jump' && !!this.jumps() && !this.standUpFirst() && !this.ways_.flying(),
   );
-  protected readonly index = computed(() => indexOptions(this.options()));
+  protected readonly crawl = crawlOf(this.own, this.options, this.leftDft, this.jumping);
+  protected readonly index = computed(() => indexOptions(this.crawl.options()));
   protected readonly verdict = computed<SquareVerdict | null>(() => {
     const to = this.chosen();
     if (!to) {
@@ -263,12 +267,12 @@ export class MovePage {
   /** The reach the map draws: the walk's squares, or the circle of the jump. */
   protected readonly reach = computed<Reach | null>(() =>
     reachOf(
-      this.readOnly() || (this.ways_.unread() && !this.jumping()),
+      this.readOnly() || this.crawl.stale() || (this.ways_.unread() && !this.jumping()),
       this.jumping(),
       this.kind(),
       this.origin(),
       this.cap(),
-      this.leftDft(),
+      this.crawl.ringDft(),
       this.options(),
     ),
   );
@@ -404,10 +408,10 @@ export class MovePage {
   }
 
   protected choose(square: Square): void {
-    if (this.jumping() && this.kind() === 'high') {
-      return;
+    // A high jump has no square.
+    if (!this.jumping() || this.kind() !== 'high') {
+      this.chosen.set(onMap(this.own(), square, this.map.frame()));
     }
-    this.chosen.set(onMap(this.own(), square, this.map.frame()));
   }
 
   protected nudge(key: string): void {

@@ -126,7 +126,9 @@ describe('MovePage: a prone character crawls, and stands up there (#1924)', () =
   });
 
   it('leaves the crawl to a creature on the ground: one in the air has no line and no row', () => {
-    const { el, button, map } = setup(brisa({ crawling: false }));
+    const { el, button, map } = setup(brisa({ crawling: false }), {
+      inputs: { options: optionsOf([square({ crawlExtraDft: 0 })]) },
+    });
     expect(el.querySelector('.crawl__line')).toBeNull();
     expect(button()).toBeNull();
     expect(map().reach()?.leftDft).toBe(300);
@@ -163,7 +165,7 @@ describe('MovePage: a prone character crawls, and stands up there (#1924)', () =
     expect(t.el.querySelector('.move__go')!.classList).toContain('move__go--off');
     expect(t.text('.status')).toBe('Toque num quadrado destacado');
     expect(t.text('.bar__left')).toBe('Restam 4,5 m');
-    expect(t.text('.crawl__said')).toBe('Brisa se levantou. Restam 4,5 m.');
+    expect(t.text('app-move-crawl [role="status"]')).toBe('Brisa se levantou. Restam 4,5 m.');
     expect(document.activeElement).toBe(t.el.querySelector('h1'));
 
     t.ref.setInput('options', optionsOf([square({ crawlExtraDft: 0, costDft: 100 })], 150));
@@ -190,9 +192,16 @@ describe('MovePage: a prone character crawls, and stands up there (#1924)', () =
 
   it('marks the choices for a short screen, where "Saltar" and its reason go', () => {
     const t = setup();
-    expect(t.el.querySelector('app-move-choices')!.classList).toContain('short');
+    expect(t.el.querySelector('.move')!.classList).toContain('move--stuck');
     t.become();
-    expect(t.el.querySelector('app-move-choices')!.classList).not.toContain('short');
+    expect(t.el.querySelector('.move')!.classList).not.toContain('move--stuck');
+  });
+
+  it('offers no "Levantar-se" on a readied move, made off the turn', () => {
+    const release = { band: { title: 'x', text: 'y' }, note: '', master: false };
+    const { el, button } = setup(brisa(), { inputs: { release } });
+    expect(el.querySelector('.crawl__line')).not.toBeNull();
+    expect(button()).toBeNull();
   });
 
   it('has no crawl on "Ver mapa"', () => {

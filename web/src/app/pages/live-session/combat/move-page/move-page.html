@@ -2,7 +2,7 @@
   <button type="button" class="bar__back" aria-label="Voltar ao combate" (click)="back.emit()">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>
   </button>
-  <h1 class="mr-page-title bar__title">{{ readOnly() ? mapName() : title() }}</h1>
+  <h1 #heading class="mr-page-title bar__title" tabindex="-1">{{ readOnly() ? mapName() : title() }}</h1>
   <span class="bar__sub">
     <b>{{ mine() ? 'Sua vez' : '' }}</b>{{ mine() ? ' · ' : '' }}{{ round() }}
   </span>
@@ -11,7 +11,7 @@
   }
 </div>
 
-<div class="move" [class.move--solo]="soloHeight()">
+<div class="move" [class.move--solo]="soloHeight()" [class.move--stuck]="crawl.on() && standUpFirst() && !ways_.choice()">
   <div class="move__main">
     @if (readOnly()) {
       <p class="move__lead">Quadrados de 1,5 m. Role de lado para ver o resto do mapa.</p>
@@ -23,6 +23,7 @@
         <p class="move__lead">{{ moved() }}</p>
       }
       <app-move-choices [choice]="ways_.choice()" [jumps]="!!jumps() && !release()" [standUpFirst]="!release() && standUpFirst()" [jumping]="jumping()" [kind]="kind()" (wayChange)="setWay($event)" (modeChange)="setMode($event)" (kindChange)="setKind($event)" />
+      <app-move-crawl [crawl]="crawl" [off]="!!goneView() || ways_.unread()" [release]="!!release()" [busy]="busy()" (standUp)="standUp.emit()" (stood)="chosen.set(null); heading.focus()" />
     }
 
     @if (!soloHeight() && !goneView()) {
@@ -70,7 +71,7 @@
           <!-- The master's release page names the mover (857-07); a name agrees with no gender. -->
           <li><span class="mr-swatch mr-swatch--reach" aria-hidden="true"></span>{{ jumping() ? 'Alcance do salto' : (release()?.master ? (own()?.label ?? 'Quem se move') + ' alcança' : (who() || 'Você') + ' alcança') }}</li>
           @if (jumping() || !ways_.unread()) {
-            <li><span class="mr-swatch mr-swatch--ring" aria-hidden="true"></span>Alcance de {{ jumping() ? limitText() : leftText() }}</li>
+            <li><span class="mr-swatch mr-swatch--ring" aria-hidden="true"></span>Alcance de {{ jumping() ? limitText() : crawl.ring() }}</li>
           }
           @if (chosen()) {
             <li><span class="mr-swatch mr-swatch--chosen" aria-hidden="true"></span>{{ frame()?.space ? 'Espaço escolhido' : 'Quadrado escolhido' }}</li>
@@ -90,7 +91,7 @@
           </div>
         }
         </div>
-        @if (!jumping()) {
+        @if (!jumping() && !crawl.on()) {
           <p class="move__rule">
             <mat-icon aria-hidden="true">info</mat-icon>
             Dentro do círculo, o que fica sem cor não dá para alcançar: parede, inimigo ou custo a mais.

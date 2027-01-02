@@ -425,6 +425,15 @@ export class MoveFlow {
     }
   }
 
+  /** "Levantar-se" on the "Mover" page, the call of "Movimento": the page stays, and says a refusal. */
+  async stoodUp(call: Promise<boolean>): Promise<void> {
+    this.moveError.set('');
+    if (!(await call)) {
+      this.moveError.set(this.ctx.calls.error());
+      this.ctx.calls.error.set('');
+    }
+  }
+
   /** "Desengajar (gasta a ação)" on the "Mover" page: the warning goes once it is taken. */
   disengage(): Promise<boolean> {
     const who = this.mover();

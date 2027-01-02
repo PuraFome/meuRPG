@@ -94,6 +94,7 @@
       (jump)="moves.confirmJump($event)"
       (readJump)="moves.jump.set($event)"
       (disengage)="moves.disengage()"
+      (standUp)="moves.stoodUp(standUp(moves.mover()?.id))"
       (back)="moves.closeFullPage()"
     />
   } @else if (e.status === Status.ACTIVE) {

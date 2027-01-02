@@ -14,6 +14,8 @@ export interface MoveSummary {
   readonly title: string;
   /** "Depois restam 6,9 m.", or the way out of a refusal. */
   readonly detail: string;
+  /** A crawl's cost in its parts ("3,0 m do caminho + 3,0 m rastejando."), on a line under the detail. */
+  readonly parts?: string;
   /** "Sair do alcance do Goblin 2 pode provocar um ataque de oportunidade." (or ''). */
   readonly warning: string;
   /** The known trap this square is inside ("Fosso escondido"), or ''. */
@@ -57,6 +59,9 @@ export interface MoveSummary {
             </p>
           }
           <p class="status__text">{{ note() || summary().detail }}</p>
+          @if (summary().parts; as parts) {
+            <p class="status__text status__parts">{{ parts }}</p>
+          }
         </div>
       }
       @case ('refused') {

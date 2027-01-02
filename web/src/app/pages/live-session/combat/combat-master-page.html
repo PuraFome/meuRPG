@@ -94,6 +94,7 @@
         (jump)="r.moves.confirmJump($event)"
         (readJump)="r.moves.jump.set($event)"
         (disengage)="r.moves.disengage()"
+        (standUp)="r.moves.stoodUp(r.standUpCreature(r.moves.moverId()))"
         (back)="r.moves.closeFullPage()"
       />
     } @else {

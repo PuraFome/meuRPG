@@ -177,16 +177,19 @@ export function walkSummary(
   if (v.kind === 'ok') {
     const names = provokedBy(v.square, combatants);
     const extra = extrasOf(v.square);
+    // A crawl's parts go on a line of their own; the bold line goes when it is the only extra.
+    const parts = v.square.crawlExtraDft > 0 ? extraBreakdown(v.square) : '';
     return {
       kind: 'ok',
+      parts,
       title: costTitle(v.square.costDft),
-      detail: [extraBreakdown(v.square) || way, afterLeftText(v.square.leftAfterDft)]
+      detail: [parts ? '' : extraBreakdown(v.square) || way, afterLeftText(v.square.leftAfterDft)]
         .filter(Boolean)
         .join(' '),
       warning: names.length > 0 ? provokeWarning(names) : '',
       trap: v.square.knownTrapName,
       ...squeezeOf(v.square),
-      ...(extra.parts.length > 0 ? { extra } : {}),
+      ...(extra.parts.some((x) => !parts || x.kind !== 'crawl') ? { extra } : {}),
     };
   }
   const text = refusalText(v, left, who);

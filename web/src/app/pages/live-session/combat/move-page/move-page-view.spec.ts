@@ -134,8 +134,9 @@ describe('move page view', () => {
     });
     const both = walkSummary(origin, { kind: 'ok', square: crawling }, 300, []);
     expect(both.extra?.parts.map((p) => p.kind)).toEqual(['swim', 'crawl']);
-    expect(both.detail.replace(/\u00a0/g, ' ')).toBe(
-      '1,5 m do caminho + 1,5 m nadando + 1,5 m rastejando. Depois restam 4,5 m.',
+    expect(both.detail.replace(/\u00a0/g, ' ')).toBe('Depois restam 4,5 m.');
+    expect(both.parts?.replace(/\u00a0/g, ' ')).toBe(
+      '1,5 m do caminho + 1,5 m nadando + 1,5 m rastejando.',
     );
     const plain = create(ReachableSquareSchema, { col: 3, row: 2, costDft: 71 });
     expect(walkSummary(origin, { kind: 'ok', square: plain }, 300, []).extra).toBeUndefined();
