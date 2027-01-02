@@ -131,10 +131,10 @@ test('a linha da vez presa fecha a parte aberta e a criatura comandada, em 1366 
     await passTurnsTo(m, campaignId, 'Sálvia');
     await m.goto(sessionRoute(campaignId));
     // The other rows open too, so the list is long enough to scroll the turn's item out of it.
-    for (const label of ['Toren', 'Capitão Goblin', 'Sálvia', 'Canhão']) {
+    for (const label of ['Sálvia', 'Canhão', 'Toren', 'Capitão Goblin']) {
       await openOrderRow(m, label);
     }
-    // The focus left on the cannon's head would keep the item from being held.
+    // The focus left in the list would keep the item from being held.
     await m.evaluate(() => (document.activeElement as HTMLElement).blur());
     const opened = turnItem(m).locator('.row__open').filter({ visible: true });
     const commanded = turnItem(m).locator('.row--under');

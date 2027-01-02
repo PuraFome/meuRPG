@@ -272,6 +272,15 @@ describe('the row of the turn', () => {
     expect(el(f).querySelector('.order__more')?.textContent).toContain('Mais 8 abaixo');
   });
 
+  it('holds the row at the foot of the window when the list ends under it', async () => {
+    stub(window, 'innerHeight', { get: () => VIEW - 50 });
+    f = await draw(6);
+    await handScroll(f, 0);
+    // 50 px of the list are under the window; 12 of them are its own padding.
+    expect(held(f)?.style.bottom).toBe('38px');
+    expect(el(f).querySelector('.order__more')?.textContent).toContain('Mais 9 abaixo');
+  });
+
   it('does not hold a row that has the focus in what holding would close', async () => {
     f = await draw(6);
     el(f).querySelector<HTMLElement>('.row--turn .row__head')!.click();
