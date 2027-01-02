@@ -12,6 +12,7 @@ import {
 import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { type Square, stepSquare } from '../../../../core/combat/combat-grid';
 import { type SquareWindow, type Vision, fightWindow } from '../../../../core/maps/vision';
+import { frameOf } from '../../../../shared/combat-map/map-window';
 import { MapScroll } from './move-page-scroll';
 
 /** The sides of a square the zoom goes through above the whole map, in pixels. */
@@ -46,34 +47,33 @@ export class MovePageMap {
   readonly atMin: Signal<boolean>;
   readonly atMax: Signal<boolean>;
   private readonly room = signal<{ width: number; height: number } | null>(null);
-  /** `0` is the whole window. */
-  private readonly zoom = signal(0);
-  private readonly sizes: Signal<readonly number[]>;
-  private readonly scroll: MapScroll;
+  /** The side of a square that was chosen; `null` shows the whole window. */
+  private readonly size = signal<number | null>(null);
+  private readonly shown: Signal<number>;
+  private readonly whole: Signal<number>;
+  readonly scroll: MapScroll;
   /** The first enlargement brings the choice (or the token) to the middle. */
   private centreNext = false;
 
   constructor(i: MovePageMapInputs) {
     this.view = computed(() => fightWindow(i.fog(), i.encounter().combatants, i.isMaster()));
-    this.frame = computed(() => {
-      const { gridColumns, gridRows } = i.encounter();
-      return this.view() ?? { col: 0, row: 0, cols: gridColumns, rows: gridRows };
-    });
+    this.frame = computed(() =>
+      frameOf(this.view(), i.encounter().gridColumns, i.encounter().gridRows),
+    );
     // Down to a half pixel, so no column or row is left out.
-    const whole = computed(() => {
+    this.whole = computed(() => {
       const room = this.room();
       const { cols, rows } = this.frame();
       return room?.width && room.height
         ? Math.floor(Math.min(room.width / cols, room.height / rows) * 2) / 2
         : CELL_PX;
     });
-    this.sizes = computed(() => [whole(), ...Object.values(ZOOM_PX).filter((px) => px > whole())]);
-    const step = computed(() => Math.min(this.zoom(), this.sizes().length - 1));
-    const cell = computed(() => (i.readOnly() ? CELL_PX : this.sizes()[step()]));
+    this.shown = computed(() => this.size() ?? this.whole());
+    const cell = computed(() => (i.readOnly() ? CELL_PX : this.shown()));
     this.cellPx = computed(() => (i.wide() ? null : cell()));
-    this.atMin = computed(() => step() === 0);
-    this.atMax = computed(() => step() === this.sizes().length - 1);
-    this.scroll = new MapScroll(i.scroller, cell, i.wide, i.side, this.frame);
+    this.atMin = computed(() => this.size() === null);
+    this.atMax = computed(() => this.shown() >= ZOOM_PX.closest);
+    this.scroll = new MapScroll(i.scroller, cell, i.wide, i.side, this.frame, this.room);
 
     effect((onCleanup) => {
       const el = i.scroller()?.nativeElement;
@@ -88,7 +88,7 @@ export class MovePageMap {
       onCleanup(() => observer.disconnect());
     });
     afterRenderEffect(() => {
-      this.zoom();
+      this.size();
       if (this.centreNext) {
         this.centreNext = false;
         untracked(() => this.scroll.centreOn(i.chosen() ?? i.origin()));
@@ -102,10 +102,16 @@ export class MovePageMap {
     });
   }
 
+  /** "+" goes to the next size larger than the one shown, "−" to the next smaller one or to the whole window. */
   zoomBy(delta: 1 | -1): void {
-    const last = this.sizes().length - 1;
-    this.centreNext = this.zoom() === 0 && delta > 0 && last > 0;
-    this.zoom.update((z) => Math.min(last, Math.max(0, z + delta)));
+    const now = this.shown();
+    const steps: readonly number[] = Object.values(ZOOM_PX);
+    const next =
+      delta > 0
+        ? (steps.find((px) => px > now) ?? this.size())
+        : (steps.filter((px) => px < now && px > this.whole()).pop() ?? null);
+    this.centreNext = delta > 0 && this.size() === null && next !== null;
+    this.size.set(next);
   }
 
   /** The square one arrow key away, inside the window. */
@@ -113,9 +119,5 @@ export class MovePageMap {
     const { col, row, cols, rows } = this.frame();
     const to = stepSquare({ col: from.col - col, row: from.row - row }, key, cols, rows);
     return { col: to.col + col, row: to.row + row };
-  }
-
-  follow(chosen: Signal<Square | null>, dock: Signal<ElementRef<HTMLElement> | undefined>): void {
-    this.scroll.follow(chosen, dock);
   }
 }

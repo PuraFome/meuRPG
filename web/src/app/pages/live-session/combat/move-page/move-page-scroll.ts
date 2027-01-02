@@ -14,6 +14,7 @@ export class MapScroll {
     private readonly side: Signal<number>,
     /** The first square of the window the map shows: the scroll counts from it. */
     private readonly from: Signal<Square>,
+    private readonly room: Signal<unknown>,
   ) {}
 
   /** Scrolls the map so the mover's space there is in the middle of the visible part. */
@@ -29,6 +30,7 @@ export class MapScroll {
     const still = mediaQuery('(prefers-reduced-motion: reduce)');
     effect(() => {
       const to = chosen();
+      this.room();
       if (to) {
         untracked(() => this.keepInView(to));
       }

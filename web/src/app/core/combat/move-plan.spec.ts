@@ -49,23 +49,24 @@ const options = create(GetMoveOptionsResponseSchema, {
 
 describe("the move page reads the server's options", () => {
   const index = indexOptions(options);
+  const grid = { gridColumns: 20, gridRows: 12 };
 
   it('finds where a square stands in the options', () => {
-    expect(verdictFor(index, origin, { col: 7, row: 8 }).kind).toBe('ok');
-    expect(verdictFor(index, origin, { col: 8, row: 5 })).toEqual({
+    expect(verdictFor(index, origin, { col: 7, row: 8 }, grid).kind).toBe('ok');
+    expect(verdictFor(index, origin, { col: 8, row: 5 }, grid)).toEqual({
       kind: 'refused',
       reason: MoveRefusal.WALL,
     });
-    expect(verdictFor(index, origin, { col: 15, row: 7 }).kind).toBe('beyond');
+    expect(verdictFor(index, origin, { col: 15, row: 7 }, grid).kind).toBe('beyond');
     // A refusal the server did not name (the zero of the enum) is still a refusal, not "beyond".
     const unnamed = indexOptions(
       create(GetMoveOptionsResponseSchema, {
         refused: [create(RefusedSquareSchema, { col: 4, row: 4, reason: MoveRefusal.UNSPECIFIED })],
       }),
     );
-    expect(verdictFor(unnamed, origin, { col: 4, row: 4 }).kind).toBe('refused');
-    expect(verdictFor(index, origin, origin).kind).toBe('here');
-    expect(verdictFor(indexOptions(null), origin, { col: 7, row: 8 }).kind).toBe('unknown');
+    expect(verdictFor(unnamed, origin, { col: 4, row: 4 }, grid).kind).toBe('refused');
+    expect(verdictFor(index, origin, origin, grid).kind).toBe('here');
+    expect(verdictFor(indexOptions(null), origin, { col: 7, row: 8 }, grid).kind).toBe('unknown');
   });
 
   it("says the cost in metres and what is left, from the server's numbers", () => {

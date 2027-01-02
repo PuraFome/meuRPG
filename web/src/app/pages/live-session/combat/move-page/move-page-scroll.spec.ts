@@ -28,6 +28,7 @@ describe('MapScroll, the chosen square comes into view', () => {
         signal(false),
         signal(1),
         signal(from),
+        signal(null),
       ).follow(chosen, signal<ElementRef<HTMLElement>>({ nativeElement: dock })),
     );
     chosen.set({ col: from.col, row: from.row + 8 });

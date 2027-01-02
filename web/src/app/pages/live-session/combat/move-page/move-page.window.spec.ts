@@ -98,13 +98,8 @@ async function page(columns: number, rows: number, fog = true, given = options) 
     return said();
   };
   const jumpMode = async () => {
-    [
-      ...el.querySelectorAll<HTMLElement>(
-        'app-move-choices button, app-move-choices [role="radio"]',
-      ),
-    ]
-      .find((b) => b.textContent!.includes('Saltar'))!
-      .click();
+    // The second radio of "Andar · Saltar".
+    el.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
     await fixture.whenStable();
   };
   const status = () => el.querySelector('app-move-status')!.textContent!;

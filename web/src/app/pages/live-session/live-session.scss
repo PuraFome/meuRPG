@@ -353,14 +353,15 @@
 .familiar,
 .fog-panel {
   display: block;
-  margin-top: var(--mr-space-6);
+  --mr-fight-top: var(--mr-space-6);
+  margin-top: var(--mr-fight-top);
 }
 
 // On a phone the map (or the bar) comes right under the header: the 24px step was dead space above it.
 @media (max-width: 767.98px) {
   .combat,
   .grupo {
-    margin-top: var(--mr-space-3);
+    --mr-fight-top: var(--mr-space-3);
   }
 }
 

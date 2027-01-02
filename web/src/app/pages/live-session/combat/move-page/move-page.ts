@@ -236,7 +236,7 @@ export class MovePage {
     const at = this.origin();
     return (
       this.ways_.landingVerdict(to, at, this.leftDft(), this.jumping()) ??
-      verdictFor(this.index(), at, to)
+      verdictFor(this.index(), at, to, this.encounter())
     );
   });
   /** The limit of the jump that is picked (the server's, running or standing). */
@@ -360,7 +360,7 @@ export class MovePage {
 
   constructor() {
     // A chosen square never scrolls out of sight, under the app bar or under the cost card.
-    this.map.follow(this.chosen, this.dock);
+    this.map.scroll.follow(this.chosen, this.dock);
     // A drop on the main map starts here, on the square it was dropped on.
     effect(() => {
       const start = this.start();

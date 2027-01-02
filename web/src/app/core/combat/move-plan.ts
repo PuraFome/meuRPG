@@ -53,7 +53,16 @@ export function knownTrapAt(index: MoveIndex, to: Square): string {
   return index.reachable.get(key(to.col, to.row))?.knownTrapName ?? '';
 }
 
-export function verdictFor(index: MoveIndex, origin: Square, to: Square): SquareVerdict {
+export function verdictFor(
+  index: MoveIndex,
+  origin: Square,
+  to: Square,
+  grid: { readonly gridColumns: number; readonly gridRows: number },
+): SquareVerdict {
+  // A square off the grid has no way to it, as one behind a wall.
+  if (to.col < 0 || to.row < 0 || to.col >= grid.gridColumns || to.row >= grid.gridRows) {
+    return { kind: 'refused', reason: MoveRefusal.WALL };
+  }
   if (to.col === origin.col && to.row === origin.row) {
     return { kind: 'here' };
   }

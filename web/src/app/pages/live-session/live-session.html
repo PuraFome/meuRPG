@@ -271,7 +271,7 @@
           </div>
         }
         <!-- The player's light stays during a combat (MR-036); the master's fog, traps, treasure and puzzles are tabs under the map. A combat without a map has no fog (RN-25). -->
-        @if (!state.isMaster() && !view.inTheatre() && view.fogPlayer() && view.ownToken(); as me) {
+        @if (!state.isMaster() && !combat.fullPage() && !view.inTheatre() && view.fogPlayer() && view.ownToken(); as me) {
           <app-fog-player-tools
             class="fog-panel"
             [campaignId]="state.campaignId()"

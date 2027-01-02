@@ -10,7 +10,10 @@
     flex-direction: column;
     box-sizing: border-box;
     min-height: calc(
-      100dvh - var(--mr-app-bar-height) - var(--mr-space-4) - var(--mr-session-nav, 0px)
+      100dvh - var(--mr-app-bar-height) - var(--mr-page-top, 0px) - var(--mr-fight-top, 0px) - var(
+          --mr-session-nav,
+          0px
+        )
     );
     // The page's bottom padding is under the dock, not between it and the tabs.
     margin-bottom: calc(-1 * var(--mr-space-8));
@@ -158,15 +161,10 @@
   }
 }
 
-.move__map[hidden] {
-  display: none;
-}
-
 .move__scroll {
   overflow: auto;
 
-  // On a phone or a tablet the map is a window, not the whole page: the chosen square
-  // never has to scroll the page away, and the window is moved to it.
+  // On a phone or a tablet "Ver mapa" is a window, not the whole page: it scrolls in itself.
   @media (max-width: 1023.98px) {
     max-height: 300px;
     overscroll-behavior: contain;
