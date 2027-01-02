@@ -1985,6 +1985,19 @@ describe('CombatView calls: opening the movement', () => {
     expect(opened[0].config.data).toMatchObject({ combatantId: 'w' });
   });
 
+  it('"Levantar-se" of the "Mover" page is the same call, and a refusal is said on the page', async () => {
+    const own = mountCombatView({ enc: grid('t', toren()) });
+    await own.view.moves.standUp();
+    expect(own.callsOf('standUp')[0].args).toEqual(['c', 'enc', 't']);
+    const refused = mountCombatView({
+      enc: grid('t', toren()),
+      api: { standUp: refuse(Code.PermissionDenied) },
+    });
+    await refused.view.moves.standUp();
+    expect(refused.view.moves.moveError()).not.toBe('');
+    expect(refused.view.error()).toBe('');
+  });
+
   it('standUp stands up the character when no id is given, and nobody when there is none', async () => {
     const own = mountCombatView({ enc: grid('t', toren()) });
     expect(await own.view.standUp()).toBe(true);
