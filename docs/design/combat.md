@@ -21,7 +21,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   The master's order row has "+8 temp." before "24/24", and open it reads "CA 12 · 24 de 24 PV · 8 temporários".
   The master's card "Vez do Pensantus" has a line in the tile of the hit points.
   Another player sees nothing of them.
-  In the line and in the block the room of "+N temporários" is kept with nothing written in it, so nothing moves when points come or go.
+  In the vitals, in the line and in the block the room of "+N temporários" is kept with nothing written in it, so nothing moves when points come or go.
 - **The player's own block** (`app-own-numbers`): off the turn the card has the hit points, the temporary ones, the armor class and the slots.
   Under 1024 px it is 78 px high in every state, and the slots take the card's whole width; from 1024 px it is one row of 20 px.
   For 8 seconds after a hit its sentence takes the place of the armor class and the slots.

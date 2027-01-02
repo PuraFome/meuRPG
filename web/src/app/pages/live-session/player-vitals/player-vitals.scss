@@ -212,6 +212,12 @@
   align-items: center;
   gap: 12px;
 
+  // The tag's room is kept while there are no temporary points, so the card never changes height.
+  .temp:empty {
+    display: inline-flex;
+    visibility: hidden;
+  }
+
   .stats {
     grid-template-columns: 96px;
   }
