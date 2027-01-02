@@ -1,13 +1,15 @@
-import { create } from '@bufbuild/protobuf';
+import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
+  CombatantSide,
   CombatantState,
   EncounterBlockedReason,
   EncounterBlockedSchema,
   EncounterSchema,
+  GetTurnOptionsResponseSchema,
   ReadiedKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -120,6 +122,7 @@ describe('ReadySheet (#582)', () => {
       speedFt: () => 25,
       concentrating: '',
       combatants,
+      lists: () => create(GetTurnOptionsResponseSchema),
       state,
       ...over,
     };
@@ -483,5 +486,97 @@ describe('ReadySheet (#582)', () => {
     click(button('Preparar Mísseis Mágicos'));
     await settle();
     expect(readyAction.mock.calls[0][0].conditionKey).toBeUndefined();
+  });
+});
+
+type Lists = MessageInitShape<typeof GetTurnOptionsResponseSchema>;
+
+describe('ReadySheet, who the trigger names', () => {
+  const who = (id: string, label: string, side: CombatantSide, state = CombatantState.UNHURT) => ({
+    id,
+    label,
+    side,
+    state,
+  });
+  const people = [
+    { ...who('tor', 'Tor', CombatantSide.PARTY), mine: true },
+    who('b', 'Brisa', CombatantSide.PARTY, CombatantState.DOWN),
+    who('z', 'Zumbi', CombatantSide.ENEMY),
+  ] as never;
+
+  // The server's lists, each with an ally or a foe in its first row.
+  const attackList = (first: string) => ({
+    attackTargets: [{ attackKey: sword.attack.key, targets: [{ combatantId: first }] }],
+  });
+  const spellList = (first: string) => ({
+    spellTargets: [{ spellKey: missiles.spell.key, targets: [{ combatantId: first }] }],
+  });
+
+  function open(turn: ReturnType<typeof options>, lists: Lists = {}) {
+    const data = {
+      campaignId: 'camp',
+      encounterId: 'enc',
+      combatantId: 'tor',
+      ownerLabel: 'Tor',
+      options: () => turn,
+      reading: () => '',
+      summaries: new Map(),
+      choices: new Map(),
+      theatre: false,
+      speedFt: () => 25,
+      concentrating: '',
+      combatants: people,
+      lists: () => create(GetTurnOptionsResponseSchema, lists),
+      state: new CombatState(),
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CombatClient, useValue: {} },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ReadySheet);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const group = () => el.querySelector('#ready-target optgroup')?.getAttribute('label') ?? '';
+    const named = () => Array.from(el.querySelectorAll('#ready-target option')).map(flat).slice(1);
+    const kind = (label: string) => {
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => flat(b).endsWith(label))!
+        .click();
+      fixture.detectChanges();
+    };
+    return { named, kind, group };
+  }
+
+  const harmsFirst = ['Zumbi', 'Brisa · Caída'];
+  const ownFirst = ['Brisa · Caída', 'Zumbi'];
+
+  it('takes the order of a readied attack from its list, and the own side for another action', () => {
+    const { named, kind } = open(options(), attackList('z'));
+    expect(named()).toEqual(harmsFirst);
+    kind('Outra');
+    expect(named()).toEqual(ownFirst);
+    // An attack harms whoever its list begins with.
+    const onlyAllies = open(options(), attackList('b'));
+    expect(onlyAllies.named()).toEqual(harmsFirst);
+    expect(onlyAllies.group()).toBe('Do seu lado');
+    expect(open(options()).named()).toEqual(harmsFirst);
+  });
+
+  it("groups the readier's own side under its heading, and only for what harms", () => {
+    const { group, kind } = open(options(), attackList('z'));
+    expect(group()).toBe('Do seu lado');
+    kind('Outra');
+    expect(group()).toBe('');
+  });
+
+  it('takes the order of a readied spell from its list, and the own side with none', () => {
+    const spells = options({ attacks: [], spells: [missiles] });
+    expect(open(spells, spellList('z')).named()).toEqual(harmsFirst);
+    expect(open(spells, spellList('b')).named()).toEqual(ownFirst);
+    expect(open(spells).named()).toEqual(ownFirst);
   });
 });

@@ -3,8 +3,10 @@ import { CreatureSize } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { NO_LAYERS } from '../maps/layers';
 import { Sight, type Vision } from '../maps/vision';
 import { combatant } from './combat-testing';
+import { freeForLanding } from './space';
 import {
   type TeleportScene,
+  onMap,
   pickableSquares,
   squareSpoken,
   teleportJudge,
@@ -96,9 +98,12 @@ describe('teleportJudge', () => {
     expect(judge({ col: 4, row: 4 })).toBe('unavailable');
   });
 
-  it('tells the far square from the one that is out of sight: reach first, as the server does', () => {
+  it('gives a square not seen one answer, near or far: sight is asked before the distance', () => {
     const judge = teleportJudge(scene({ fog: fogOf([]) }));
-    expect(judge({ col: 11, row: 4 })).toBe('far');
+    expect(judge({ col: 3, row: 4 })).toBe('unavailable');
+    expect(judge({ col: 11, row: 4 })).toBe('unavailable');
+    const seen = teleportJudge(scene({ fog: fogOf([{ col: 11, row: 4 }]) }));
+    expect(seen({ col: 11, row: 4 })).toBe('far');
   });
 
   it('holds the master to nothing: any square is his to try', () => {
@@ -283,5 +288,67 @@ describe('squareSpoken: the distance from the space held', () => {
     expect(plain(squareSpoken({ col: 6, row: 4 }, held, 'ok'))).toBe(
       'Coluna 7, linha 5, a 4,5 m. Escolhido.',
     );
+  });
+});
+
+describe('a square not seen, on a map of any size', () => {
+  /** The same part seen on any map: its first 8 columns and 6 rows. */
+  function seenPart(columns: number, rows: number): Vision {
+    const states = new Uint8Array(columns * rows);
+    for (let row = 0; row < 6; row++) {
+      states.fill(Sight.Bright, row * columns, row * columns + 8);
+    }
+    return { ...fogOf([]), columns, rows, states };
+  }
+  const answer = (side: number, columns: number, rows: number, col: number, row: number) => {
+    const at = scene({
+      columns,
+      rows,
+      caster: { col: 2, row: 2 },
+      combatants: [combatant({ ...caster, col: 2, row: 2, spaceSquares: side })],
+      fog: seenPart(columns, rows),
+    });
+    const verdict = teleportJudge(at)(onMap(at, { col, row }));
+    return [verdict, verdictText(verdict)];
+  };
+
+  // One square past each side of the seen part; for the space of side 2, half in and half out of it.
+  const sides = [
+    ['west', -1, 2],
+    ['east', 8, 2],
+    ['north', 2, -1],
+    ['south', 2, 6],
+  ] as const;
+  const bigSides = [
+    ['west', -1, 2],
+    ['east', 7, 2],
+    ['north', 2, -1],
+    ['south', 2, 5],
+  ] as const;
+
+  for (const [size, cases] of [
+    [1, sides],
+    [2, bigSides],
+  ] as const) {
+    for (const [side, col, row] of cases) {
+      it(`answers the ${side} side alike for a caster of side ${size}`, () => {
+        const small = answer(size, 8, 6, col, row);
+        expect(small).toEqual(answer(size, 20, 12, col, row));
+        expect(small).toEqual(['unavailable', 'Esse espaço não está disponível']);
+      });
+    }
+  }
+
+  it('takes no space below column or row 0, whoever asks', () => {
+    const free = freeForLanding({
+      mover: caster,
+      columns: COLUMNS,
+      rows: ROWS,
+      layers: null,
+      combatants: [caster],
+    });
+    expect(free({ col: -1, row: 2 })).toBe(false);
+    expect(free({ col: 2, row: -1 })).toBe(false);
+    expect(free({ col: 0, row: 0 })).toBe(true);
   });
 });

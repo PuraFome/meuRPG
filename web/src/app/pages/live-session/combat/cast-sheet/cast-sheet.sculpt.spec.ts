@@ -8,6 +8,7 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import {
   AreaPlacement,
   CombatantKind,
+  CombatantState,
   PreviewSpellAreaResponseSchema,
   SpellTargetsSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -67,7 +68,7 @@ function preview() {
   });
 }
 
-async function open(sculptSpells: boolean) {
+async function open(sculptSpells: boolean, others = [pensantus, toren, goblin, goblin2]) {
   TestBed.resetTestingModule();
   const previewSpellArea = vi.fn().mockResolvedValue(preview());
   const castSpell = vi.fn().mockResolvedValue({
@@ -97,7 +98,7 @@ async function open(sculptSpells: boolean) {
     preference: DicePreference.APP,
     sculptSpells,
     state: {
-      encounter: signal(encounter({ combatants: [pensantus, toren, goblin, goblin2] })),
+      encounter: signal(encounter({ combatants: others })),
       apply: vi.fn(),
     },
     map: {
@@ -163,6 +164,16 @@ describe('CastSheet: Esculpir Magias on an area spell', () => {
     );
     expect(rows).toEqual(['Toren · aliado', 'Goblin 1', 'Goblin 2']);
     expect(boxes().every((b) => !b.checked)).toBe(true);
+  });
+
+  it('names who is down with the word', async () => {
+    const down = { ...toren, state: CombatantState.DOWN };
+    const { el, toList } = await open(true, [pensantus, down, goblin, goblin2]);
+    await toList();
+    const rows = Array.from(el.querySelectorAll('app-sculpt-picker label'), (l) =>
+      plain(l.textContent),
+    );
+    expect(rows[0]).toBe('Toren (Caído) · aliado');
   });
 
   it('stops at 1 + the spell level and sends the marked creatures with the cast', async () => {

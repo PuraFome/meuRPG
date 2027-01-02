@@ -18,7 +18,7 @@ import { cellsPath, outlinePath } from '../../core/combat/spell-area';
       <path class="ao__edge" [attr.d]="edgePath()" />
     </svg>
     @if (origin(); as o) {
-      <span class="ao__diamond" aria-hidden="true" [style.left.%]="((o.col + 0.5) / columns()) * 100" [style.top.%]="((o.row + 0.5) / rows()) * 100"></span>
+      <span class="ao__diamond" aria-hidden="true" [style.left.%]="((o.col + (corner() ? 0.9 : 0.5)) / columns()) * 100" [style.top.%]="((o.row + (corner() ? 0.1 : 0.5)) / rows()) * 100"></span>
     }
   `,
   styleUrl: './area-overlay.scss',
@@ -28,6 +28,8 @@ export class AreaOverlay {
   readonly rows = input.required<number>();
   readonly squares = input.required<readonly Square[]>();
   readonly origin = input<Square | null>(null);
+  /** The diamond goes to the corner of its square, so that a token there is read. */
+  readonly corner = input(false);
 
   protected readonly fillPath = computed(() => cellsPath(this.squares()));
   protected readonly edgePath = computed(() => outlinePath(this.squares()));

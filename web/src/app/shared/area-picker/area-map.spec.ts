@@ -155,15 +155,14 @@ describe('AreaMap: placing a point', () => {
     expect(confirms()).toBe(1);
   });
 
-  it('follows a finger 44 px above it, and places where the template is when the finger lifts', () => {
+  it('places where a still finger lifts, showing nothing before', () => {
     const { el, places, pointer } = setup();
-    pointer('pointerdown', 6, 4, 'touch', 44);
-    pointer('pointermove', 7, 4, 'touch', 44);
-    expect(el.querySelector('.am__finger')).not.toBeNull();
+    pointer('pointerdown', 7, 4, 'touch');
+    expect(cellCount(el)).toBe(0);
     expect(places).toEqual([]);
-    pointer('pointerup', 7, 4, 'touch', 44);
+    pointer('pointerup', 7, 4, 'touch');
+    pointer('click', 7, 4, 'touch');
     expect(places).toEqual([{ kind: 'point', square: { col: 7, row: 4 } }]);
-    expect(el.querySelector('.am__finger')).toBeNull();
   });
 
   it("dims the squares beyond the range and refuses a player's tap there, saying why", () => {

@@ -182,3 +182,57 @@ describe('CombatMap: a tap picks the creature whose square is under the pointer'
     expect(taps).toEqual(['s1']);
   });
 });
+
+describe("CombatMap: the attacker's own side (#1925)", () => {
+  const picking = () =>
+    map({
+      currentId: 'me',
+      pick: [mark('g1', 'Goblin 1'), mark('g3', 'Brisa', { ofSide: 'do seu lado' })],
+    });
+
+  it('gives it no ring, and names its side', () => {
+    const { el } = picking();
+    const own = el.querySelector('[data-pick="g3"]')!;
+    expect(own.classList.contains('cm__pick--own')).toBe(true);
+    expect(own.getAttribute('aria-label')).toBe('Escolher Brisa como alvo, do seu lado');
+    expect(el.querySelector('[data-pick="g1"]')!.classList.contains('cm__pick--own')).toBe(false);
+  });
+
+  it('takes the ring of the turn off who acts while the rings are on', () => {
+    const ringed = (el: HTMLElement) => !!el.querySelector('[data-id="me"] .tk--current');
+    expect(ringed(map({ currentId: 'me' }).el)).toBe(true);
+    const { el } = picking();
+    expect(ringed(el)).toBe(false);
+    expect(el.querySelector('[data-id="me"]')!.textContent).toContain('Vez');
+  });
+
+  it("rings who a monster reaches on the master's map, dims the rest, and takes no pointer", () => {
+    const aim = { ring: new Set(['g1']), dim: new Set(['g3']), legend: '' };
+    const { fixture, el } = map({ aim, masterMoves: true, isMaster: true });
+    const token = (id: string) => el.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+    expect(token('g1').classList.contains('cm__tk--aim')).toBe(true);
+    expect(token('g3').classList.contains('cm__tk--dim')).toBe(true);
+    expect(el.querySelector('.cm__pick')).toBeNull();
+    // The ring is a pseudo-element, which jsdom does not draw: its rule is read.
+    const css = Array.from(document.querySelectorAll('style'), (s) => s.textContent).join('');
+    expect(css).toMatch(/\.cm__tk--aim[^{]*:after\s*\{[^}]*pointer-events:\s*none/);
+
+    const drops: unknown[] = [];
+    fixture.componentInstance.tokenDrop.subscribe((d) => drops.push(d));
+    const surface = el.querySelector<HTMLElement>('.cm__surface')!;
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 140 }) as DOMRect;
+    const fire = (target: HTMLElement, type: string, x: number) =>
+      target.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true }), {
+          pointerId: 1,
+          button: 0,
+          clientX: x,
+          clientY: 75,
+        }),
+      );
+    fire(token('g1'), 'pointerdown', 85);
+    fire(surface, 'pointermove', 125);
+    fire(surface, 'pointerup', 125);
+    expect(drops.length).toBe(1);
+  });
+});

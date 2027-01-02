@@ -203,11 +203,16 @@ export function wallBody(wall: WallChoice) {
 }
 
 /** The hint under the step's title: how to place the wall, then how to change it. */
-export function wallHint(wall: WallChoice, placed: boolean): string {
+export function wallHint(wall: WallChoice, placed: boolean, touch = false): string {
   if (wall.ring) {
     return placed
       ? 'Centro marcado. Toque de novo no mesmo ponto para confirmar, ou mude o diâmetro e o lado abaixo.'
       : 'Toque no centro do anel. Setas movem o centro; Enter confirma.';
+  }
+  if (touch) {
+    return placed
+      ? 'Começo marcado. Use os botões de direção abaixo; toque no mesmo ponto para confirmar.'
+      : 'Toque no começo. As setas abaixo dizem para onde vai.';
   }
   return placed
     ? 'Começo marcado. Arraste no mapa de novo ou use os botões de direção abaixo; toque no mesmo ponto para confirmar.'

@@ -254,7 +254,7 @@ func (f *creatureFlow) placeArea(ctx context.Context) error {
 		}
 		return nil
 	}
-	choice, err := areaChoiceOf(f.req.GetOrigin(), f.req.GetDirection(), grid.Grid{Columns: int(f.c.enc.GridColumns), Rows: int(f.c.enc.GridRows)})
+	choice, err := areaChoiceOf(f.req.GetOrigin(), f.req.GetDirection(), grid.Grid{Columns: int(f.c.enc.GridColumns), Rows: int(f.c.enc.GridRows)}.Contains)
 	if err != nil {
 		return err
 	}

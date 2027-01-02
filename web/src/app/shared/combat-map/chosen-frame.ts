@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { Square } from '../../core/combat/combat-grid';
 import type { ChosenSpace } from '../../core/combat/space-choice';
+import type { SquareWindow } from '../../core/maps/vision';
 
 /** A square the person chose; `refused` when the server said it cannot be
  * moved to, and `label` the cost ("2,1 m") written beside it. */
@@ -33,8 +34,8 @@ export interface Chosen {
       [style.--cm-side]="side()"
       [style.left.%]="(f.square.col / columns()) * 100"
       [style.top.%]="(f.square.row / rows()) * 100"
-      [style.--cm-room-right]="'calc(' + (columns() - f.square.col - 0.5) + ' * var(--cm-sq))'"
-      [style.--cm-room-left]="'calc(' + (f.square.col + 0.5) + ' * var(--cm-sq))'"
+      [style.--cm-room-right]="'calc(' + ((view()?.cols ?? columns()) + (view()?.col ?? 0) - f.square.col - 0.5) + ' * var(--cm-sq))'"
+      [style.--cm-room-left]="'calc(' + (f.square.col - (view()?.col ?? 0) + 0.5) + ' * var(--cm-sq))'"
     >
       @if (!f.space) {
         <mat-icon>{{ f.refused ? 'block' : 'check' }}</mat-icon>
@@ -54,6 +55,8 @@ export class ChosenFrame {
   readonly frame = input.required<Chosen>();
   readonly columns = input.required<number>();
   readonly rows = input.required<number>();
+  /** The squares the map's frame shows, when it is not the whole grid. */
+  readonly view = input<SquareWindow | null>(null);
   /** There is room for the cost under a square of one (no door there, not the bottom edge). */
   readonly roomBelow = input(true);
 
@@ -61,6 +64,6 @@ export class ChosenFrame {
   /** A note goes under, so the cost goes over; a big space has the cost over it unless it starts on the first row. */
   protected readonly above = computed(() => {
     const f = this.frame();
-    return !!f.note || (f.space ? f.square.row > 0 : !this.roomBelow());
+    return !!f.note || (f.space ? f.square.row > (this.view()?.row ?? 0) : !this.roomBelow());
   });
 }

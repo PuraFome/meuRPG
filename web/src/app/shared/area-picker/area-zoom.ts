@@ -1,16 +1,14 @@
-import { ChangeDetectionStrategy, Component, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import { ZOOM_CELLS } from './area-moves';
-
-/** The zoom of a big map, at the corner of the visible part: step 0 fits the map to the screen. */
+/** The zoom of a picker: step 0 fits the map to its box, `last` is the closest. Over the map's corner, or in a row under it (`below`). */
 @Component({
   selector: 'app-area-zoom',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule],
   template: `
-    <div class="zoom" role="group" aria-label="Zoom do mapa">
-      <button type="button" aria-label="Aproximar o mapa" [attr.aria-disabled]="zoom() === last ? 'true' : null" (click)="by(1)">
+    <div class="zoom" [class.zoom--below]="below()" role="group" aria-label="Zoom do mapa">
+      <button type="button" aria-label="Aproximar o mapa" [attr.aria-disabled]="zoom() === last() ? 'true' : null" (click)="by(1)">
         <mat-icon aria-hidden="true">zoom_in</mat-icon>
       </button>
       <button type="button" aria-label="Afastar o mapa" [attr.aria-disabled]="zoom() === 0 ? 'true' : null" (click)="by(-1)">
@@ -32,6 +30,11 @@ import { ZOOM_CELLS } from './area-moves';
       display: flex;
       flex-direction: column;
       gap: 6px;
+
+      &.zoom--below {
+        position: static;
+        flex-direction: row;
+      }
 
       button {
         display: flex;
@@ -57,9 +60,10 @@ import { ZOOM_CELLS } from './area-moves';
 })
 export class AreaZoom {
   readonly zoom = model.required<number>();
-  protected readonly last = ZOOM_CELLS.length - 1;
+  readonly last = input.required<number>();
+  readonly below = input(false);
 
   protected by(delta: 1 | -1): void {
-    this.zoom.update((z) => Math.min(this.last, Math.max(0, z + delta)));
+    this.zoom.update((z) => Math.min(this.last(), Math.max(0, z + delta)));
   }
 }

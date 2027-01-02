@@ -412,11 +412,6 @@
       "count": 1
     }
   },
-  "src/app/pages/campaign-document/doc-dialog/doc-dialog.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/app/pages/campaign-document/document-editor/document-editor.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1085,7 +1080,7 @@
   },
   "src/app/pages/live-session/combat/cast-sheet/cast-sheet.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 32
+      "count": 31
     }
   },
   "src/app/pages/live-session/combat/cast-sheet/cast-targets.ts": {
@@ -1149,7 +1144,7 @@
   },
   "src/app/pages/live-session/combat/combat-map-card/combat-map-card.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 22
+      "count": 18
     }
   },
   "src/app/pages/live-session/combat/combat-map-card/combat-map-card.ts": {
@@ -1317,7 +1312,7 @@
   },
   "src/app/pages/live-session/combat/npc-card/npc-card.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/pages/live-session/combat/opportunity/opportunity-sheet.ts": {
@@ -2021,7 +2016,7 @@
   },
   "src/app/shared/area-picker/area-map.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 4
+      "count": 2
     }
   },
   "src/app/shared/campaign-document/document-format.ts": {
@@ -2517,11 +2512,6 @@
     "@angular-eslint/no-output-native": {
       "count": 1
     },
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
-  "src/app/shared/start-combat/saved-monsters.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     }

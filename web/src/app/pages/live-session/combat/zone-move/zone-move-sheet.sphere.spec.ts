@@ -149,7 +149,7 @@ describe('ZoneMoveSheet for the sphere on a map', () => {
     expect(s.off()).toBe(true);
     expect(plain(s.confirm().textContent)).toBe('Mover a zona');
     expect(plain(s.el.querySelector('.frame__sub')?.textContent)).toBe(
-      'Para onde? Até 9 m do ponto atual. Gasta a ação bônus de Brisa. As setas movem o quadrado.',
+      'Até 9 m do ponto atual. Gasta a ação bônus de Brisa.',
     );
   });
 

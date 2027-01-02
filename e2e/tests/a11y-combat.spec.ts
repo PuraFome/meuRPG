@@ -47,7 +47,7 @@ import {
 } from './support';
 import { beginJointCombat, endPartRPC, jointTable } from './joint-turn-support';
 import { grog, pipo, rollsTable, vex } from './combat-rolls-support';
-import { closeSheet, typeD20 } from './contests-support';
+import { alliedTable, closeSheet, typeD20 } from './contests-support';
 import { pickChoice } from './casting-support';
 import { sq20, thirdPlayer, type TrapTable } from './trap-support';
 import { combatWithTwoDown, reviveRPC, tableWithDead } from './revivify-support';
@@ -4584,6 +4584,38 @@ for (const [scheme, width] of [['light', 390], ['dark', 1440]] as const) {
   test(`o que o jogador lê quando o mestre desfaz passa no axe e no layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     await scanUndoneScreens(browser, scheme, width);
+  });
+}
+
+/** A list of targets with the heading of the attacker's own side, and the master's map with "Alvo" open and a target chosen. */
+async function scanTargetSideScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const look = { colorScheme, masterWidth: 1280, playerWidth: 390 };
+  const t = await alliedTable(browser, `Acessibilidade lados ${Date.now()}`, brisa, brisaSheet, { Brisa: 20, 'Goblin 1': 10, Tavo: 5, 'Goblin 2': 4 }, look);
+  const { m, p, campaignId } = t;
+  try {
+    await openSessionPage(p, campaignId);
+    await openActionTab(p, 'Ataques');
+    await p.getByRole('button', { name: 'Atacar com Maça' }).click();
+    await p.getByRole('region', { name: 'Escolha do alvo' }).getByRole('button', { name: 'Escolher na lista' }).click();
+    await expect(p.getByRole('radiogroup', { name: /^Escolha o alvo/ }).locator('app-side-mark.side')).toContainText('Do seu lado');
+    await expectScreenPasses(p, `Atacar, a lista com o lado de quem ataca (${colorScheme}, 390px)`);
+
+    await openSessionPage(m, campaignId);
+    await passTurnsToAndWait(m, campaignId, 'Goblin 1', m);
+    const card = npcCardOf(m, 'Goblin 1');
+    await aimAt(m, card, 'Brisa');
+    await card.getByRole('combobox', { name: 'Alvo' }).click();
+    await expect(m.getByRole('listbox', { name: 'Alvo' }).locator('app-side-mark.side')).toContainText('Do lado do Goblin 1');
+    await expectScreenPasses(m, `O mapa do mestre com o "Alvo" aberto e um alvo escolhido (${colorScheme}, 1280px)`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o lado de um alvo, na lista e no mapa do mestre, passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanTargetSideScreens(browser, colorScheme);
   });
 }
 

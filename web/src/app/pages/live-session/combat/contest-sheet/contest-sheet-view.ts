@@ -31,6 +31,8 @@ import {
   whoIs,
 } from '../../../../core/combat/contest-view';
 import type { Who } from '../../../../core/combat/contest-view';
+import { toldSide } from '../../../../core/combat/target-side';
+import { downWord } from '../../../../core/combat/combat-view';
 import { joinDots, tight } from '../../../../core/format/text';
 import { metersText } from '../../../../core/units';
 import { combatSubject, type RuleSubject } from '../../../../core/combat/rule-warning';
@@ -117,8 +119,9 @@ export function targetRowsOf(
   attack: ContestAttackOption | undefined,
   people: readonly Combatant[],
   master = false,
+  initiatorId = '',
 ) {
-  return (attack?.targets ?? [])
+  const rows = (attack?.targets ?? [])
     .filter(
       (t) =>
         t.reason !== ContestTargetReason.NOT_PLACED &&
@@ -137,15 +140,18 @@ export function targetRowsOf(
         label: c?.label ?? 'Alguém',
         sub: tight(
           joinDots(
-            [sizeWord(t.size), t.distanceFt > 0 ? `a ${metersText(t.distanceFt)}` : ''].filter(
-              Boolean,
-            ),
+            [
+              c ? downWord(c) : '',
+              sizeWord(t.size),
+              t.distanceFt > 0 ? `a ${metersText(t.distanceFt)}` : '',
+            ].filter(Boolean),
           ),
         ),
         blocked: master ? '' : why,
         warn: master ? why : '',
       };
     });
+  return toldSide(rows, people, initiatorId, master, true).rows;
 }
 
 /** "Alvo: no máximo um tamanho acima do seu (Médio), ao alcance." */

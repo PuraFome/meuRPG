@@ -1,6 +1,7 @@
 import { SpellAreaShape } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { type SpellZone, SpellZoneMovement } from '../../../gen/meurpg/play/v1/combat_pb';
 import { article } from '../format/article';
+import { squareCount } from '../maps/vision';
 import { distanceText, metersFixed, metersText } from '../units';
 import type { Square } from './combat-grid';
 import { centered, rangeFt, sphereSquares } from './spell-area';
@@ -82,7 +83,12 @@ export function zoneRangeText(preview: ZoneMovePreview, limitFt: number, subject
 }
 
 /** What the live region says of a chosen square: where it is, how far and whether it can be used. */
-export function zoneSquareSpoken(square: Square, preview: ZoneMovePreview): string {
-  const place = `Coluna ${square.col + 1}, linha ${square.row + 1}, a ${metersFixed(preview.distanceFt)}.`;
+export function zoneSquareSpoken(
+  square: Square,
+  preview: ZoneMovePreview,
+  view: Square | null = null,
+): string {
+  const { col, row } = squareCount(square, view);
+  const place = `Coluna ${col}, linha ${row}, a ${metersFixed(preview.distanceFt)}.`;
   return preview.refused ? `${place} Longe demais.` : `${place} Escolhido.`;
 }

@@ -190,3 +190,12 @@ test('uma lista aberta sobre o seu campo não é comparada com as palavras do ca
   await page.setContent(field({ rowIcon: 'left: 200px', fieldIcon: '<mat-icon style="left: 60px; top: 112px">search</mat-icon>' }));
   expect((await layoutIssues(page, 'Ícone sobre as palavras do campo')).join('\n')).toMatch(/overlap .*"Brisa, fora do alcance e com c" runs \d+px over the icon "search"/);
 });
+
+test('um botão com a ficha sobre a barra de vida é medido com as duas, e fora do meio é achado', async ({ page }) => {
+  const stack = (padding: string) => `<button style="display: flex; flex-direction: column; align-items: center; box-sizing: border-box; height: 64px; padding: ${padding}; border: 0">
+    <span style="display: grid; place-items: center; width: 36px; height: 36px">G1</span><span style="width: 36px; height: 4px; margin-top: 4px; background: #555"></span></button>`;
+  await page.setContent(stack('10px 0'));
+  await expectAligned(page, 'Ficha e barra no meio');
+  await page.setContent(stack('2px 0 18px'));
+  expect((await layoutIssues(page, 'Ficha e barra no alto')).join('\n')).toMatch(/off-centre .*above the middle/);
+});

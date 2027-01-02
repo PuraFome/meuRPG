@@ -10,6 +10,8 @@ export function pillSide(
   taken: ReadonlySet<string>,
   columns: number,
   rows: number,
+  /** The first square the map's frame shows. */
+  from: Square = { col: 0, row: 0 },
 ): 'above' | 'below' | 'right' | 'left' {
   const sides: { side: 'above' | 'below' | 'right' | 'left'; cells: [number, number][] }[] = [
     {
@@ -46,7 +48,9 @@ export function pillSide(
   const score = (cells: [number, number][]) => {
     // The cell in the middle of the side (right against the token) is on the map or the pill has no room; the ends only count when a token is there.
     const middle = cells.slice(1, -1);
-    if (middle.some(([col, row]) => col < 0 || row < 0 || col >= columns || row >= rows)) {
+    const off = ([col, row]: [number, number]) =>
+      col < from.col || row < from.row || col >= from.col + columns || row >= from.row + rows;
+    if (middle.some(off)) {
       return NO_ROOM;
     }
     return cells.filter(([col, row]) => !own(col, row) && taken.has(`${col},${row}`)).length;

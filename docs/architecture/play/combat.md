@@ -375,9 +375,14 @@ The session page (`pages/live-session`) reads the combat (`CombatClient.turn.get
 The master's page also reads the combat once after a walk of who is on turn, or of a member of a joint turn whose part has not ended, so the movement spent comes with it; a read that an `encounter_changed` asks for takes its place.
 A read that began before one of those events, or before an answer to a call was applied, is dropped when it answers, and the page reads again up to 3 times (`CombatState.changedSince`).
 A read that fails is retried once 1.5 s later; after that the next stream event or reconnection reads it.
+Every list of targets of the turn options follows what is being done (`targetOrder`).
+What attacks, asks a saving throw or deals damage, a grapple or a shove, and a feature aimed at enemies show the other side of who acts first.
+Everything else shows their own side first.
+Each side is in the order of the fight, and Lay on Hands lists the paladin before them all.
+In every one of these lists but those of a grapple and a shove (`ContestTarget` has no `state`), a player's character at 0 hit points has the `state` that `Combatant.state` holds for the caller (`stateWordFor`).
 The "Alvo" of an NPC's attack (`NpcCard`, `defaultTarget`) starts on a hostile creature (hostile: the party against the enemies by `side`).
 Among those the attack can target, one in reach comes first, then one that stands (not down, dying, stable, dead or defeated).
-Who has fallen is read from the combat (`Combatant.state` and `defeated`), for every creature: the target list has no state for a player's character.
+Who has fallen is read from the combat (`Combatant.state` and `defeated`), for every creature.
 Then comes one `beside` (a combat without a map), then the nearest, then the list's order.
 An ally is proposed only when no hostile creature exists.
 The proposal follows the NPC when it moves (`AttackAim`).

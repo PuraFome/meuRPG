@@ -1,12 +1,6 @@
-import { type WritableSignal } from '@angular/core';
+import { type Signal, type WritableSignal } from '@angular/core';
 
-import {
-  type ViewTransform,
-  clampTransform,
-  distance,
-  screenToBp,
-  zoomAround,
-} from './map-geometry';
+import { type ViewTransform, clampTransform, distance, zoomAround } from './map-geometry';
 
 /** What is selected on the map, and where it moved: see `MapMove` in `map-view`. */
 export interface GestureMove {
@@ -20,8 +14,14 @@ export interface GestureMove {
 export interface GestureHost {
   interactive(): boolean;
   viewport(): HTMLElement;
-  readonly transform: WritableSignal<ViewTransform>;
+  readonly transform: Signal<ViewTransform>;
   size(): { width: number; height: number };
+  /** The largest zoom. */
+  max(): number;
+  /** Takes a panned or zoomed view. */
+  view(next: ViewTransform): void;
+  /** Where a screen point falls on the image. */
+  at(clientX: number, clientY: number): { xBp: number; yBp: number };
   readonly override: WritableSignal<GestureMove | null>;
   /** The item as something the mode lets the person move, with its position; `null` otherwise. */
   movable(item: string | null): GestureMove | null;
@@ -111,18 +111,12 @@ export class MapGestures {
       }
     }
     if (target) {
-      const at = screenToBp(
-        event.clientX,
-        event.clientY,
-        this.host.viewport().getBoundingClientRect(),
-        this.host.transform(),
-      );
+      const at = this.host.at(event.clientX, event.clientY);
       this.host.override.set({ ...target, ...at });
     } else if (!g.touch) {
       const { width, height } = this.host.size();
-      this.host.transform.set(
-        clampTransform({ ...g.origin, x: g.origin.x + dx, y: g.origin.y + dy }, width, height),
-      );
+      const panned = { ...g.origin, x: g.origin.x + dx, y: g.origin.y + dy };
+      this.host.view(clampTransform(panned, width, height, this.host.max()));
     }
   }
 
@@ -153,14 +147,7 @@ export class MapGestures {
       return;
     }
     if (!g.item) {
-      this.host.emptyClick(
-        screenToBp(
-          event.clientX,
-          event.clientY,
-          this.host.viewport().getBoundingClientRect(),
-          this.host.transform(),
-        ),
-      );
+      this.host.emptyClick(this.host.at(event.clientX, event.clientY));
     }
   }
 
@@ -180,12 +167,14 @@ export class MapGestures {
       pinch.mid.y - rect.top,
       width,
       height,
+      this.host.max(),
     );
-    this.host.transform.set(
+    this.host.view(
       clampTransform(
         { ...zoomed, x: zoomed.x + (mid.x - pinch.mid.x), y: zoomed.y + (mid.y - pinch.mid.y) },
         width,
         height,
+        this.host.max(),
       ),
     );
   }
@@ -198,7 +187,7 @@ export class MapGestures {
     const rect = this.host.viewport().getBoundingClientRect();
     const t = this.host.transform();
     const next = t.scale * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP);
-    this.host.transform.set(
+    this.host.view(
       zoomAround(
         t,
         next,
@@ -206,6 +195,7 @@ export class MapGestures {
         event.clientY - rect.top,
         rect.width,
         rect.height,
+        this.host.max(),
       ),
     );
   }

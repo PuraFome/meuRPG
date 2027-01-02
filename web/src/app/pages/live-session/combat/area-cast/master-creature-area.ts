@@ -127,7 +127,9 @@ export interface CreatureActionOutcome {
       gap: var(--mr-space-2);
 
       @media (max-width: 767.98px) {
-        flex-direction: column-reverse;
+        > button {
+          flex: 1;
+        }
       }
     }
 

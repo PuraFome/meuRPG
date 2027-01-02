@@ -1,4 +1,6 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, input, model, output, signal } from '@angular/core';
+import type { MapAim } from '../../../../core/combat/target-side';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -11,7 +13,7 @@ import type { MoveMode } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { WayChoice } from '../../../../core/combat/move-ways';
 import { MasterWay } from './master-way';
 import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query';
-import { ownCombatant } from '../../../../core/combat/combat-view';
+import { currentCombatant, ownCombatant } from '../../../../core/combat/combat-view';
 import { metersFixed } from '../../../../core/units';
 import { fullscreenOfHost } from '../../../../core/ui/fullscreen';
 import { type DoorSquare, type MapLayers, NO_LAYERS } from '../../../../core/maps/layers';
@@ -27,22 +29,20 @@ import {
 } from '../../../../shared/combat-map/combat-map';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { ZoneLayer } from '../../../../shared/combat-map/zone-layer/zone-layer';
-import { ZoneLetter } from '../../../../shared/combat-map/zone-layer/zone-letter';
-import { ZoneSwatch } from '../../../../shared/combat-map/zone-layer/zone-swatch';
 import { SunlightLayer } from '../../../../shared/combat-map/sunlight-layer/sunlight-layer';
 import { isTheatre } from '../../../../core/combat/theatre';
 import { turnHolder } from '../../../../core/combat/turn-stand';
 import type { PaintTool, SunChange } from '../../../../core/combat/sunlight-paint';
 import { SunlightControls } from './sunlight-controls';
-import { zoneLegend } from '../../../../core/combat/zone-pattern';
 import { zoneViews } from '../../../../core/combat/zones';
 import { AreaOverlay } from '../../../../shared/area-picker/area-overlay';
+import { AreaWindow } from '../../../../shared/area-picker/area-window';
 import { lastArea } from '../../../../core/combat/hidden-reveal';
 import { MapLayersLegend } from '../../../../shared/map-layers/map-layers-legend';
 import { pickWindow, turnWindow } from './pick-window';
 import {
   type Vision,
-  knownWindow,
+  fightWindow,
   tileProgress,
   tileRects,
   visionLegend,
@@ -63,15 +63,12 @@ import { MapLines } from '../map-lines/map-lines';
  * answer, drawn as it comes. "Movimento forçado" (a teleport, a push or a pull)
  * is a box under it that makes the next drag skip the opportunity attacks.
  */
-/** The squares kept around what the player knows when the card crops the map, and the share of the grid above which it does not. */
-const CROP_MARGIN = 2;
-const CROP_MAX_SHARE = 0.6;
-
 @Component({
   selector: 'app-combat-map-card',
   imports: [
     MasterWay,
     AreaOverlay,
+    AreaWindow,
     CombatMap,
     CombatantToken,
     MapLayersLegend,
@@ -80,9 +77,8 @@ const CROP_MAX_SHARE = 0.6;
     SunlightControls,
     SunlightLayer,
     ZoneLayer,
-    ZoneLetter,
-    ZoneSwatch,
     MapLines,
+    NgTemplateOutlet,
   ],
   templateUrl: './combat-map-card.html',
   styleUrl: './combat-map-card.scss',
@@ -133,6 +129,8 @@ export class CombatMapCard {
   readonly pick = input<readonly PickMark[] | null>(null);
   /** Why the creature just tapped cannot be the target. */
   readonly pickNote = input<PickNote | null>(null);
+  /** Who the monster on turn reaches, as "Alvo" shows it (the master's map). */
+  readonly aim = input<MapAim | null>(null);
   /** The master acts for this character (C8-01): the head says whose target is asked ("Toque no alvo · por Pensantus"), and "Mover" is in it while no target is. */
   readonly actingFor = input('');
 
@@ -170,7 +168,11 @@ export class CombatMapCard {
   readonly forcedChange = output<boolean>();
   readonly overAskConfirm = output<void>();
   readonly overAskCancel = output<void>();
-  /** "Ver mapa": the player's full-screen, read-only map. */
+  /** The master's running combat: whether the fight is in full screen. `null`: the card is its own full-screen element. */
+  readonly fightFull = input<boolean | null>(null);
+  /** "Ver mapa" under 1024 px: the whole map with no head and no legend, and the switches under it. */
+  readonly split = input(false);
+  /** "Ver mapa": the player's full-screen, read-only map, or the way into and out of the master's fight. */
   readonly openMap = output<void>();
   /** A creature offered as a target was tapped. */
   readonly pickTap = output<string>();
@@ -186,7 +188,8 @@ export class CombatMapCard {
   protected readonly fogLoading = signal(false);
   protected readonly fogLegend = computed(() => {
     const v = this.fog();
-    return v ? visionLegend(v) : null;
+    const l = v && visionLegend(v);
+    return l && { ...l, unseen: l.unseen || this.view() !== null };
   });
   constructor() {
     // Paint mode ends with the sun, with the scope "Todo o mapa" or when the controls go.
@@ -207,6 +210,13 @@ export class CombatMapCard {
   /** "Tela cheia": the browser's full screen for the card (the map with its switches), for a table that shows the
    * combat on a big screen. */
   protected readonly fullscreen = fullscreenOfHost();
+  protected readonly isFull = computed(() => this.fightFull() ?? this.fullscreen.active());
+  /** Who is on turn: the square a zoomed window starts on. */
+  protected readonly focus = computed(() => currentCombatant(this.encounter()));
+  /** A player on a map with fog: the window that stands for the map (`app-combat-map`'s `view`). */
+  protected readonly view = computed(() =>
+    fightWindow(this.fog(), this.encounter().combatants, this.isMaster()),
+  );
   /** The map's width over its height, so on full screen the map is as wide as the screen's height lets it be. */
   protected readonly mapAspect = computed(() => {
     const ratio = this.crop()?.ratio;
@@ -214,17 +224,15 @@ export class CombatMapCard {
       const [w, h] = ratio.split('/').map(Number);
       return w / Math.max(h, 1);
     }
-    const { width, height } = this.image();
+    const view = this.view();
+    const { width, height } = view ? { width: view.cols, height: view.rows } : this.image();
     return width / Math.max(1, height);
   });
-  /** With the fog on, the map card shows the part of the grid the player knows (two squares around it), so the tokens are
-   * readable when the explored area is a small part of the grid; "Ver mapa" has the whole map. */
+  /** The part of the map a phone shows while a target is chosen, or on the player's own turn; none in a window. */
   protected readonly crop = computed(() => {
-    const vision = this.fog();
     const e = this.encounter();
-    const columns = vision?.columns ?? e.gridColumns;
-    const rows = vision?.rows ?? e.gridRows;
-    const win = this.cropWindow(vision, columns, rows);
+    const [columns, rows] = [e.gridColumns, e.gridRows];
+    const win = this.view() || this.split() ? null : this.cropWindow(columns, rows);
     if (!win) {
       return null;
     }
@@ -240,18 +248,10 @@ export class CombatMapCard {
     };
   });
 
-  /** The squares the card shows: what the fog lets the player know, or, while they choose a target on a phone, the part of the map
-   * that holds them and the creatures offered. */
-  private cropWindow(vision: Vision | null, columns: number, rows: number) {
+  /** The squares the card shows while a player chooses a target on a phone (the part of the map that holds them and the
+   * creatures offered), or on their own turn. */
+  private cropWindow(columns: number, rows: number) {
     const e = this.encounter();
-    if (vision && !this.isMaster()) {
-      const known = knownWindow(
-        vision,
-        e.combatants.filter((c) => c.placed),
-        CROP_MARGIN,
-      );
-      return known && known.cols * known.rows < CROP_MAX_SHARE * columns * rows ? known : null;
-    }
     const offered = new Set((this.pick() ?? []).map((m) => m.id));
     const mine = this.own()?.id;
     const own = e.combatants.find((c) => c.id === mine && c.placed);
@@ -286,10 +286,25 @@ export class CombatMapCard {
   protected readonly offerRing = computed(() =>
     (this.pick() ?? []).some((m) => m.mode === 'offer'),
   );
+  /** The legend's entry of the turn's ring goes while the monster's aim is on: nobody wears that ring then. */
+  protected readonly turnEntry = computed(() => (this.aim() ? 'none' : null));
+  /** The legend's rows of the ring: whom the monster reaches, and who can take the offer. */
+  protected readonly ringedRows = computed(() =>
+    [
+      { words: this.aim()?.legend, aim: true },
+      { words: this.offerRing() ? 'Pode receber a oferta' : '', aim: false },
+    ].filter((row) => row.words),
+  );
 
   /** The phone's cropped preview; painting the sun needs the whole map, so the preview gives way while the master paints. */
   protected readonly preview = computed(
-    () => this.cropOnPhone() && this.isMaster() && this.phone() && !this.pick() && !this.painting(),
+    () =>
+      this.cropOnPhone() &&
+      this.isMaster() &&
+      this.phone() &&
+      !this.split() &&
+      !this.pick() &&
+      !this.painting(),
   );
 
   /** Where the 2x map sits inside the preview frame, so that the one on turn
@@ -324,7 +339,6 @@ export class CombatMapCard {
   );
   /** The zones the spells keep, as the server sent them for whoever looks (RN-37): drawn under the tokens and named in the legend. */
   protected readonly zones = computed(() => zoneViews(this.encounter(), this.isMaster()));
-  protected readonly zoneLegend = computed(() => zoneLegend(this.zones()));
   /** The sun controls: the sun is on, the viewer is the master and the combat has a map (on the phone's cropped preview they are there too: "Pintar" swaps the preview for the whole map). */
   protected readonly sunControls = computed(
     () =>

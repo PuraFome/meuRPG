@@ -261,6 +261,7 @@ describe('FogMap', () => {
     expect(Array.from(el.querySelectorAll('.mr-legend li'), (li) => plain(li))).toEqual([
       'Visto',
       'Penumbra',
+      'Não visto',
       'P Você',
     ]);
   });
@@ -301,8 +302,8 @@ describe('FogMap', () => {
     expect(plain(el.querySelector('app-map-token.tk--npc'))).toBe('G2');
   });
 
-  it('has the zoom buttons, 44 px, named, that start disabled at the whole map', () => {
-    const { el } = create();
+  it('has the zoom buttons, 44 px, named, that start disabled at the whole map (the master)', () => {
+    const { el } = create({ isMaster: true });
     const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('.fm__zoom button'));
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
       'Reduzir',
@@ -370,7 +371,7 @@ describe('FogMap', () => {
 
     it('takes the given spot instead of the party, and a token change leaves the map alone', () => {
       phone();
-      const { fixture } = create({ openAt: { xBp: 5000, yBp: 5000 } });
+      const { fixture } = create({ openAt: { xBp: 5000, yBp: 5000 }, tools: false });
       const map = view(fixture);
       expect(map['transform']()).toEqual({ scale: 2, x: -300, y: -200 });
       fixture.componentRef.setInput('tokens', moved);
@@ -380,7 +381,7 @@ describe('FogMap', () => {
 
     it('without a spot, opens on the party again when it moves, as today', () => {
       phone();
-      const { fixture } = create();
+      const { fixture } = create({ tools: false });
       const map = view(fixture);
       const before = map['transform']();
       fixture.componentRef.setInput('tokens', moved);
@@ -390,7 +391,7 @@ describe('FogMap', () => {
 
     it('slides the map to a square outside the window', () => {
       phone();
-      const { fixture } = create({ openAt: { xBp: 2500, yBp: 2500 } });
+      const { fixture } = create({ openAt: { xBp: 2500, yBp: 2500 }, tools: false });
       const map = view(fixture);
       fixture.componentInstance.keepInView({ xBp: 8750, yBp: 1250 }, { columns: 4, rows: 4 });
       expect(map['transform']().scale).toBe(2);

@@ -1488,6 +1488,10 @@ type CombatServiceClient interface {
 	// is in the way comes into being on the near side of the wall (SRD, "Targets"):
 	// `origin` of the answer is the effective one (the master is not held to this,
 	// and the preview does not hold the master to the range: the cast warns).
+	// The edge of the map is an obstruction too: a player's point past it comes into
+	// being on the near side. On a map with the fog of war the preview answers such a
+	// point as any square the player has not seen; without the fog, `origin` is the
+	// last square of the line on the map and `moved` is true.
 	//
 	// The cover of each target is measured from the point of origin, not from the
 	// caster, and counts only when the spell's saving throw is a Dexterity one
@@ -1508,7 +1512,8 @@ type CombatServiceClient interface {
 	//     character.
 	//   - `invalid_argument`: the spell is not one of the caster's, is no placed area,
 	//     the slot does not fit, both or neither of origin and direction for a spell
-	//     that needs one, a point off the map, or a direction with both numbers 0.
+	//     that needs one, a point off the map for the master or farther than any map reaches for a player, or a
+	//     direction with both numbers 0.
 	//     While the caster's READIED window holds this spell, off its turn, the preview reads it at the
 	//     slot level the spell was held with: it takes no free slot of that level and reads no slot from
 	//     the request (the release spends none).
@@ -1531,8 +1536,10 @@ type CombatServiceClient interface {
 	// replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
 	// cost, is SetSpellZoneMembers.
 	//
-	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
-	// map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): drawn
+	// to them as a wall (a secret door is drawn as one), or off a map that shows its edge (the master's, and a player's
+	// without the fog of war). On a player's map with the fog of war a square past the edge is taken and comes into being
+	// on the near side; one farther than any map reaches is refused. The master's map is the real one. Where the picked
 	// square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
 	// the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
 	// none). A wall the line only crosses stops no area but the sphere.
@@ -1546,7 +1553,7 @@ type CombatServiceClient interface {
 	//
 	// Errors:
 	//   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
-	//     with `by_caster`), or the square is off the map or a wall the caller knows.
+	//     with `by_caster`), or the square is one the caller may not pick (above) or a wall they know.
 	//     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
 	//     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
 	//     any other zone.
@@ -1564,7 +1571,7 @@ type CombatServiceClient interface {
 	// caller knows it (the walls and the creatures they see). It writes nothing.
 	//
 	// Errors:
-	//   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+	//   - `invalid_argument`: a combat without a map, a square MoveSpellZone does not take from this caller, or a zone
 	//     that is not moved by an action (for a player, and with `by_caster`).
 	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
 	//     a player who does not play the caster gets MoveSpellZone's refusal.
@@ -4200,6 +4207,10 @@ type CombatServiceHandler interface {
 	// is in the way comes into being on the near side of the wall (SRD, "Targets"):
 	// `origin` of the answer is the effective one (the master is not held to this,
 	// and the preview does not hold the master to the range: the cast warns).
+	// The edge of the map is an obstruction too: a player's point past it comes into
+	// being on the near side. On a map with the fog of war the preview answers such a
+	// point as any square the player has not seen; without the fog, `origin` is the
+	// last square of the line on the map and `moved` is true.
 	//
 	// The cover of each target is measured from the point of origin, not from the
 	// caster, and counts only when the spell's saving throw is a Dexterity one
@@ -4220,7 +4231,8 @@ type CombatServiceHandler interface {
 	//     character.
 	//   - `invalid_argument`: the spell is not one of the caster's, is no placed area,
 	//     the slot does not fit, both or neither of origin and direction for a spell
-	//     that needs one, a point off the map, or a direction with both numbers 0.
+	//     that needs one, a point off the map for the master or farther than any map reaches for a player, or a
+	//     direction with both numbers 0.
 	//     While the caster's READIED window holds this spell, off its turn, the preview reads it at the
 	//     slot level the spell was held with: it takes no free slot of that level and reads no slot from
 	//     the request (the release spends none).
@@ -4243,8 +4255,10 @@ type CombatServiceHandler interface {
 	// replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
 	// cost, is SetSpellZoneMembers.
 	//
-	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
-	// map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): drawn
+	// to them as a wall (a secret door is drawn as one), or off a map that shows its edge (the master's, and a player's
+	// without the fog of war). On a player's map with the fog of war a square past the edge is taken and comes into being
+	// on the near side; one farther than any map reaches is refused. The master's map is the real one. Where the picked
 	// square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
 	// the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
 	// none). A wall the line only crosses stops no area but the sphere.
@@ -4258,7 +4272,7 @@ type CombatServiceHandler interface {
 	//
 	// Errors:
 	//   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
-	//     with `by_caster`), or the square is off the map or a wall the caller knows.
+	//     with `by_caster`), or the square is one the caller may not pick (above) or a wall they know.
 	//     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
 	//     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
 	//     any other zone.
@@ -4276,7 +4290,7 @@ type CombatServiceHandler interface {
 	// caller knows it (the walls and the creatures they see). It writes nothing.
 	//
 	// Errors:
-	//   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+	//   - `invalid_argument`: a combat without a map, a square MoveSpellZone does not take from this caller, or a zone
 	//     that is not moved by an action (for a player, and with `by_caster`).
 	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
 	//     a player who does not play the caster gets MoveSpellZone's refusal.

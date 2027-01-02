@@ -1,6 +1,8 @@
 import type { Combatant, SpellZone } from '../../../gen/meurpg/play/v1/combat_pb';
+import { targetOrder } from './attack-flow';
+import { toldSide } from './target-side';
 import type { CastTargetRow, TargetRule } from './cast-flow';
-import { isPlayer } from './combat-view';
+import { isPlayer, playerWord } from './combat-view';
 import { isCreature } from './creature-names';
 import { sphereListSpec } from './sphere-move';
 import { SPHERE_SPELL_KEY } from './sphere-spell';
@@ -65,7 +67,7 @@ const row = (id: string, label: string, sub: string, blocked = ''): CastTargetRo
 });
 
 /**
- * The standing combatants whoever moves the area sees, in the order of the turns. A player's encounter already carries
+ * The standing combatants whoever moves the area sees, the other side of the caster first. A player's encounter already carries
  * only those; the master acting for a player's character leaves the hidden ones out, as the server refuses them.
  */
 export function zoneMoveList(
@@ -76,22 +78,23 @@ export function zoneMoveList(
 ): ZoneMoveList {
   const owner = combatants.find((c) => c.id === zone.ownerCombatantId);
   const playerEyes = mover === 'actFor' && !!owner && isPlayer(owner);
-  const listed = combatants.filter(
-    (c) => !c.defeated && !(playerEyes && c.hidden && c.id !== owner?.id),
+  const listed = targetOrder(combatants, zone.ownerCombatantId, true, true).filter(
+    (c) => !(playerEyes && c.hidden && c.id !== owner?.id),
   );
   const spared = new Set(zone.sparedIds ?? []);
   const rows = listed.map((c) =>
     row(
       c.id,
       mover === 'player' && c.id === zone.ownerCombatantId ? `${c.label} (você)` : c.label,
-      isPlayer(c) && !isCreature(c) ? 'Jogador' : healthWord(c),
+      isPlayer(c) && !isCreature(c) ? playerWord(c) : healthWord(c),
       spared.has(c.id) ? 'A magia poupa este lado.' : '',
     ),
   );
   const none = spec.none ? [row('', spec.none.label, spec.none.sub)] : [];
   const inside = rows.filter((r) => !r.blocked && zone.occupantIds.includes(r.id)).map((r) => r.id);
+  const told = toldSide(rows, combatants, zone.ownerCombatantId, mover !== 'player', true);
   return {
-    rows: [...none, ...rows],
+    rows: [...none, ...told.rows],
     rule:
       spec.pick === 'one'
         ? { kind: 'single', max: 1, min: 0 }

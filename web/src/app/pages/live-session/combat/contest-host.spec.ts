@@ -10,6 +10,7 @@ import {
   type Combatant,
   CombatantKind,
   CombatantSide,
+  CombatantState,
   type Encounter,
   type GetTurnOptionsResponse,
   GetTurnOptionsResponseSchema,
@@ -222,8 +223,10 @@ describe('ContestHost', () => {
       }),
     });
     s.host.openAttack(ContestAttackOptionKind.GRAPPLE);
-    s.enc.set(encounter({ combatants: [toren, combatant({ id: 'n', label: 'Ogro' })] }));
+    const brisa = combatant({ id: 'b', label: 'Brisa', state: CombatantState.DOWN });
+    s.enc.set(encounter({ combatants: [toren, combatant({ id: 'n', label: 'Ogro' }), brisa] }));
     expect(labelOf('n')).toBe('Ogro');
+    expect(labelOf('b')).toBe('Brisa (Caída)');
   });
 
   it('does not bring the sheet back when it was closed on the result', async () => {

@@ -8,6 +8,16 @@
   gap: var(--mr-space-5);
 }
 
+:host > .mr-notice {
+  margin-bottom: var(--mr-space-4);
+}
+
+// "Ver mapa" under 1024px: the screen's height, for "Turno" to scroll in.
+.stack--split {
+  flex: 1;
+  min-height: 0;
+}
+
 // The initiative: the list, and on the right what is missing and where
 // everyone starts (E6-04). One column unless the board has 1100px: the list's five columns (760px) and the side (400px) do not
 // fit in less, and a wide screen with the conversation column beside the board has a board narrower than a laptop's.
@@ -44,7 +54,7 @@
   --mr-rail-top: var(--tri-top);
   // The columns are a little shorter than the room under the bar: the page has a margin under them, and a sticky column is pushed up by
   // the end of its container, which would slide it under the bar.
-  --tri-tail: 48px;
+  --tri-tail: var(--mr-tri-tail, 48px);
   --order-max: calc(100dvh - var(--tri-top) - var(--tri-tail));
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;

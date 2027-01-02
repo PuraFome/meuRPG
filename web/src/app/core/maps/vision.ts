@@ -134,6 +134,12 @@ export function shadeRuns(vision: Vision): ShadeRun[] {
   return runs;
 }
 
+/** Whether the viewer knows anything of the square: none outside the grid. */
+export function knownAt({ columns, states }: Vision, s: { col: number; row: number }): boolean {
+  const inside = s.col >= 0 && s.col < columns && s.row >= 0;
+  return inside && (states[s.row * columns + s.col] ?? Sight.Unseen) !== Sight.Unseen;
+}
+
 /** How many squares the viewer sees now (a wall next to a seen square counts:
  * it is seen). Counting, not rules: the server decided each square. */
 export function seenCount(vision: Vision): number {
@@ -157,9 +163,9 @@ export interface SquareWindow {
 /**
  * The squares the viewer knows anything of (seen now, seen before, or a wall
  * beside them) and the extra squares `squares` that hold a token, as the
- * smallest rectangle around them plus `margin` squares each side, kept on the
- * grid; `null` when nothing is known. Counting, not rules: the server decided
- * each square.
+ * smallest rectangle around them plus `margin` squares on every side, past the
+ * grid's edge too (`col` and `row` may be negative); `null` when nothing is
+ * known. Counting, not rules: the server decided each square.
  */
 export function knownWindow(
   vision: Vision,
@@ -187,14 +193,37 @@ export function knownWindow(
   if (c1 < 0) {
     return null;
   }
-  const col = Math.max(0, c0 - margin);
-  const row = Math.max(0, r0 - margin);
-  return {
-    col,
-    row,
-    cols: Math.min(vision.columns, c1 + margin + 1) - col,
-    rows: Math.min(vision.rows, r1 + margin + 1) - row,
-  };
+  const around = 2 * margin + 1;
+  return { col: c0 - margin, row: r0 - margin, cols: c1 - c0 + around, rows: r1 - r0 + around };
+}
+
+/** Squares of black kept around what a player knows. */
+const KNOWN_MARGIN = 2;
+/** With nothing known yet, the window is all black and says nothing. */
+const NOTHING_KNOWN: SquareWindow = { col: -2, row: -2, cols: 5, rows: 5 };
+
+/**
+ * The window a player's map in the fight is, on a map with fog: `knownWindow`, no narrower than it is
+ * tall, so that nothing on screen comes from the grid's size. `null` for the master and without fog:
+ * the window is the grid.
+ */
+export function fightWindow(
+  vision: Vision | null,
+  combatants: readonly (Square & { readonly placed: boolean })[],
+  master: boolean,
+): SquareWindow | null {
+  if (master || !vision?.fogEnabled) {
+    return null;
+  }
+  const placed = combatants.filter((c) => c.placed);
+  const known = knownWindow(vision, placed, KNOWN_MARGIN) ?? NOTHING_KNOWN;
+  const cols = Math.max(known.cols, known.rows);
+  return { ...known, col: known.col - Math.floor((cols - known.cols) / 2), cols };
+}
+
+/** The column and the row a square is named by: counted from the first square of the window, or of the grid without one. */
+export function squareCount(at: Square, view: Square | null): Square {
+  return { col: at.col - (view?.col ?? 0) + 1, row: at.row - (view?.row ?? 0) + 1 };
 }
 
 /** Which states are on the map, for the legend (it names only what is drawn). */
