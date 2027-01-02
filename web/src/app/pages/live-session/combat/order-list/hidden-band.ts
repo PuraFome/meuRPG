@@ -36,11 +36,6 @@ interface Asked {
   seen: boolean;
 }
 
-/** The line that follows "Revelar", held by the order so that folding it keeps the line. */
-export class BandLine {
-  readonly asked = signal<Asked | null>(null);
-}
-
 /**
  * The hidden creatures over the order (#1905), the master's alone: from two on, "Revelar" shows them all or one kind in one
  * change, and the line that follows takes it back until the turn passes or who is hidden changes.
@@ -167,9 +162,10 @@ export class HiddenBand {
       .sort()
       .join(),
   );
-  readonly line = input(new BandLine());
+  /** What the line that follows "Revelar" was asked for. */
+  private readonly asked = signal<Asked | null>(null);
   protected readonly shown = computed(() => {
-    const a = this.line().asked();
+    const a = this.asked();
     if (!a || a.turn !== this.turn() || a.left !== this.who()) {
       return null;
     }
@@ -194,11 +190,11 @@ export class HiddenBand {
     effect(() => {
       const now = this.shown();
       untracked(() => {
-        const a = this.line().asked();
+        const a = this.asked();
         if (now && a) {
           a.seen = true;
         } else if (a?.seen) {
-          this.line().asked.set(null);
+          this.asked.set(null);
         }
       });
     });
@@ -210,7 +206,7 @@ export class HiddenBand {
       .map((c) => c.id)
       .filter((id) => !ids.includes(id));
     this.focus.arm();
-    this.line().asked.set({ ids, turn: this.turn(), left: left.sort().join(), seen: false });
+    this.asked.set({ ids, turn: this.turn(), left: left.sort().join(), seen: false });
     this.ask.emit({ id: ids, hidden: false });
   }
 

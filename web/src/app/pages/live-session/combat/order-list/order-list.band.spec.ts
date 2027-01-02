@@ -95,16 +95,6 @@ describe('The band of hidden creatures, under the hand', () => {
     expect(sent[1]).toEqual({ id: ['g1'], hidden: true });
   });
 
-  it('keeps the line while the order is folded to its strip', () => {
-    const { el, click, at, fixture } = setup(goblins);
-    fixture.componentRef.setInput('foldable', true);
-    click(REVEAL_TWO);
-    at(shown);
-    click('Recolher a ordem de iniciativa');
-    click('Abrir a ordem de iniciativa');
-    expect(flat(el.querySelector('.mo-shown b'))).toBe('Goblin 1 e 2 à vista');
-  });
-
   it('takes no room of its own with nothing to say', () => {
     const band = (el: HTMLElement) => el.querySelector('app-hidden-band')!.classList;
     expect(band(setup([goblins[0]]).el).contains('idle')).toBe(true);

@@ -41,7 +41,6 @@ import type { DamageOutcome } from './pending-damage-card';
 import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
 import { secondGone, secondLeftText } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
-import { settledNote } from './settled-note';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import type { DamageChoice } from '../../../../core/combat/combat-client-types';
 import { type TypedField, typedEntries } from '../../../../core/combat/typed-fields';
@@ -127,7 +126,16 @@ export class PendingDamages {
   protected readonly other = signal<string | null>(null);
   protected readonly otherText = signal('');
   /** What was just settled, for the live region. A note of a damage ends when the turn passes or another damage comes. */
-  protected readonly settled = settledNote(this.encounter, this.pendings);
+  protected readonly settled = linkedSignal<{ turn: string; ids: readonly string[] }, string>({
+    source: () => ({
+      turn: `${this.encounter().round}:${this.encounter().currentCombatantId}`,
+      ids: this.pendings().map((d) => d.id),
+    }),
+    computation: (now, before) =>
+      before?.source.turn === now.turn && now.ids.every((id) => before.source.ids.includes(id))
+        ? before.value
+        : '',
+  });
   /** The calls, and what they leave behind: the lock, the refusal, the keys and what each damage took. */
   protected readonly calls = new DamageCalls({
     campaignId: () => this.campaignId(),

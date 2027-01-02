@@ -91,7 +91,11 @@ function beginsShared(e: Encounter, turn: TurnChange): boolean {
   if (!currentId) {
     return !turn.masterTurn;
   }
-  return e.combatants.some((c) => c.id !== currentId && !c.defeated && takesTurn(e, currentId, c));
+  // A player has no total of an NPC: the groups the server told this page say it too (RN-20).
+  return (
+    e.sharedTurnGroups.some((g) => g.combatantIds.includes(currentId)) ||
+    e.combatants.some((c) => c.id !== currentId && !c.defeated && takesTurn(e, currentId, c))
+  );
 }
 
 /**

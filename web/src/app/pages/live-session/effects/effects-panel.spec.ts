@@ -400,7 +400,7 @@ describe('EffectsPanel (W7-E board 4)', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    return { el: fixture.nativeElement as HTMLElement, counts };
+    return { el: fixture.nativeElement as HTMLElement, counts, fixture };
   }
 
   it('lists the states a player turned on after the effects, to read only', async () => {
@@ -438,5 +438,17 @@ describe('EffectsPanel (W7-E board 4)', () => {
     const { el } = await renderWithStates();
     expect(el.querySelector('.fx__empty')?.textContent).not.toContain('Nenhum efeito em jogo');
     expect(el.querySelectorAll('li.fx__row')).toHaveLength(3);
+  });
+  it('takes the row and its count out when the vitals come without the state', async () => {
+    const { el, counts, fixture } = await renderWithStates();
+    fixture.componentRef.setInput('party', [
+      pensantusVitals({ characterId: 'vela-c', name: 'Vela', states: [state_('Postura', 1)] }),
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const states = el.querySelectorAll('li[data-testid="state-row"] h3');
+    expect(Array.from(states).map(flat)).toEqual(['Postura']);
+    expect(flat(el.querySelector('.fx__count'))).toBe('6 efeitos · rodada 3 · vez de Nael');
+    expect(counts.at(-1)).toBe(6);
   });
 });

@@ -70,7 +70,7 @@ import {
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import type { CombatantInfo } from '../combat-info';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
-import { BandLine, HiddenBand, type Reveal } from './hidden-band';
+import { HiddenBand, type Reveal } from './hidden-band';
 import { FormTag } from '../combatant-tags/form-tag';
 import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
@@ -232,7 +232,6 @@ export class OrderList {
   /** The combatant whose cover mark is open. */
   protected readonly marking = signal<string | null>(null);
   protected readonly focus = new InitiativeFocus(() => this.encounter());
-  protected readonly bandLine = new BandLine();
   protected readonly Party = CombatantSide.PARTY;
   protected readonly Enemy = CombatantSide.ENEMY;
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
@@ -308,9 +307,9 @@ export class OrderList {
   }
 
   /** The name of a row's head, and of the folded strip's token, for a screen reader. */
-  protected headName(c: Combatant): string {
+  protected headName(c: Combatant, current = this.current(c)): string {
     const surprised = this.hides.isSurprised(c.id);
-    return headName(c, { current: this.current(c), waits: this.waits(c), surprised });
+    return headName(c, { current, waits: this.waits(c), surprised });
   }
 
   /** The head's description: its name, and the conditions drawn under it. */
@@ -411,6 +410,11 @@ export class OrderList {
   protected percent(c: Combatant): number {
     const pool = combatPool(c);
     return pool && pool.max > 0 ? Math.min(100, Math.round((pool.current / pool.max) * 100)) : 0;
+  }
+
+  /** The strip marks the one on turn, and in a joint turn each member whose part is open. */
+  protected takes(c: Combatant): boolean {
+    return this.current(c) || (this.inTurn(c) && !c.turnPartEnded);
   }
 
   /** The row of the one on turn; in a joint turn the box is on turn instead. */

@@ -7,14 +7,14 @@
     <ol class="strip__list">
       @for (c of flat(); track c.id) {
         <li [class.mo-turn]="current(c) || inTurn(c)">
-          <button type="button" class="strip__token" [attr.aria-label]="headName(c)" (click)="openFromStrip(c.id)">
+          <button type="button" class="strip__token" [attr.aria-label]="headName(c, takes(c))" (click)="openFromStrip(c.id)">
             <app-combatant-token
               [initial]="initial(c)"
               [npc]="npc(c)"
               [creature]="creature(c)"
               [hidden]="c.hidden"
               [defeated]="c.defeated"
-              [current]="current(c)"
+              [current]="takes(c)"
               [size]="36"
             />
             <app-row-surprise [id]="c.id" />
@@ -36,7 +36,7 @@
     @if (titled() && rows().length > crowded) {
       <span class="order__count" [attr.aria-label]="rows().length + ' combatentes'">{{ rows().length }}</span>
     }
-    <app-hidden-band [encounter]="encounter()" [ownLine]="titled()" [busy]="busy()" [line]="bandLine" (ask)="band.emit($event)" />
+    <app-hidden-band [encounter]="encounter()" [ownLine]="titled()" [busy]="busy()" (ask)="band.emit($event)" />
     <span class="order__tools">
       @if (live()) {
         <button type="button" class="order__tool" aria-label="Adicionar combatente" (click)="add.emit()">

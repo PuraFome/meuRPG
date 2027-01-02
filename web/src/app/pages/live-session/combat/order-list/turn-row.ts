@@ -183,18 +183,7 @@ export class TurnRow {
     this.shut = Array.from(item.querySelectorAll('.row__head[aria-expanded="true"]'));
     this.shut.forEach((head) => head.setAttribute('aria-expanded', 'false'));
     this.roomed.style[side] = `${margin + Math.max(0, box.height - closed)}px`;
-    // A sticky row's edges are those of what scrolls it, less its padding; the window's, where the page scrolls.
-    const frame = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
-    const style = scroller && getComputedStyle(scroller);
-    const over = view.top - frame.top;
-    const under = frame.bottom - view.bottom;
-    item.style.top = `${over - (parseFloat(style?.paddingTop ?? '') || 0)}px`;
-    item.style.bottom = `${under - (parseFloat(style?.paddingBottom ?? '') || 0)}px`;
-    if (scroller) {
-      const inset = edge === 'top' ? 'scrollPaddingTop' : 'scrollPaddingBottom';
-      scroller.style[inset] = `${closed + GAP + (edge === 'top' ? over : under)}px`;
-      this.padded = scroller;
-    }
+    this.padded = pin(item, scroller, view, edge, closed);
     return edge;
   }
 
@@ -219,6 +208,28 @@ export class TurnRow {
       event.stopPropagation();
     }
   }
+}
+
+/** Sticks the held row at the edge of the view, and gives what scrolls it the room beside it: what was padded, if any. */
+function pin(
+  item: HTMLElement,
+  scroller: HTMLElement | null,
+  view: Pick<DOMRect, 'top' | 'bottom'>,
+  edge: 'top' | 'bottom',
+  closed: number,
+): HTMLElement | null {
+  // A sticky row's edges are those of what scrolls it, less its padding; the window's, where the page scrolls.
+  const frame = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+  const style = scroller && getComputedStyle(scroller);
+  const over = view.top - frame.top;
+  const under = frame.bottom - view.bottom;
+  item.style.top = `${over - (parseFloat(style?.paddingTop ?? '') || 0)}px`;
+  item.style.bottom = `${under - (parseFloat(style?.paddingBottom ?? '') || 0)}px`;
+  if (scroller) {
+    const inset = edge === 'top' ? 'scrollPaddingTop' : 'scrollPaddingBottom';
+    scroller.style[inset] = `${closed + GAP + (edge === 'top' ? over : under)}px`;
+  }
+  return scroller;
 }
 
 const listScrolls = (list: HTMLElement) => getComputedStyle(list).overflowY !== 'visible';
