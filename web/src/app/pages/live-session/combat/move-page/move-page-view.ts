@@ -93,8 +93,8 @@ function highJumpSummary(scene: JumpScene): MoveSummary {
   };
 }
 
-/** A jump cannot cross a wall or land on a creature: what the reads show (a wall in the options' refusals, a creature
- * on the square) is refused here, so the button never promises what the server refuses. */
+/** A jump cannot cross a wall or land on a creature: what the verdict and the creatures seen show is refused here, so the button
+ * never promises what the server refuses. */
 function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
   const read = scene.verdict;
   if (read?.kind === 'refused' && read.reason === MoveRefusal.NO_ROOM_TO_DRAG) {
@@ -103,12 +103,12 @@ function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
       return refused(text.title, text.detail);
     }
   }
-  if (read?.kind === 'refused' && read.reason === MoveRefusal.WALL) {
-    return refused('Sem caminho', 'Um salto não atravessa parede. Escolha outro quadrado.');
-  }
   const occupied = read?.kind === 'refused' && read.reason === MoveRefusal.OCCUPIED;
   if (occupied || scene.combatants.some((c) => c.placed && c.col === to.col && c.row === to.row)) {
     return refused('Ocupado', 'Há alguém nesse quadrado. Escolha onde cair.');
+  }
+  if (read?.kind === 'refused' && read.reason === MoveRefusal.WALL) {
+    return refused('Sem caminho', 'Um salto não atravessa parede. Escolha outro quadrado.');
   }
   return null;
 }

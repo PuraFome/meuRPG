@@ -5,8 +5,14 @@ import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { type JumpMode, limitFor, runSeal } from '../../../../core/combat/jump-plan';
 import { metersFixed } from '../../../../core/units';
 
-/** What a jump can do this turn (E9-06): the two limits from the sheet's Força, the seal that says which applies, and the high jump's
- * stepper. Every number is the server's (`JumpLimits`): only the pick of running or standing is here, as `running_start` says. */
+/**
+ * What a jump can do this turn (E9-06): the two limits from the sheet's Força
+ * ("Distância 4,8 m com corrida · 2,4 m parado", "Altura 1,8 m ..."), the seal
+ * that says which applies ("Com corrida: você andou 3,0 m a pé antes de
+ * saltar", "Parado: ..."), and, for a high jump, the stepper. Every number is
+ * the server's (`JumpLimits`); nothing is worked out here but the pick of the
+ * running or the standing one, as the server's `running_start` says.
+ */
 @Component({
   selector: 'app-jump-panel',
   imports: [MatIconModule],

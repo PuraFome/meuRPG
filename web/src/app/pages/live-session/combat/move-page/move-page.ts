@@ -159,7 +159,7 @@ export class MovePage {
   protected readonly kind = signal<JumpMode>('long');
   protected readonly height = signal(0);
   /** Desengajar was chosen for the jump: the action is spent with the jump, not before it. */
-  private readonly disengageChoice = signal(false);
+  protected readonly disengageChoice = signal(false);
   /** The question about the known trap is open in the footer. */
   protected readonly trapAsk = signal(false);
   private readonly errorFor = signal<Square | null>(null);
@@ -218,7 +218,9 @@ export class MovePage {
     () => this.mode() === 'jump' && !!this.jumps() && !this.standUpFirst() && !this.ways_.flying(),
   );
   protected readonly crawl = crawlOf(this.own, this.options, this.leftDft, this.jumping);
-  protected readonly index = computed(() => indexOptions(this.crawl.options()));
+  protected readonly index = computed(() =>
+    indexOptions(this.crawl.options(), this.leftDft(), this.jumping() ? this.cap() : undefined),
+  );
   protected readonly verdict = computed<SquareVerdict | null>(() => {
     const to = this.chosen();
     if (!to) {
@@ -427,10 +429,6 @@ export class MovePage {
       return;
     }
     this.disengage.emit();
-  }
-
-  protected takeBackDisengage(): void {
-    this.disengageChoice.set(false);
   }
 
   protected setKind(kind: JumpMode): void {

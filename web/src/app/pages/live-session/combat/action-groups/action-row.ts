@@ -189,6 +189,8 @@ export class ActionRow {
   /** The master's: what turns the row off is a rule the server warns about. The button stays on, the reason has the gavel. */
   readonly warned = input(false);
   readonly reason = input('');
+  /** The page has no line for the master's wait: the row writes it itself. */
+  readonly ownWait = input(false);
   /** The id of a line outside the row that the button is described by while the row is on. */
   readonly hint = input('');
   readonly busy = input(false);
@@ -215,7 +217,9 @@ export class ActionRow {
   protected readonly dashed = computed(() => this.off() && !this.warned());
   protected readonly whyId = `row-why-${nextId++}`;
   /** The wait is the master's: it is said once (`MASTER_WAIT_NOTE_ID`), and the row points there instead of repeating it. */
-  protected readonly masterWait = computed(() => this.off() && isMasterWait(this.reason()));
+  protected readonly masterWait = computed(
+    () => !this.ownWait() && this.off() && isMasterWait(this.reason()),
+  );
   protected readonly describedBy = computed(() => {
     if (!this.off() || !this.reason()) {
       return this.hint() || null;

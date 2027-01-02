@@ -150,7 +150,7 @@
             [chosen]="disengaging()"
             [idle]="idle()"
             (disengage)="chooseDisengage()"
-            (undo)="takeBackDisengage()"
+            (undo)="disengageChoice.set(false)"
           />
         }
         @if (release(); as r) {
@@ -161,7 +161,7 @@
         @if (optionsFailed()) {
           <div class="mr-notice mr-notice--warning" role="status">
             <mat-icon aria-hidden="true">warning</mat-icon>
-            <p>Não deu para ler o alcance. Dá para tentar um quadrado: o servidor diz se vale.</p>
+            <p>Não deu para ler o alcance. Escolha um quadrado e tente.</p>
           </div>
         }
         @if (!soloHeight()) {

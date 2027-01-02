@@ -227,7 +227,7 @@ describe('move page view', () => {
         false,
         'long',
         origin,
-        { reachable: new Map(), refused: new Map(), known: true },
+        { reachable: new Map(), refused: new Map(), known: true, reachDft: 300, jumping: false },
         null,
       ),
     ).toBe('');
@@ -236,7 +236,7 @@ describe('move page view', () => {
         true,
         'high',
         origin,
-        { reachable: new Map(), refused: new Map(), known: true },
+        { reachable: new Map(), refused: new Map(), known: true, reachDft: 300, jumping: false },
         null,
       ),
     ).toBe('');

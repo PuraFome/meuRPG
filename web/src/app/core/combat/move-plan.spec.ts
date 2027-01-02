@@ -48,13 +48,14 @@ const options = create(GetMoveOptionsResponseSchema, {
 });
 
 describe("the move page reads the server's options", () => {
-  const index = indexOptions(options);
+  const index = indexOptions(options, 300);
   const grid = { gridColumns: 20, gridRows: 12 };
 
   it('says a space that passes the edge has no way to it, as its corner off the grid', () => {
     const wall = { kind: 'refused', reason: MoveRefusal.WALL };
-    expect(verdictFor(index, origin, { col: 19, row: 5 }, grid, 2)).toEqual(wall);
-    expect(verdictFor(index, origin, { col: 5, row: 11 }, grid, 2)).toEqual(wall);
+    const far = indexOptions(options, 900);
+    expect(verdictFor(far, origin, { col: 19, row: 5 }, grid, 2)).toEqual(wall);
+    expect(verdictFor(far, origin, { col: 5, row: 11 }, grid, 2)).toEqual(wall);
     expect(verdictFor(index, origin, { col: 18, row: 10 }, grid, 2)).not.toEqual(wall);
   });
 
@@ -70,10 +71,13 @@ describe("the move page reads the server's options", () => {
       create(GetMoveOptionsResponseSchema, {
         refused: [create(RefusedSquareSchema, { col: 4, row: 4, reason: MoveRefusal.UNSPECIFIED })],
       }),
+      300,
     );
     expect(verdictFor(unnamed, origin, { col: 4, row: 4 }, grid).kind).toBe('refused');
     expect(verdictFor(index, origin, origin, grid).kind).toBe('here');
-    expect(verdictFor(indexOptions(null), origin, { col: 7, row: 8 }, grid).kind).toBe('unknown');
+    expect(verdictFor(indexOptions(null, 300), origin, { col: 7, row: 8 }, grid).kind).toBe(
+      'unknown',
+    );
   });
 
   it("says the cost in metres and what is left, from the server's numbers", () => {

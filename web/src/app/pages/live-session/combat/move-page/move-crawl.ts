@@ -55,7 +55,7 @@ export function crawlOf(
     @if (crawl().on() && !off()) {
       <p class="crawl__line" style="margin: 0 0 var(--mr-space-1)">Rastejando, cada metro conta dobrado: até <b>{{ crawl().ring() }}</b>.</p>
       @if (row(); as r) {
-        <app-action-row name="Levantar-se" [detail]="r.detail" button="Levantar-se" buttonLabel="Levantar-se" [off]="r.off || !!locked()" [reason]="locked() || r.reason" [busy]="busy()" (press)="pressed.set(r.id); said.set(''); standUp.emit()" />
+        <app-action-row name="Levantar-se" [detail]="r.detail" button="Levantar-se" buttonLabel="Levantar-se" [off]="r.off || !!locked()" [reason]="locked() || r.reason" [busy]="busy()" [ownWait]="true" (press)="pressed.set(r.id); said.set(''); standUp.emit()" />
       }
     }
     <p class="mr-visually-hidden" role="status">{{ said() }}</p>
@@ -78,9 +78,11 @@ export class MoveCrawl {
     if (!own || !row) {
       return null;
     }
-    const cost = own.standUpCostDft;
+    // Counted as the page counts what is left, which a drag halves: only the answer says whether it does.
+    const read = this.crawl().options();
+    const cost = Math.floor(own.standUpCostDft / (read?.draggingHalved ? 2 : 1));
     const price = cost > 0 ? `Gasta ${metres(cost)}. ` : '';
-    const then = row.off ? '' : `Depois restam ${metres(own.movementLeftDft - cost)}.`;
+    const then = row.off || !read ? '' : `Depois restam ${metres(this.crawl().left() - cost)}.`;
     return { id: own.id, off: row.off, reason: row.reason, detail: tight(price + then) };
   });
   protected readonly said = signal('');

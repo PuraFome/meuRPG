@@ -6,6 +6,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { tieNumbers } from '../format/text';
 import { metersFixed } from '../units';
+import { lineLengthDft } from './jump-plan';
 import { article } from './combat-log';
 import type { Square } from './combat-grid';
 
@@ -21,7 +22,7 @@ export type SquareVerdict =
   | { readonly kind: 'here' }
   | { readonly kind: 'ok'; readonly square: ReachableSquare }
   | { readonly kind: 'refused'; readonly reason: MoveRefusal }
-  /** Not in the options at all: beyond the circle. */
+  /** Past what the move can go. */
   | { readonly kind: 'beyond' }
   /** The options are not known (not answered yet, or the read failed): the server decides. */
   | { readonly kind: 'unknown' };
@@ -34,9 +35,17 @@ export interface MoveIndex {
   readonly refused: ReadonlyMap<number, MoveRefusal>;
   /** There is an answer to read the squares from. */
   readonly known: boolean;
+  /** How far the move goes, and whether the answer is a long jump's. */
+  readonly reachDft: number;
+  readonly jumping: boolean;
 }
 
-export function indexOptions(options: GetMoveOptionsResponse | null): MoveIndex {
+export function indexOptions(
+  options: GetMoveOptionsResponse | null,
+  leftDft: number,
+  /** The most the long jump can be, when the answer is its own. */
+  jumpCapDft?: number,
+): MoveIndex {
   const reachable = new Map<number, ReachableSquare>();
   const refused = new Map<number, MoveRefusal>();
   for (const s of options?.reachable ?? []) {
@@ -45,7 +54,9 @@ export function indexOptions(options: GetMoveOptionsResponse | null): MoveIndex 
   for (const s of options?.refused ?? []) {
     refused.set(key(s.col, s.row), s.reason);
   }
-  return { reachable, refused, known: options !== null };
+  const reachDft = jumpCapDft ?? leftDft;
+  const jumping = jumpCapDft !== undefined;
+  return { reachable, refused, known: options !== null, reachDft, jumping };
 }
 
 /** The trap the character knows on a square the options reach, or `''`. */
@@ -60,23 +71,28 @@ export function verdictFor(
   grid: { readonly gridColumns: number; readonly gridRows: number },
   side = 1,
 ): SquareVerdict {
-  // A square off the grid has no way to it, as one behind a wall; a space that passes the edge is off it too.
-  const { gridColumns: cols, gridRows: rows } = grid;
-  if (to.col < 0 || to.row < 0 || to.col + side > cols || to.row + side > rows) {
-    return { kind: 'refused', reason: MoveRefusal.WALL };
-  }
   if (to.col === origin.col && to.row === origin.row) {
     return { kind: 'here' };
   }
-  const ok = index.reachable.get(key(to.col, to.row));
+  if (!index.known) {
+    return { kind: 'unknown' };
+  }
+  const { gridColumns: cols, gridRows: rows } = grid;
+  const off = to.col < 0 || to.row < 0 || to.col + side > cols || to.row + side > rows;
+  // No answer lists what is off the grid.
+  const at = off ? -1 : key(to.col, to.row);
+  const ok = index.reachable.get(at);
   if (ok) {
     return { kind: 'ok', square: ok };
   }
-  const reason = index.refused.get(key(to.col, to.row));
+  const reason = index.refused.get(at);
   if (reason !== undefined) {
     return { kind: 'refused', reason };
   }
-  return index.known ? { kind: 'beyond' } : { kind: 'unknown' };
+  // A walk's answer lists all its circle, a jump's only where it can land.
+  return (off || index.jumping) && lineLengthDft(origin, to) <= index.reachDft
+    ? { kind: 'refused', reason: MoveRefusal.WALL }
+    : { kind: 'beyond' };
 }
 
 /** What a refused or unreachable square says: a title, the way out. It never
