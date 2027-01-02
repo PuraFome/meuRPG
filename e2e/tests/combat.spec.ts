@@ -1347,8 +1347,7 @@ test('a vez de quem está caído não passa sem o teste contra a morte, nem para
       await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
       await expect(party.getByText(after.master, { exact: true })).toBeVisible();
       await p.reload();
-      await m.reload();
-      await m.getByRole('button', { name: 'Voltar à sessão' }).click();
+      await m.reload(); // a fight that was over at the page's first read shows no summary
       await showMasterTab(m, 'grupo');
       await expect((await openSheetTab(p)).getByRole('status').getByText(after.phone, { exact: true })).toBeVisible();
       await expect(party.getByText(after.master, { exact: true })).toBeVisible();
