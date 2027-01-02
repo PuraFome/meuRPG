@@ -192,7 +192,8 @@ The player's page outside a combat (`live-session.html`, the `player-board` bloc
   With a scene open, the scene's card (`scene-player`) is its title and then tabs "Ações · Mapa · Imagens · n" (`app-tab-list`, the ARIA tabs pattern, every panel mounted and `hidden` while another is open; the state lives in memory):
   "Ações" is the stage chips and "O que você pode fazer" with each "Rolar"; "Mapa" is the map card (the preview, or the fog map, its caption and "Ver mapa", then "Procurar armadilhas" and the lights); "Imagens" is the thumbnails the master left, and its tab is not drawn without any.
   A group check that waits for the player lights "Ações" amber with "1" (the count is in words in the tab's name: "Ações, um teste em grupo espera você"), whichever tab is open.
-  After the roll the card and the sheet say "Esperando o mestre.", and name the group's result only when the master shows the DC.
+  After the roll the card and the sheet say "Esperando o mestre.".
+  The card names the group's result when the check ends, only when the master shows the DC.
   With the DC shown, the card of a check that is not a group's says "Ele encerra um teste de Furtividade quando quiser.".
   With the DC hidden, they say "O resultado do grupo fica com o mestre.", or "O resultado fica com o mestre." for a check judged one by one.
   Both say it only while the check is open.

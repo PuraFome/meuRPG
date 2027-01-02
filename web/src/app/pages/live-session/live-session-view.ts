@@ -140,7 +140,7 @@ export class LiveSessionView {
   private readonly fighting = computed(
     () => this.ownDeathSaves() !== null && !this.parts.combat.fullPage(),
   );
-  /** What else says a change of the hit points: on the fight page the turn card, on "Ficha" the strip. */
+  /** What else says a change of the hit points: on the fight page the turn card or the line under a creature's card, on "Ficha" the strip. */
   readonly cardSaid = computed(() => this.fighting() && this.parts.combat.numbersSaid());
   readonly sheetSaid = computed(() => (this.fighting() ? 'strip' : false));
   /** Whether it is the turn of the player's own combatant (it acts now): the death saves are rolled then. */

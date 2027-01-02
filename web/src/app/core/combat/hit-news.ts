@@ -7,8 +7,8 @@ import type { OwnHit } from './own-hit';
 export type Hurt = OwnHit | 'correction';
 
 /**
- * What else says a change of the hit points, so the vitals do not say it again: `card`, the turn card's own numbers
- * (they say all of it); `bar`, the turn bar, and `strip`, which say a hit and no cure; `false`, nothing.
+ * What else says a change of the hit points, so the vitals do not say it again: `card`, the character's own numbers on
+ * the turn card or under a creature's card (they say all of it); `bar`, the turn bar, and `strip`, which say a hit and no cure; `false`, nothing.
  */
 export type SaidElsewhere = false | 'card' | 'bar' | 'strip';
 

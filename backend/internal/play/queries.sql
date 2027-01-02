@@ -1255,7 +1255,7 @@ WHERE id = $1
 RETURNING *;
 
 -- name: WaitOpportunityOfferAgain :exec
--- The undo of the turn's end that passed it over: the offer waits as it did before.
+-- The undo of the change that passed it over: the offer waits again, from the undo (RN-31).
 UPDATE opportunity_offers
 SET state = 'pending', answered_at = $2
 WHERE id = $1;
@@ -2446,8 +2446,9 @@ RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, wi
 SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
 
 -- name: KeepInspirationHold :one
--- A held roll as an end of turn drops it, for its undo (RestoreInspirationHold): the row, the waits its delete restarts
--- (DeleteInspirationHold), whether the delete gives the Inspiration back, and the refund prompt it closes then.
+-- A held roll as a marked change (an end of turn, a removal, a master's end) drops it, for its undo
+-- (RestoreInspirationHold): the row, the waits its delete restarts (DeleteInspirationHold), whether the delete gives
+-- the Inspiration back, and the refund prompt it closes then.
 SELECT jsonb_build_object(
     'hold', to_jsonb(h),
     'windows', (SELECT jsonb_agg(jsonb_build_object('id', w.id, 'at', w.created_at)) FROM reaction_windows w

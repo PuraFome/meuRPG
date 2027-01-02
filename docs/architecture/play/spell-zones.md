@@ -14,7 +14,9 @@ The foreign keys delete it with the combat or the caster.
 An area that ends in one of these ways is marked (`ended_at`) for the undo, not deleted, and every read of the live areas (`listZones`, `GetSpellZone`, the sight of `mapseam.go`) leaves it out in its SQL: it covers nothing, catches nobody, hides nothing and answers as an area that does not exist.
 The change keeps the ids in its event (`ended_zones`, sent to nobody) and the ids of the "ended" lines (`ended_lines`).
 The undo clears the mark (`endedZonesBack`), after it has given the concentrations back and only for a caster that concentrates on the area's spell again, so the area returns with its squares, end round and hit marks, and the fog looks again (`zonesMoved`).
-The saving throws the area was asking when it ended are closed and are not opened again by the undo.
+The saving throws the area was asking when it ended are closed.
+The undo opens them again when what it takes back is the master's own end of an effect or of an area, a removal or the end of a turn.
+It does not when it takes back any other change.
 
 `zonedef.Defs` (`play/zonedef`) is the table of the thirteen spells: kind (damage, restrain, prone, open, retch, spikes or wall), shape and size (`growsFt` is what a slot above the spell's level adds to the radius, `SizeAt`), how the cast places it (`AreaPlacement`), how it moves, how far from it a creature is near it (`NearFt`), the save, when it catches (`OnEnter`, `OnStart`, `OnCast`, `OnTurnEnd`), the effect a restraint puts on a creature (`RestrainKey`), whether the area lets go of who leaves it (`LetsGo`, Web alone), whether it spares the caster's side, whether the cast still hits the creatures inside, and what it does to sight (`Sight`: none, cloud or dark).
 Another spell with a lingering area is another row, plus its entry in the catalogue of lasting effects if it also puts an effect on its targets.

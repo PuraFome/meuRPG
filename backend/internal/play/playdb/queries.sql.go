@@ -7112,8 +7112,9 @@ SELECT jsonb_build_object(
 FROM inspiration_holds h WHERE h.id = $1
 `
 
-// A held roll as an end of turn drops it, for its undo (RestoreInspirationHold): the row, the waits its delete restarts
-// (DeleteInspirationHold), whether the delete gives the Inspiration back, and the refund prompt it closes then.
+// A held roll as a marked change (an end of turn, a removal, a master's end) drops it, for its undo
+// (RestoreInspirationHold): the row, the waits its delete restarts (DeleteInspirationHold), whether the delete gives
+// the Inspiration back, and the refund prompt it closes then.
 func (q *Queries) KeepInspirationHold(ctx context.Context, id string) ([]byte, error) {
 	row := q.db.QueryRow(ctx, keepInspirationHold, id)
 	var kept []byte
@@ -14255,7 +14256,7 @@ type WaitOpportunityOfferAgainParams struct {
 	AnsweredAt *time.Time
 }
 
-// The undo of the turn's end that passed it over: the offer waits as it did before.
+// The undo of the change that passed it over: the offer waits again, from the undo (RN-31).
 func (q *Queries) WaitOpportunityOfferAgain(ctx context.Context, arg WaitOpportunityOfferAgainParams) error {
 	_, err := q.db.Exec(ctx, waitOpportunityOfferAgain, arg.ID, arg.AnsweredAt)
 	return err

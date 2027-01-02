@@ -641,8 +641,9 @@ func attackTotalOf(sp link.Spell, hit *castHit) *int32 {
 	return &hit.Total
 }
 
-// hitFor is what the target's player hears of the blow: who hit (no name unless that player sees the attacker and an attack was rolled),
-// how much landed, of what type and what the temporary hit points took of it. A secret hit's log line is the master's, so the sheet reads this.
+// hitFor is what the target's player hears of the blow: who hit (no name unless that player sees the attacker and an
+// attack was rolled), how much landed, of what type and what the temporary hit points took of it. A secret hit's log line
+// is the master's, so the sheet reads this.
 func (f *applyDamageFlow) hitFor(cs []playdb.Combatant) *attackHit {
 	user := f.now.GetPlayerUserId()
 	if user == "" {

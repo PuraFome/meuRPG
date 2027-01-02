@@ -66,7 +66,8 @@ func wantBeforeLeavingBack(t *testing.T, mark passedOverMark, after bool) {
 }
 
 // The removal of a player's character is a step of the undo: the action before it is offered once it is undone, also with
-// what the undo passes over between them or after it. An "Ajustar" of somebody who stays does not refuse the undo.
+// what the undo passes over between them or after it. An "Ajustar" of somebody who stays, and whose own state the removal did not
+// change, does not refuse the undo.
 func TestTheActionBeforeACharacterLeftComesBackAfterTheRemoval(t *testing.T) {
 	t.Parallel()
 	marks := map[string]passedOverMark{"a creature hidden": hideTheGoblin, "a cover marked": coverTheGoblin, "an Ajustar": adjustPensantus}

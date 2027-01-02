@@ -15,7 +15,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 ## The turn
 
 - **Order and turn card:** the player's turn is a 2 px `accent` frame: the token, "Sua vez, Pensantus", "Rodada 3 · Emboscada na estrada · em seguida: Toren" and one line of the character's own numbers ("PV 23 de 23 · CA 12 · 1º ○○○● 2º ○○": hit points, armor class and the slots; never another creature's numbers, RN-20). Off turn the card says whose turn it is and who comes next.
-- **Temporary hit points** are words apart from the hit points, never in the sum, and only while there are some.
+- **Temporary hit points** are words apart from the hit points, never in the sum, and only while there are some, but for the "+0 temporários" of the line of numbers (below).
   The player's vitals in a fight have the tag "+8 temporários" under the bar, and under the two reserves of a beast form.
   On the own turn the card's line of numbers has "+8 temporários" after the hit points.
   The master's order row has "+8 temp." before "24/24", and open it reads "CA 12 · 24 de 24 PV · 8 temporários".
@@ -39,7 +39,7 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 - **A change of the hit points is said once:** by the card or, on "Ficha", by the strip; the vitals add only what those leave out.
   The strip says no cure, so a cure that comes while the player is on "Conversa" is not said.
 - **The sentence of a hit** is said to the target's player.
-  With an attack roll it reads "O Goblin 1 acertou você: 5 de dano cortante."; a hidden attacker is "Alguém".
+  With an attack roll it reads "O Goblin 1 acertou você: 5 de dano cortante."; an attacker that the player does not see is "Alguém".
   With no attack roll it names nobody: "Você levou 14 de dano de fogo.".
   When the temporary hit points took some, it ends ", 8 nos PV temporários." or ", tudo nos PV temporários (resta 1).".
 - **A damage that waits** (`app-owed-damages`, `core/combat/owed-damage.ts`): the turn card says it above "Sua reação", at every width, a fallen or dead character's too, and a fallen character's on their own turn (there is no action banner then). With a creature's tab open the page draws the same notices under the creature's card, without the damages the creature's own banner already says, on any turn. One notice for each attack or cast ("Falta rolar o dano", "Arco longo em Goblin 2"), with one line for each target; a spell's damages are one notice by attacker and `cast_id`, or by attacker and spell when there is none (a zone's damage), and two damages on one target join their dice ("4d6 + 4d6"). A spell's line says the dice gathered ("Crescer Espinhos em Goblin 2: 6d4"); a creature's starts with its name ("Lobo 1: Mordida em Goblin 2"). A healing has its own notice and words ("Falta rolar a cura", "Rolar a cura"). The button opens the sheet at that damage and is off while the page is busy. With two or more buttons each has its own accessible name, starting with the words on it ("Rolar o dano: Arco longo em Goblin 2"; a creature's "Rolar o dano: Lobo 1", or "Lobo 1, Mordida em Goblin 2" when it has two). When the master took a part out, it asks for the sum again ("Digitar a soma"). Rolled on a player's character, it reads "Esperando o mestre aplicar 12 de dano" (or "de cura"), with no button. The character's notices come first, then each creature's, each list oldest first; a player with only a creature in the fight still reads the creature's. A target the page does not have gets no line. The region is a `role="status"` even when empty. A character who is up on their own turn reads nothing of their own there: the banner of the actions says it.
@@ -235,7 +235,7 @@ The card of a surprised creature says why its "Mover" is off and offers no "Leva
 - The server's word about a window is not touched.
 - A die's face typed and not sent goes with the sheet.
 - One stays while its request is on the way, while a held d20 asks, while a cast or a contest waits for the other side or while its damage is still to roll.
-- A damage the master rolls, applies or discards is no longer waited for.
+- A damage the master rolls, applies or discards is no longer waited for; the sheet of a creature that left the fight stays until the person closes it.
 - With nothing left to read when that is settled (the damage is the master's now, the question is gone, the wait ended), it closes if its turn has passed.
 - One that shows its result closes with the turn that showed it and says nothing.
 - What an attack or a spell spent ("Sua ação foi usada.", "Sua reação foi usada.") stays as it was told when the turn passes.
