@@ -341,7 +341,7 @@ func (s *Service) orderWrite(ctx context.Context, c *combatTx, call orderCall) (
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
-	return c.stampList(ctx, map[string]any{"combatant_ids": call.ids}, call.ids...)
+	return c.stampList(ctx, map[string]any{"combatant_ids": call.ids}, "", call.ids...)
 }
 
 // mustBeTied checks that every combatant named is in the combat and tied with the first.
@@ -598,7 +598,7 @@ func (s *Service) addWrite(ctx context.Context, c *combatTx, parts []planned, jo
 		}
 		payload["round"], payload["late_join"] = c.enc.Round, late
 	}
-	return c.stampList(ctx, payload, idsOf(added)...)
+	return c.stampList(ctx, payload, "", idsOf(added)...)
 }
 
 // mayJoin checks that the participants fit in the combat: a player's character joins once, at
@@ -719,7 +719,7 @@ func removalEvent(ctx context.Context, c *combatTx, leaving []playdb.Combatant, 
 	target := leaving[0]
 	ev := actionEvent{Actor: target.ID, NowHidden: target.Hidden, Secret: target.Hidden}
 	if c.enc.Status != statusActive {
-		return ev, nil
+		return c.stamp(ctx, eventCombatantRemoved, ev)
 	}
 	*gone = leaving
 	ev.Round, ev.Left, ev.Gone = c.enc.Round, target.Label, leaversOf(c.enc, leaving)
