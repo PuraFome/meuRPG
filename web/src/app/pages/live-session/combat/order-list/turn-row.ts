@@ -160,6 +160,9 @@ export class TurnRow {
     if (!box.height) {
       return null;
     }
+    // What closes keeps its room in the list, before it closes too: a list cut short for a moment would lose its place.
+    const margin = parseFloat(getComputedStyle(item).marginBottom) || 0;
+    item.style.marginBottom = `${margin + box.height}px`;
     item.classList.add('mo-held');
     const closed = item.offsetHeight;
     // Open, it gives way until only the height of its first line is left; at the foot, as soon as that no longer fits.
@@ -167,13 +170,12 @@ export class TurnRow {
       box.bottom - closed < view.top ? 'top' : box.top + closed > view.bottom ? 'bottom' : null;
     if (!edge) {
       item.classList.remove('mo-held');
+      item.style.marginBottom = '';
       return null;
     }
     item.classList.add(`mo-held--${edge}`);
     this.shut = Array.from(item.querySelectorAll('.row__head[aria-expanded="true"]'));
     this.shut.forEach((head) => head.setAttribute('aria-expanded', 'false'));
-    // What closed keeps its room in the list, so nothing under the finger jumps.
-    const margin = parseFloat(getComputedStyle(item).marginBottom) || 0;
     item.style.marginBottom = `${margin + Math.max(0, box.height - closed)}px`;
     if (pageScrolls(list)) {
       item.style.top = `${view.top}px`;
