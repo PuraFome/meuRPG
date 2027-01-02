@@ -65,10 +65,10 @@ export class MovePageMap {
         ? Math.floor(Math.min(room.width / cols, room.height / rows) * 2) / 2
         : CELL_PX;
     });
-    this.shown = computed(() => this.size() ?? this.whole());
+    this.shown = computed(() => Math.max(this.size() ?? 0, this.whole()));
     const cell = computed(() => (i.readOnly() ? CELL_PX : this.shown()));
     this.cellPx = computed(() => (i.wide() ? null : cell()));
-    this.atMin = computed(() => this.size() === null);
+    this.atMin = computed(() => this.shown() <= this.whole());
     this.atMax = computed(() => this.shown() >= ZOOM_PX.closest);
     this.scroll = new MapScroll(i.scroller, cell, i.wide, i.side, this.frame, this.room);
 
@@ -106,8 +106,9 @@ export class MovePageMap {
     const next =
       delta > 0
         ? (steps.find((px) => px > now) ?? this.size())
-        : (steps.filter((px) => px < now && px > this.whole()).pop() ?? null);
-    this.centreNext = delta > 0 && this.size() === null && next !== null;
+        : (steps.filter((px) => px < now && px > this.whole()).pop() ??
+          (this.atMin() ? this.size() : null));
+    this.centreNext = delta > 0 && this.atMin() && next !== null;
     this.size.set(next);
   }
 

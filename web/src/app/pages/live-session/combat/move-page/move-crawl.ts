@@ -32,7 +32,7 @@ export function crawlOf(
   const ringDft = computed(() => (on() ? crawlReachDft(left()) : left()));
   // Squares priced for a crawl it no longer does: not drawn while the new ones are read.
   const stale = computed(
-    () => !own()?.crawling && !!options()?.reachable.some((s) => s.crawlExtraDft > 0),
+    () => !!own() && !standUpRow(own()!) && !!options()?.reachable.some((s) => s.crawlExtraDft > 0),
   );
   const ring = computed(() => metres(ringDft()));
   return {
