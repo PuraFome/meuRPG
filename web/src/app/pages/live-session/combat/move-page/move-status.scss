@@ -78,17 +78,18 @@
 @media (max-width: 1023.98px) and (max-height: 699.98px) {
   .status {
     padding: 6px 12px;
+    line-height: 19px;
   }
 
   // The lines run on, so a long choice is not four rows.
   .status p {
     display: inline;
+    line-height: inherit;
     margin-right: var(--mr-space-2);
   }
 
   .status__title {
     font-size: var(--mr-font-17);
-    line-height: 20px;
   }
 
   .status .status__parts {
